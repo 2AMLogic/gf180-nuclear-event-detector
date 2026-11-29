@@ -6,6 +6,11 @@ Chronological record of merged PRs and closed issues, maintained by the Guide ro
 
 _None yet._
 
+### 2026-11-29
+
+- **PR #29**: chore: cache-gate smoke.yml provisioning and build ngspice without X11
+- **Issue #28** (closed): Simplify smoke.yml provisioning: drop unused X11/GUI build stack and gate warm-cache apt and ciel installs
+
 ### 2026-11-22
 
 - **PR #21**: refactor: evaluate a finished grid once per recorded run
