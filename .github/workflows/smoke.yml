@@ -113,7 +113,14 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          if dpkg -s libreadline8t64 libfftw3-double3 >/dev/null 2>&1; then
+          # `dpkg -s` exits 0 for a removed-but-recorded package
+          # (config-files state), so query each package's real status.
+          missing=0
+          for pkg in libreadline8t64 libfftw3-double3; do
+            status=$(dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null || true)
+            [ "$status" = installed ] || missing=1
+          done
+          if [ "$missing" = 0 ]; then
             echo "ngspice runtime libraries (libreadline8t64, libfftw3-double3) already installed"
             exit 0
           fi
