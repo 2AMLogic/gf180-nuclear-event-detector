@@ -6,6 +6,10 @@ Chronological record of merged PRs and closed issues, maintained by the Guide ro
 
 _None yet._
 
+### 2026-11-30
+
+- **Issue #32** (closed): Guide docs-maintenance tick emits 'written (render-hash none)' — defeats the Judge docs-only fast path
+
 ### 2026-11-29
 
 - **PR #27**: fix: route selftest grid checks through report.analyze_grid
