@@ -8,6 +8,8 @@ _None yet._
 
 ### 2026-11-29
 
+- **PR #27**: fix: route selftest grid checks through report.analyze_grid
+- **Issue #26** (closed): Route selftest grid checks through report.analyze_grid
 - **PR #29**: chore: cache-gate smoke.yml provisioning and build ngspice without X11
 - **Issue #28** (closed): Simplify smoke.yml provisioning: drop unused X11/GUI build stack and gate warm-cache apt and ciel installs
 
