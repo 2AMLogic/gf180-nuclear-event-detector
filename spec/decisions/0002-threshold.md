@@ -41,7 +41,7 @@ Narrow the program range to **50 µA – 250 µA** (accuracy ± 35 %, hysteresis
 
 ## Verification
 
-`tb_threshold` (target-spec row 2) sweeps the photocurrent at `SENSE` up past the trip and back down at every grid point and programmed setting. Record `I_rise`, the falling trip `I_fall`, `V_R` and the realized `V_ref`. Check `I_rise` against the ± 25 % bound and `I_rise − I_fall ≥ 0.30 × I_set`.
+`tb_threshold` (target-spec row 2) sweeps the photocurrent at `SENSE` up past the trip and back down at every grid point and programmed setting. Record `I_rise`, the falling trip `I_fall`, `V_R` and the realized `V_ref`. Check `I_rise` and `I_rise − I_fall` against the **active** limits: for the target, `I_rise` within ± 25 % of `I_set` and `I_rise − I_fall ≥ 0.30 × I_set`; if the fallback above is activated, the range is 50 µA – 250 µA with `I_rise` within ± 35 % and `I_rise − I_fall ≥ 0.15 × I_set` (and the ± 15 % stretch accuracy only when pursued). The range endpoints swept are 10 µA and 1 mA for the target, and 50 µA and 250 µA under the fallback.
 
 Use the nominal external resistance in the deterministic and Monte Carlo runs. External resistor tolerance belongs to the board's error budget. Apply the same acceptance bounds to each reported statistical sample, and record the seed, sample count, observed pass fraction and worst results. The pass rule covers the samples run. A population yield or sigma-level guarantee would require a separate acceptance criterion.
 
