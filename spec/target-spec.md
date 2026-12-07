@@ -46,23 +46,53 @@ supply axis does not: the harness default nominal supply is 1.8 V
 (`DEFAULT_NOMINAL_SUPPLY_V`), so every verification manifest in this
 specification sets `nominal_supply_v: 5.0` and `supply_tolerance: 0.10`
 explicitly, as the repository's 5 V smoke manifest does
-(`sim/smoke-5v/testbench/tb.json`). Where a
-row says *statistical*, the run adds a Monte-Carlo request with the PDK's
-documented variation switches (`sw_stat_global=1`, `sw_stat_mismatch=1`, per
-`libs.tech/ngspice/design.ngspice`).
+(`sim/smoke-5v/testbench/tb.json`). Run this grid with both statistical
+switches off. Every point must meet the active bounds. Record every miss
+against the full grid.
 
-A bound is met when every point of the row's grid meets it. A bound is missed
-when any point misses it; misses are recorded, never argued away by narrowing
-the grid.
+### Statistical verification
+
+Run the five deterministic corners first. At each programmed endpoint, use
+their smallest margins to select the supply and temperature for sampling
+(select for each upper and lower limit, including ties). Row 2 also
+tests local MOS mismatch at each fixed corner. Report those samples under
+their corner name. The **joint population** is a separate process model.
+Test it once at each distinct selected supply and temperature for that
+endpoint, even when several fixed corners select the same conditions.
+
+- For the joint population, include `design.ngspice`, then load one section per
+  device family from `sm141064.ngspice`. Use `statistical` for MOS and
+  `res_statistical` for resistors. Use `bjt_statistical` and
+  `mimcap_statistical` if those families are present. Use `diode_typical`
+  and `moscap_typical` for families with only deterministic sections, and
+  identify them as fixed in this population. Set `sw_stat_global=1` and
+  `sw_stat_mismatch=1` after the defaults. Keep the PDK's skew settings.
+- Fix the list of distinct seeds before the run. Record it with the model
+  revision, section list and switch settings. For each seed, issue `setseed <seed>` then `reset` in
+  ngspice before running the analysis so the model parameters are resampled.
+  Keep the draw fixed through a trip sweep or width measurement. Replay one
+  seed with the same deck and require its measurements to repeat within the
+  recorded numerical tolerance.
+- Check the two variation sources separately with the same model setup as
+  the joint run. At fixed temperature, force equal currents through two
+  identical diode-connected MOS devices and a fixed current through a
+  `ppolyf_u_1k_6p0` resistor. With both switches off,
+  their voltages must repeat across seeds. With only global variation on,
+  both the MOS gate voltage and resistor drop must vary across seeds, while
+  the matched MOS gates agree. With only mismatch on, the difference between
+  matched MOS gates must vary across seeds. Use a tolerance above solver
+  noise and record the observed ranges. A missing variation term invalidates
+  coverage even if all circuit outputs pass. Decision [0004](decisions/0004-flag-output.md)
+  documents the timing resistor's local-model limitation.
 
 ## Target table
 
 | # | Parameter | Target | Fallback | Stretch | Verification (testbench + grid) |
 |---|---|---|---|---|---|
 | 1 | Sensing element | One reverse-biased Nwell/P-substrate junction of the 6.0 V diode family, junction area ≥ 1,000 µm². Cathode at `SENSE`, fed through the high-side current-mirror input from VDD. Anode at ground. | N+/P-substrate junction of the 6.0 V diode family with the same polarity and sense path | Junction area ≥ 10,000 µm² if it passes row 3’s pulse test at that area | `tb_sense_bias` checks the DC operating point and the modelled photocurrent pulse at `SENSE` (in parallel with the junction, rise time constant 0.1 ns – 1 ns, decay time constant 5 ns – 1 µs; rise below 0.1 ns is outside the specified pulse range, see record 0003). Record the reverse-bias range and verify that the current reaches the mirror input over the full default grid. |
-| 2 | Detection threshold | 10 µA – 1 mA photocurrent, set by one external resistor; accuracy ± 25 % of the programmed threshold over the default grid; hysteresis ≥ 30 % of the programmed threshold | 50 µA – 250 µA program range, accuracy ± 35 %, hysteresis ≥ 15 % | Accuracy ± 15 % | `tb_threshold` records the rising and falling DC trips relative to the nominal setting `I_set = V_ref / R_set` (`V_ref` a fixed internal 1.0 V reference) over the full default grid. Record the allocations for effective reference voltage, systematic transfer and local mismatch (record 0002). Apply the same bounds to each statistical sample (global + mismatch): at least 300 samples per MOS corner at both range endpoints, fixed recorded seed, all samples pass, with a deterministic negative control (record 0002). |
+| 2 | Detection threshold | 10 µA – 1 mA photocurrent, set by one external resistor; accuracy ± 25 % of the programmed threshold over the default grid; hysteresis ≥ 30 % of the programmed threshold | 50 µA – 250 µA program range, accuracy ± 35 %, hysteresis ≥ 15 % | Accuracy ± 15 % | `tb_threshold` records the rising and falling DC trips relative to the nominal setting `I_set = V_ref / R_set` (`V_ref` a fixed internal 1.0 V reference) over the full default grid. Record the allocations for effective reference voltage, systematic transfer and local mismatch (record 0002). At both range endpoints, grade ≥ 300 local-mismatch samples at each fixed MOS corner’s limiting conditions and ≥ 300 joint samples per selected supply and temperature. Every sample must pass. Verify the deterministic negative control (record 0002). |
 | 3 | Response time | ≤ 200 ns from the rising crossing of the realized trip to flag assertion for qualifying pulses (peak ≥ 1.25 × the realized rising trip, row 1 pulse shape) | ≤ 500 ns for captured pulses only, via a new decision record. A capture failure requires design iteration or a separate pulse-envelope decision | ≤ 50 ns | `tb_response` uses the measured rising trip at the same setting and grid point. Sweep both rise and decay endpoints for each programmed setting and sensing family in use (primary and, if activated, row 1 fallback) over the full grid. Time to the falling crossing of row 4’s `V_IL`. Record a late flag and an uncaptured pulse separately. A qualifying pulse must produce a valid flag within the active latency bound (record 0003). |
-| 4 | Flag output | Active-low, open-drain with `V_OL ≤ 1.0 V` into 10 kΩ to VDD and a 10 pF total flag load over the default grid. One external capacitor programs a nominal width of 10 µs – 10 ms. The nominal is `C_total × 1.0 V / 1 µA`, with `C_total` including parasitics at the timing pin. Guaranteed logic-low width at `V_IL = 0.3 × VDD` is within ± 30 % of the fixed nominal. Released `FLAG` reaches `V_IH = 0.7 × VDD`. | 100 µs – 1 ms width range, which relieves only the endpoint-dependent errors (parasitic share of `C_total`, fixed delays); a miss in the `R_int` term is recorded and needs its own decision record, not this range | Width accuracy ± 15 % | `tb_flag` checks `V_OL`, logic-low width from the falling to the next rising crossing of `V_IL`, and return to `V_IH` with the stated load from −40 °C to +125 °C. Grade 10 pF / 10 nF against 10 µs / 10 ms for the target and 100 pF / 1 nF against 100 µs / 1 ms under the fallback. Run the full deterministic grid and at least 300 Monte Carlo samples per endpoint at the least-margin grid points (global + mismatch, fixed seed). Apply the active limits to every sample and verify an out-of-band negative control (record 0004). |
+| 4 | Flag output | Active-low, open-drain with `V_OL ≤ 1.0 V` into 10 kΩ to VDD and a 10 pF total flag load over the default grid. One external capacitor programs a nominal width of 10 µs – 10 ms. The nominal is `C_total × 1.0 V / 1 µA`, with `C_total` including parasitics at the timing pin. Guaranteed logic-low width at `V_IL = 0.3 × VDD` is within ± 30 % of the fixed nominal. Released `FLAG` reaches `V_IH = 0.7 × VDD`. | 100 µs – 1 ms width range, which relieves only the endpoint-dependent errors (parasitic share of `C_total`, fixed delays); a miss in the `R_int` term is recorded and needs its own decision record, not this range | Width accuracy ± 15 % | `tb_flag` checks `V_OL`, logic-low width from the falling to the next rising crossing of `V_IL`, and return to `V_IH` with the stated load from −40 °C to +125 °C. Grade 10 pF / 10 nF against 10 µs / 10 ms for the target and 100 pF / 1 nF against 100 µs / 1 ms under the fallback. Run the full deterministic grid and at least 300 joint samples per endpoint at each selected supply and temperature selected above. Apply the active limits to every sample and verify an out-of-band negative control (record 0004). |
 | 5 | Built-in test | A TEST input injects an internal current with a nominal value of at least 2.1 × the programmed threshold at row 2's target accuracy, 2.6 × under its fallback accuracy — both clearing the formula floor 1.25 (1 + a)/(1 − s) × (2.09 × at target, 2.60 × under the fallback; a: row 2's graded accuracy; s: the injection branch's own spread, budgeted at the same tolerance), which holds row 3's 1.25 × overdrive against the realized trip at the least favorable corner — and must raise the flag within the response-time bound, holding the stretched width within ± 30 % | Externally draw a calibrated test current from the exposed `SENSE` node instead of using an internal path | TEST injection ratio field-selectable between two values (the required floor and a higher margin ratio) | `tb_bit` asserts TEST at both endpoints of row 2's active programming range over the full default grid. Record delivered injection current, TEST-to-assertion delay and pulse width. Also run the least favorable delivered ratio and grade delay and width there: injection at its low spread extreme against the highest realized rising trip at that setting (delivered/trip = k·(1 − s)/(1 + a) = 1.26 at target, 1.25 under the fallback — row 3's 1.25 × overdrive holds there by construction, see record 0005). |
 | 6 | Immunity | None of the following raises the flag: supply steps of ± 0.5 V with edge rates ≤ 10 V/µs; power-up ramp to the grid point's own supply in 1 – 100 ms; ± 0.25 V sinusoid superimposed on VDD, 1 kHz – 10 MHz — the step and noise cases run in both directions at every grid point, the instantaneous rail held inside the 4.25 – 5.75 V stimulus envelope (the operating band widened by the coupled-noise amplitude; ceiling below the 6.0 V device rating), the nominal amplitude clamped at the envelope edge where it would leave it | Step edge-rate bound relaxed to ≤ 1 V/µs via a new decision record | Survives ± 0.75 V supply steps without a false flag (same stimulus envelope) | `tb_immunity` runs each stimulus over the full default grid with the row 4 output fixture, at the minimum and the maximum programmed threshold setting (the minimum setting is the consequential case for the ripple current) and with the sensing family in use, repeating the ripple and step cases on the row 1 fallback family if it is activated. Check pull-down conduction through startup and the flag pin once VDD is in the operating band. Check the flag pin throughout the step and ripple cases. |
 | 7 | Standby current | ≤ 500 µA total VDD current in the inactive state, measured at the minimum setting of row 2's then-current range, at the worst point of the default grid — reported with the point at which it occurred — including the sensing junction's dark leakage | ≤ 1 mA, via a new decision record | ≤ 100 µA | `tb_standby`: DC operating point, inactive state; the bound is checked at the worst point of the full default grid |
