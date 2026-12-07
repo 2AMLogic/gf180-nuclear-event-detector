@@ -11,24 +11,24 @@ The part watches a reverse-biased junction: a fast transient photocurrent throug
 
 ## Options considered
 
-1. **Nwell/P-substrate junction, 6.0 V diode family (`diode_nw2ps_06v0`)** — the well/substrate junction, reverse-biased with the N-well at VDD and the P-substrate at ground.
+1. **Nwell/P-substrate junction, 6.0 V diode family (`diode_nw2ps_06v0`)** — the well/substrate junction, reverse-biased from VDD through the sensing mirror, with the P-substrate at ground.
 2. **N+/P-substrate junction, 6.0 V diode family (`diode_nd2ps_06v0`)** — a shallow surface junction on the substrate.
 3. **P+/Nwell junction (`diode_pd2nw_06v0`)** — a surface junction inside a well.
 4. **Well-internal junctions (`diode_pw2dw`, `diode_dw2ps`) or the Schottky (`sc_diode`)** — structures meant for isolation, double-well design or fast-recovery switching, not junction collection.
 
 ## Choice
 
-Option 1, the **Nwell/P-substrate junction (`diode_nw2ps_06v0`)**, junction area ≥ 1,000 µm², cathode (N-well) tied to VDD, anode (P-substrate) at ground.
+Option 1, the **Nwell/P-substrate junction (`diode_nw2ps_06v0`)**, junction area ≥ 1,000 µm². The anode (P-substrate) is at ground. The cathode (N-well) is the `SENSE` node, supplied from VDD through the high-side current-mirror input. The mirror presents the current drawn at `SENSE` to the row 2 comparator.
 
-- Of the surface-referenced candidates it encloses the largest depletion volume per unit layout area — the well/substrate junction is the deep one — so it collects the most transient photocurrent for a given layout area.
-- Reverse bias spans the full supply band, 5.5 V worst case, against a modelled breakdown of 14 V for this family (`bv=14` on the `diode_nw2ps_06v0` card) — more than twice the worst-case bias.
-- Both terminals land on existing rails: no extra isolation structures, no extra bias domain.
+- The deeper well/substrate junction is expected to provide more depletion volume per unit layout area than the shallower candidates. The imposed pulse exercises the electrical sense path.
+- The reverse bias is `V(SENSE) = VDD − V_drop`, where `V_drop` is the voltage across the mirror input. At each grid point the junction operates at `0 < V(SENSE) ≤ VDD`. The maximum bias over the grid is therefore at most 5.5 V, below the 14 V modelled breakdown (`bv=14` on the `diode_nw2ps_06v0` card).
+- The sense path uses the existing supply and substrate connections with a single bias domain.
 
-**Photocurrent pulse model:** a current source in parallel with the junction instance, a single exponential pulse — rise time constant ≤ 1 ns, decay time constant swept 5 ns – 1 µs (prompt collection through diffusion-tail collection), peak amplitude the swept variable over the threshold row's range. This is expressible as a `klt sim` transient request parameterised the same way at every corner point, so every row's grid uses one pulse definition.
+**Photocurrent pulse model**. Put a current source in parallel with the junction, with positive photocurrent flowing from `SENSE` to ground through the source. Use a single pulse proportional to `exp(−t/τ_decay) − exp(−t/τ_rise)` after pulse onset (`t = 0`), with zero current before onset. Use `0 < τ_rise ≤ 1 ns` and sweep `τ_decay` from 5 ns to 1 µs. Scale the waveform to the requested peak. The threshold range sets the sweep for `tb_sense_bias`. For `tb_response`, choose peak amplitudes relative to the realized rising trip at each programmed setting as defined in [0003](0003-speed.md).
 
 ## Fallback
 
-Option 2, the N+/P-substrate junction (`diode_nd2ps_06v0`), same polarity and bias. It is the shallower junction — less collection volume per layout area — but still a plain substrate-referenced diode with a modelled breakdown of 11 V, comfortably above the 5.5 V worst-case rail. Activating the fallback is a new decision record.
+Option 2, the N+/P-substrate junction (`diode_nd2ps_06v0`), with the same polarity and `SENSE` connection. The shallower substrate-referenced diode has a modelled breakdown of 11 V, above the 5.5 V upper bound on bias. Activating the fallback is a new decision record.
 
 ## Evidence (public primary sources, accessed 2026-11-19)
 
@@ -41,10 +41,10 @@ Option 2, the N+/P-substrate junction (`diode_nd2ps_06v0`), same polarity and bi
 
 ## Verification
 
-`tb_sense_bias` (target-spec row 1): DC operating point of the biased junction, plus transients with the modelled pulse; full default grid. The junction instance's area parameter is graded against the layout by LVS at the layout stage.
+`tb_sense_bias` (target-spec row 1) records the quiescent operating point and the transients with the modelled pulse over the full default grid. Check that the junction stays reverse-biased within `0 < V(SENSE) ≤ VDD` and report the minimum and maximum bias. Record the pulse current through the mirror input and its response at the comparator input. Check the junction instance's area against the layout by LVS at the layout stage.
 
 ## Consequences
 
 - The sensing junction's dark leakage lands in the standby row's budget and is measured, not assumed (record [0008](0008-standby-current.md)).
 - Junction area appears twice — as a collection target here and inside the AREA row's budget ([0009](0009-area.md)); the stretch goal (≥ 10,000 µm²) still fits the 0.10 mm² core budget with an order of margin.
-- The pulse model defined here is the reference stimulus for every other row's verification; changing it means changing this record first.
+- This pulse is the common transient photocurrent stimulus wherever the verification calls for one.

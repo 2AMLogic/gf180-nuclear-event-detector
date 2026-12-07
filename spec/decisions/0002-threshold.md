@@ -7,7 +7,7 @@
 
 ## Context
 
-The threshold is the photocurrent amplitude above which the flag is raised. It must be settable from outside the part (no calibration, no trim, one external component), hold its accuracy across the PVT grid, and not chatter when the photocurrent hovers near the setting.
+The threshold sets the comparator's rising trip for a slowly swept photocurrent. It must be settable from outside the part with one resistor, hold its accuracy across the PVT grid, and provide enough hysteresis to prevent chatter near the setting. [0003](0003-speed.md) defines the transient pulse response.
 
 ## Options considered
 
@@ -17,10 +17,10 @@ The threshold is the photocurrent amplitude above which the flag is raised. It m
 
 ## Choice
 
-Option 1: **10 µA – 1 mA photocurrent threshold, programmed by one external resistor** (5 kΩ – 500 kΩ at ≈ 5 V across it).
+Option 1 is a **10 µA – 1 mA photocurrent threshold programmed by one external resistor**. Define the programmed threshold as `I_set = 5.0 V / R_set` using the resistor's nominal value. A 500 kΩ resistor sets 10 µA and a 5 kΩ resistor sets 1 mA.
 
-- The whole range maps onto ordinary resistor values, and the setting transfer needs no reference circuitry beyond a mirror.
-- **Accuracy ± 25 %** of the programmed threshold over the default grid: the mirror's corner and ratio spread dominates; the bound is set from that, and statistical runs (global + mismatch, the PDK's `sw_stat_global=1` / `sw_stat_mismatch=1` switches documented in `libs.tech/ngspice/design.ngspice`) grade it, not just corner points.
+- The realized reference current is `V_R / R_set`, where `V_R` is the actual voltage across the resistor. The mirror has a nominal unity ratio. With `V_R` tracking VDD, the 4.5 V point would already spend 10 percentage points of the accuracy budget before accounting for mirror headroom and ratio error (900 µA at the 1 mA setting).
+- **Accuracy ± 25 %** means that the realized rising trip `I_rise` falls within 0.75 to 1.25 times `I_set` at each grid point. Statistical runs use both PDK variation switches (`sw_stat_global=1` and `sw_stat_mismatch=1`).
 - **Hysteresis ≥ 30 %** of the programmed threshold: a photocurrent hovering near the setting cannot re-cross into repeated flag events, and supply-noise band re-crossings stay inside the immunity row's budget.
 - **Stretch:** accuracy ± 15 % of the programmed threshold — a chosen bound, graded by the same `tb_threshold` statistical runs when pursued.
 
@@ -40,9 +40,11 @@ Narrow the program range to **50 µA – 250 µA** (accuracy ± 35 %, hysteresis
 
 ## Verification
 
-`tb_threshold` (target-spec row 2): DC sweep of the photocurrent source amplitude up through and back down below the programmed threshold at every grid point — hysteresis is the separation of the rising and falling crossings — plus statistical runs; flag-assertion amplitude graded against ± 25 % and hysteresis against ≥ 30 %.
+`tb_threshold` (target-spec row 2) sweeps the photocurrent at `SENSE` up past the trip and back down at every grid point and programmed setting. Record `I_rise`, the falling trip `I_fall`, and `V_R`. Check `I_rise` against the ± 25 % bound and `I_rise − I_fall ≥ 0.30 × I_set`.
+
+Use the nominal external resistance in the deterministic and Monte Carlo runs. External resistor tolerance belongs to the board's error budget. Apply the same acceptance bounds to each reported statistical sample, and record the seed, sample count, observed pass fraction and worst results. The pass rule covers the samples run. A population yield or sigma-level guarantee would require a separate acceptance criterion.
 
 ## Consequences
 
 - Threshold range, accuracy and hysteresis are graded with one testbench, so a fallback activation moves all three together.
-- The response-time row (record [0003](0003-speed.md)) measures from the threshold crossing *as defined by this row's setting*, so the two rows stay coupled.
+- The response-time row ([0003](0003-speed.md)) uses the measured rising trip `I_rise` for the same setting and grid point.

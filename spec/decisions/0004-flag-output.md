@@ -20,8 +20,9 @@ The flag is the part's entire output contract: polarity and drive type decide ho
 Option 1, confirmed from the DRAFT table: **active-low, open-drain output (external pull-up), pulse width set by one external capacitor**.
 
 - Active-low open-drain lets several detectors share one wired alarm line — any detector can pull it low — and leaves polarity inversion to the system.
-- **Width range 10 µs – 10 ms**, set by the external capacitor over 10 pF – 10 nF with a nominal 1 µA internal stretch current (width ≈ C_ext × 1 V / 1 µA nominal: 10 pF → 10 µs, 10 nF → 10 ms): slow enough at the long end for supervision polling, fast enough at the short end to re-arm within the response row's regime.
-- **Width accuracy ± 30 % of the nominal width at the programmed capacitor value** (nominal width ≈ C_ext × 1 V / 1 µA) over the default grid: the tolerance is inclusive — it grades the delivered width against that nominal, covering both the stretch current's absolute error and its corner spread (the corner spread dominates); the bound is graded by measurement at both capacitor endpoints, not interpolated. The 10 µs – 10 ms range is the programmable span of nominal widths — the setting selector's contract, not a second bound on the measured width: a delivered width may sit outside the span without missing the tolerance, and inside it without meeting it.
+- **Nominal width span 10 µs – 10 ms**, set by one external capacitor on the timing pin `CSET`. The programmed capacitance `C_total` is the total seen at `CSET`: the external component plus on-chip pin, pad and ESD capacitance and any package, board and fixture capacitance. Select the external part to reach each total-capacitance endpoint, 10 pF and 10 nF, with the parasitic budget included.
+- The nominal width is `C_total × ΔV_timing,nom / I_timing,nom`, using a 1.0 V nominal swing between the timing node's start and stop levels and a 1 µA nominal stretch current. The same reference values apply at every grid point. This gives 10 µs at 10 pF and 10 ms at 10 nF.
+- **Width accuracy ± 30 %** compares the delivered width at each endpoint to its fixed nominal. The tolerance includes the effects of the actual timing swing, current, capacitance and output loading over the grid. The 10 µs – 10 ms span describes the programmable nominals. The width tolerance determines pass or fail.
 - **Stretch:** width accuracy ± 15 % of the same nominal-width reference over the default grid — a chosen bound, graded by the same endpoint measurements when pursued.
 
 ## Fallback
@@ -36,9 +37,10 @@ Narrow the width range to **100 µs – 1 ms** if the ± 30 % width bound cannot
 
 ## Verification
 
-`tb_flag` (target-spec row 4): transient runs measuring pulse width at C_ext = 10 pF and 10 nF at every grid point, each graded against ± 30 % of that endpoint's nominal width (10 µs and 10 ms respectively). The 10 µs – 10 ms span is the programmable range of nominal widths — the setting selector's contract, not a second grading bound on the measured width.
+Use a 10 kΩ external pull-up from `FLAG` to the DUT's VDD and a 10 pF total capacitive load at `FLAG`, inclusive of its pin and fixture capacitance. This output load is separate from the capacitance at `CSET`. Assertion is the falling crossing of `VDD/2` at `FLAG`. Release is the next rising crossing at the same level. Measure width between those crossings, using the instantaneous VDD for the reference level.
+
+`tb_flag` (target-spec row 4) measures those widths at 10 pF and 10 nF total timing capacitance at every grid point. Include estimated parasitics in pre-layout runs and extracted or fixture values when available. Record the capacitance and load budgets. An endpoint that the parasitics alone exceed is a missed endpoint. Grade against ± 30 % of the corresponding nominal width.
 
 ## Consequences
 
-- The built-in-test row ([0005](0005-built-in-test.md)) and the immunity row ([0006](0006-immunity.md)) both grade "a flag was raised" by this row's width definition — one definition of *raised*, everywhere.
-- The external pull-up and pull-down-less pin behaviour must respect the immunity row's coupled-noise case; the pin is part of that grid.
+- Response time ([0003](0003-speed.md)), built-in test ([0005](0005-built-in-test.md)) and immunity ([0006](0006-immunity.md)) use this pull-up, load and assertion level. During startup, [0006](0006-immunity.md) also observes the output device directly.

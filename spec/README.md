@@ -1,6 +1,6 @@
 # spec
 
-Ratified specification and decision records for the nuclear event detector on
+Target specification and decision records for the nuclear event detector on
 gf180mcu.
 
 - [`target-spec.md`](target-spec.md) — the target table (one row per

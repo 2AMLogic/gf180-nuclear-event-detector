@@ -17,11 +17,11 @@ The system around the part acts on the flag, so the flag must arrive quickly and
 
 ## Choice
 
-Option 1, confirmed from the DRAFT table: **≤ 200 ns from the photocurrent crossing the programmed threshold (row 2's setting) to flag assertion, at every point of the default grid; stretch goal ≤ 50 ns.**
+Option 1 keeps the DRAFT time budget. For a qualifying pulse, measure **≤ 200 ns from the photocurrent's rising crossing of the realized trip `I_rise` to flag assertion** at every point of the default grid. The stretch goal is ≤ 50 ns with the same measurement.
 
-- The measurement is per grid point and per pulse shape from the sensing row's pulse model (rise time constant ≤ 1 ns), so the bound covers the slowest sanctioned stimulus, not just an idealised step.
-- The pulse model's fastest decay (5 ns time constant) empties the photocurrent well inside the 200 ns budget, so the bound is defined on a *latched* crossing: assertion means the flag asserted on the threshold-crossing event, held by the stretcher (the flag row's width definition) after the stimulus is gone — never a response graded on a sustained photocurrent level, which the fastest pulse shape does not provide.
-- A 180 nm current comparator plus a few logic stages is comfortably sub-100 ns at the slow corners; the 200 ns budget leaves a factor of at least two over that estimate, and the 50 ns stretch keeps the value honest rather than trivially loose.
+- Use the rising trip measured by [0002](0002-threshold.md) at the same programmed setting and grid point. The pulse qualifies at a peak of at least `1.25 × I_rise`. This 25 % overdrive defines the verification stimulus. It gives finite time above trip even at the highest permitted realized threshold. For example, a 100 µA setting can have a 125 µA trip. In that case, a qualifying pulse peaks at 156.25 µA or higher.
+- Use the pulse from [0001](0001-sensing-element.md) with a rise time constant ≤ 1 ns and a decay time constant of 5 ns – 1 µs. Measure time above trip between the rising and falling `I_rise` crossings. The bound covers the full shape sweep, including the 5 ns decay, with capture held by the stretcher after the pulse decays. Below the qualifying peak or outside the pulse-shape range, detection and latency are unspecified.
+- Flag assertion is the falling crossing of the level defined by [0004](0004-flag-output.md), under its specified pull-up and load.
 
 ## Fallback
 
@@ -34,9 +34,9 @@ Option 1, confirmed from the DRAFT table: **≤ 200 ns from the photocurrent cro
 
 ## Verification
 
-`tb_response` (target-spec row 3): transient runs measuring the threshold-crossing to flag-assertion delay at every grid point; the bound is met only if all points meet it.
+`tb_response` (target-spec row 3) uses each programmed setting from `tb_threshold` at every grid point. Include the minimum qualifying peak and both decay endpoints in the pulse sweep. Record the reference trip, actual pulse peak, time above trip and crossing-to-assertion delay. A qualifying pulse with no flag assertion within the budget is a failed point.
 
 ## Consequences
 
-- The built-in-test row (record [0005](0005-built-in-test.md)) reuses this bound as its pass criterion, keeping the test path graded by the same clock.
-- The flag-pulse-width row ([0004](0004-flag-output.md)) starts its width at the assertion instant this row defines.
+- Built-in test ([0005](0005-built-in-test.md)) uses the same delay bound and flag assertion level, with its own start event.
+- The flag width starts at the same falling crossing used to stop the response clock.
