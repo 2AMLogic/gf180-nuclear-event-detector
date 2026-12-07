@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-11-30T21:51:09Z (snapshot; compare against live labels)_
+_Generated: 2026-12-07T06:46:25Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -36,7 +36,7 @@ _None._
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-- **#1**: Draft and ratify the target spec — open PR #6 (held)
+- **#1**: Draft and ratify the target spec — open PR #6 (in review)
 
 ## In Progress
 
@@ -48,7 +48,7 @@ _None._
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#6**: spec: add target spec and decision records, sync README target table *(held)*
+- **#6**: spec: add target spec and decision records, sync README target table
 
 ## Approved (Awaiting Merge)
 
