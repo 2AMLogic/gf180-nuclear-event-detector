@@ -24,6 +24,16 @@ Option 1 is a **10 µA – 1 mA photocurrent threshold programmed by one externa
 - **Hysteresis ≥ 30 %** of the programmed threshold: a photocurrent hovering near the setting cannot re-cross into repeated flag events, and supply-noise band re-crossings stay inside the immunity row's budget.
 - **Stretch:** accuracy ± 15 % of the programmed threshold — a chosen bound, graded by the same `tb_threshold` statistical runs when pursued.
 
+Allocate the target error across three measured factors. Let `I_R = V_R / R_set`, `M_global = I_rise,global / I_R,global` with local mismatch disabled, and `M_local = (I_rise / I_R) / M_global` using the same global parameters with local mismatch enabled. The ratio `I_rise / I_set = (V_R / 1.0 V) × M_global × M_local` gives the following design allocations.
+
+| Factor | Target allocation | What it covers |
+|---|---|---|
+| `V_R / 1.0 V` | ± 10 % | Reference spread and delivery of the reference voltage across the setting resistor |
+| `M_global` | ± 8 % | Systematic current-transfer error including mirror ratio, bias dependence and comparator trip offset |
+| `M_local` | ± 5 % | Remaining local mismatch in the current transfer |
+
+The factor limits combine to `0.90 × 0.92 × 0.95 = 0.7866` and `1.10 × 1.08 × 1.05 = 1.2474`, within the 0.75–1.25 target band. These allocations are requirements for the proposed implementation. The reference topology and achieved spread will be established by the design and measured in `tb_threshold`.
+
 **Consequence on the standby row:** the reference branch carries the programmed threshold current continuously, so quiescent current grows with the setting; the standby bound (record [0008](0008-standby-current.md)) is therefore defined at the minimum setting.
 
 ## Fallback
@@ -41,9 +51,9 @@ Narrow the program range to **50 µA – 250 µA** (accuracy ± 35 %, hysteresis
 
 ## Verification
 
-`tb_threshold` (target-spec row 2) sweeps the photocurrent at `SENSE` up past the trip and back down at every grid point and programmed setting. Record `I_rise`, the falling trip `I_fall`, `V_R` and the realized `V_ref`. Check `I_rise` and `I_rise − I_fall` against the **active** limits: for the target, `I_rise` within ± 25 % of `I_set` and `I_rise − I_fall ≥ 0.30 × I_set`; if the fallback above is activated, the range is 50 µA – 250 µA with `I_rise` within ± 35 % and `I_rise − I_fall ≥ 0.15 × I_set` (and the ± 15 % stretch accuracy only when pursued). The range endpoints swept are 10 µA and 1 mA for the target, and 50 µA and 250 µA under the fallback.
+`tb_threshold` (target-spec row 2) sweeps the photocurrent at `SENSE` up past the trip and back down at every grid point and programmed setting. Record `I_rise`, the falling trip `I_fall`, `V_R` and the realized `V_ref`. For the target, use deterministic and paired global-only/global-plus-mismatch runs to report all three factors against their allocations. Check `I_rise` and `I_rise − I_fall` against the **active** limits: for the target, `I_rise` within ± 25 % of `I_set` and `I_rise − I_fall ≥ 0.30 × I_set`; if the fallback above is activated, the range is 50 µA – 250 µA with `I_rise` within ± 35 % and `I_rise − I_fall ≥ 0.15 × I_set` (and the ± 15 % stretch accuracy only when pursued). The range endpoints swept are 10 µA and 1 mA for the target, and 50 µA and 250 µA under the fallback.
 
-Use the nominal external resistance in the deterministic and Monte Carlo runs. External resistor tolerance belongs to the board's error budget. **Statistical acceptance form (ratified here):** at each MOS corner, at both range endpoints (10 µA and 1 mA, or 50 µA and 250 µA under the fallback), at the supply and temperature points where the deterministic grid shows the smallest margin, run **at least 300 Monte Carlo samples** (`sw_stat_global=1`, `sw_stat_mismatch=1`) from a **fixed recorded seed**. Apply the same acceptance bounds to every sample; the row passes only if **all samples pass**. Record the seed, sample count, pass fraction and worst `I_rise` and `I_rise − I_fall`. A **deterministic negative control** accompanies the run: the same testbench with the mirror ratio deliberately skewed by 1.3× must fail the accuracy check, showing the check can fail. All-pass at N = 300 supports roughly ≥ 99 % yield at 95 % confidence; it is not a sigma-level guarantee, and a population yield claim would need a separate acceptance criterion.
+Use the nominal external resistance in the deterministic and Monte Carlo runs. External resistor tolerance belongs to the board's error budget. **Statistical acceptance form (ratified here):** at each MOS corner, at both range endpoints (10 µA and 1 mA, or 50 µA and 250 µA under the fallback), at the supply and temperature points where the deterministic grid shows the smallest margin, run **at least 300 Monte Carlo samples** (`sw_stat_global=1`, `sw_stat_mismatch=1`) from a **fixed recorded seed**. Apply the same acceptance bounds to every sample; the row passes only if **all samples pass**. Record the seed, sample count, pass fraction and worst `I_rise` and `I_rise − I_fall`. For the **deterministic negative control**, use a nominal testbench fixture at 5 V and 27 °C with a programmed setting at an active range endpoint. Confirm the unskewed fixture passes and its measured rising trip equals `I_set`. Skew the mirror transfer so the measured trip is `1.50 × I_set`. Confirm the control is above the active upper limit (1.25× target, 1.35× fallback or 1.15× stretch) and require the same accuracy checker to report a failure. All-pass at N = 300 supports roughly ≥ 99 % yield at 95 % confidence; it is not a sigma-level guarantee, and a population yield claim would need a separate acceptance criterion.
 
 ## Consequences
 

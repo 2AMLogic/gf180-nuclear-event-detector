@@ -19,7 +19,14 @@ xm d d 0 0 nfet_06v0 $*
 .control
 op
 print v(d)
+quit
 .endc
 .end
 DECK
-ngspice -b "$d/p.sp" 2>&1 | grep -E "^v\(d\)|valid modelname|Error" || echo "no result"
+if output=$(ngspice -b "$d/p.sp" 2>&1) &&
+    voltage=$(grep -Ex 'v\(d\)[[:space:]]*=[[:space:]]*[+-]?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?[[:space:]]*' <<< "$output"); then
+    printf '%s\n' "$voltage"
+else
+    printf 'No V_GS measurement from ngspice.\n%s\n' "$output" >&2
+    exit 1
+fi
