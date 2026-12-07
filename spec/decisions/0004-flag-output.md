@@ -28,7 +28,9 @@ Option 1, confirmed from the DRAFT table: **active-low, open-drain output (exter
 
 ## Fallback
 
-Narrow the width range to **100 µs – 1 ms** if the ± 30 % width bound cannot hold at both endpoints across the grid. Activating the fallback is a new decision record.
+Narrow the width range to **100 µs – 1 ms** if the ± 30 % width bound cannot hold at both endpoints across the grid *because of an endpoint-dependent error term*. Activating the fallback is a new decision record.
+
+**What the fallback does and does not cover.** Width is `R_int × C_total`, so the `R_int` share (process, temperature, mismatch, ± 26 %) is nominal-independent: the +35.3 % uncompensated 1k example gives 135.3 µs and 1.353 ms at the fallback endpoints, both still outside ± 30 %. The range fallback relieves only the terms that scale with the endpoint: the parasitic share of `C_total` (a fixed pin and fixture capacitance weighs less at 100 pF than at 10 pF) and fixed delays (flag and comparator delay against the width). It does not relieve the `R_int` term, the swing/current tracking or comparator offset. A miss in the `R_int` term is recorded by `tb_flag` with the terms separated, and is answered by its own decision record (a different compensated construction, or a separately ratified accuracy target); the ± 30 % overall target is not changed by this record, and the range fallback is not activated for a miss it cannot fix.
 
 ## Evidence (public primary sources, accessed 2026-11-19)
 
@@ -37,6 +39,8 @@ Narrow the width range to **100 µs – 1 ms** if the ± 30 % width bound cannot
 - The 1 µA nominal stretch current sits two to three orders below the standby budget (record [0008](0008-standby-current.md): ≤ 500 µA, stretch ≤ 100 µA), so the stretch branch is comfortably inside the inactive-state budget while not asserting.
 
 ## Verification
+
+**Drive a board may rely on.** Under the fixture below the output must pull `FLAG` to or below `VDD/2` (the assertion level), which is a sink of about 0.23 – 0.28 mA at 4.5 – 5.5 V into the 10 kΩ; no VOL against IOL curve is ratified, and the measured sink capability is recorded from `tb_flag`. The wired-alarm-line use in the choice above is therefore stated for pull-ups no stronger than that fixture; a stronger pull-up needs a recorded rating first. The supported operating temperature range is the default grid's −40 °C to +125 °C.
 
 Use a 10 kΩ external pull-up from `FLAG` to the DUT's VDD and a 10 pF total capacitive load at `FLAG`, inclusive of its pin and fixture capacitance. This output load is separate from the capacitance at `CSET`. Assertion is the falling crossing of `VDD/2` at `FLAG`. Release is the next rising crossing at the same level. Measure width between those crossings, using the instantaneous VDD for the reference level.
 
