@@ -41,10 +41,11 @@ Option 2, the N+/P-substrate junction (`diode_nd2ps_06v0`), with the same polari
 
 ## Verification
 
-`tb_sense_bias` (target-spec row 1) records the quiescent operating point and the transients with the modelled pulse over the full default grid. Check that the junction stays reverse-biased within `0 < V(SENSE) ≤ VDD` and report the minimum and maximum bias. Record the pulse current through the mirror input and its response at the comparator input. Check the junction instance's area against the layout by LVS at the layout stage.
+`tb_sense_bias` (target-spec row 1) records the quiescent operating point and the transients with the modelled pulse over the full default grid. Check that the junction stays reverse-biased within `0 < V(SENSE) ≤ VDD` and report the minimum and maximum bias. Record the pulse current through the mirror input and its response at the comparator input, and the junction capacitance `C_j` at each grid bias (the sense-node pole [0003](0003-speed.md) leans on). Check the junction instance's area against the layout by LVS at the layout stage.
 
 ## Consequences
 
 - The sensing junction's dark leakage lands in the standby row's budget and is measured, not assumed (record [0008](0008-standby-current.md)).
 - Junction area appears twice — as a collection target here and inside the AREA row's budget ([0009](0009-area.md)); the stretch goal (≥ 10,000 µm²) still fits the 0.10 mm² core budget with an order of margin.
 - This pulse is the common transient photocurrent stimulus wherever the verification calls for one.
+- The stretch area (≥ 10,000 µm²) raises `C_j` from about 113 fF to about 831 fF at 5 V reverse (card parameters, square geometry), which competes with the 5 ns end of the response row's pulse sweep; the two stretches are not jointly pursuable without the evidence or record that [0003](0003-speed.md) requires.
