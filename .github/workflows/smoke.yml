@@ -72,6 +72,9 @@ jobs:
           print("python", sys.version)
           PY
 
+      - name: Harness unit tests (fail fast; sim/smoke.sh reruns them)
+        run: python3 -m unittest discover -s sim/tests
+
       # The cache goes ahead of any provisioning (issue #28): it decides
       # whether this run needs the apt build-prerequisite step at all, so a
       # warm run touches no package mirror. The key names the configure
