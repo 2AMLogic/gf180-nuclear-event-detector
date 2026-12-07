@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-11-30T21:51:09Z (snapshot; compare against live labels)_
+_Generated: 2026-12-07T12:02:47Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -30,13 +30,13 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#38**: Reuse harness PDK resolution in the smoke cache check
 
 ## Issues with Open PRs (Not Dispatchable)
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-- **#1**: Draft and ratify the target spec — open PR #6 (held)
+- **#1**: Draft and ratify the target spec — open PR #6 (in review)
 
 ## In Progress
 
@@ -48,7 +48,7 @@ _None._
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#6**: spec: add target spec and decision records, sync README target table *(held)*
+- **#6**: spec: add target spec and decision records, sync README target table
 
 ## Approved (Awaiting Merge)
 
@@ -77,7 +77,7 @@ _None._
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 0 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 1 |
