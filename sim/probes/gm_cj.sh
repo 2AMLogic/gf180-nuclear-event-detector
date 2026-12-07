@@ -6,6 +6,11 @@
 #       drain current (drain tied to gate: the mirror-input connection).
 #       e.g. gm_cj.sh gm typical 27 10e-6 w=10u l=0.6u   -> 148.05
 #            gm_cj.sh gm ss 125 10e-6 w=10u l=0.6u       -> 114.90
+#   gm_cj.sh gm-pmos <mos corner: typical|ff|ss|fs|sf> <temp_C> <I_amps> <instance params...>
+#       operating-point g_m (in uS) of the diode-connected high-side
+#       pfet_06v0, with source and bulk tied to a 5 V supply.
+#       e.g. gm_cj.sh gm-pmos typical 27 10e-6 w=10u l=0.6u -> 92.81
+#            gm_cj.sh gm-pmos ss 125 10e-6 w=10u l=0.6u     -> 70.66
 #   gm_cj.sh cj <diode corner: diode_typical|diode_ss|diode_ff> <temp_C> <model> <area_um2> [reverse_V=5]
 #       small-signal junction capacitance (in fF) of a square-geometry diode
 #       (perimeter = 4*sqrt(area)) at the given reverse bias, from a 1 MHz AC run.
@@ -19,15 +24,27 @@ pdk=${GF180_PDK_PATH:-$HOME/.ciel/gf180mcuD}
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 num='[+-]?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?'
 case $mode in
-gm)
+gm|gm-pmos)
     corner=$1; temp=$2; i=$3; shift 3
+    if [ "$mode" = gm-pmos ]; then
+        model=pfet_06v0
+        source_node=s
+        supply='vsupply s 0 5'
+        current_nodes='d 0'
+    else
+        model=nfet_06v0
+        source_node=0
+        supply=
+        current_nodes='0 d'
+    fi
     cat > "$d/p.sp" <<DECK
-* diode-connected nfet_06v0, forced drain current, op-point gm
+* Diode-connected $model, forced drain current, operating-point gm
 .include $pdk/libs.tech/ngspice/design.ngspice
 .lib $pdk/libs.tech/ngspice/sm141064.ngspice $corner
 .temp $temp
-iforce 0 d $i
-xm d d 0 0 nfet_06v0 $*
+$supply
+iforce $current_nodes $i
+xm d d $source_node $source_node $model $*
 .control
 op
 print @m.xm.m0[gm]
@@ -55,11 +72,11 @@ quit
 .end
 DECK
     ;;
-*) echo "usage: gm_cj.sh gm|cj ..." >&2; exit 2 ;;
+*) echo "usage: gm_cj.sh gm|gm-pmos|cj ..." >&2; exit 2 ;;
 esac
 output=$(ngspice -b "$d/p.sp" 2>&1) || { printf '%s\n' "$output" >&2; exit 1; }
 line=$(grep -Eix "(@m\.xm\.m0\[gm\]|c)[[:space:]]*=[[:space:]]*${num}[[:space:]]*" <<< "$output" | head -1) || true
 [ -n "$line" ] || { printf 'No measurement from ngspice.\n%s\n' "$output" >&2; exit 1; }
 val=${line##*=}
-if [ "$mode" = gm ]; then awk -v v="$val" 'BEGIN{printf "%.2f\n", v*1e6}'
+if [ "$mode" = gm ] || [ "$mode" = gm-pmos ]; then awk -v v="$val" 'BEGIN{printf "%.2f\n", v*1e6}'
 else awk -v v="$val" 'BEGIN{printf "%.1f\n", v*1e15}'; fi
