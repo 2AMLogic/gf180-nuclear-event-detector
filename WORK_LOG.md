@@ -6,6 +6,12 @@ Chronological record of merged PRs and closed issues, maintained by the Guide ro
 
 _None yet._
 
+## Entries
+
+### 2026-12-05
+
+- **PR #35**: Install Repo Skills 0.27.8
+
 ### 2026-11-30
 
 - **Issue #32** (closed): Guide docs-maintenance tick emits 'written (render-hash none)' — defeats the Judge docs-only fast path
