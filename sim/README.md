@@ -33,13 +33,18 @@ runs the harness's own acceptance proof and exits 0 only if all steps hold:
    `<bench>/corners/<record-id>/`.
 
 CI runs exactly this script on every PR and every push to `main`
-(`.github/workflows/smoke.yml`). Before the gate, and on every run, CI also
-proves the PDK it restored or installed with `python3 -m sim.ci_pdk_check`:
-the install the harness resolves must be the configured variant under
-`PDK_ROOT` — never a fallback elsewhere on the runner — at the revision
-`toolchain.json` pins, read through the harness's own `find_pdk()` and
-`load_pins()` (pinned by `tests/test_ci_pdk_check.py`, no PDK needed). Under
-the hood the CLI is the generic harness:
+(`.github/workflows/smoke.yml`). Its pin step reads the three provisioning
+inputs — the ngspice major, the open_pdks revision and the PDK variant — with
+`python3 -m sim.ci_pin_check`: the pins go through the harness's own
+`load_pins()` validation and the `python_min` floor through the harness's own
+comparator, with the Python the job runs on and before anything is provisioned
+(pinned by `tests/test_ci_pin_check.py`). Before the gate, and on every run,
+CI also proves the PDK it restored or installed with
+`python3 -m sim.ci_pdk_check`: the install the harness resolves must be the
+configured variant under `PDK_ROOT` — never a fallback elsewhere on the
+runner — at the revision `toolchain.json` pins, read through the harness's own
+`find_pdk()` and `load_pins()` (pinned by `tests/test_ci_pdk_check.py`, no
+PDK needed). Under the hood the CLI is the generic harness:
 `python3 -m sim.harness.cli list|run|selftest` (see `harness/README.md`).
 
 ## Experiments
