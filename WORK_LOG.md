@@ -6,6 +6,40 @@ Chronological record of merged PRs and closed issues, maintained by the Guide ro
 
 _None yet._
 
+## Entries
+
+### 2026-12-05
+
+- **PR #35**: Install Repo Skills 0.27.8
+
+### 2026-11-30
+
+- **Issue #32** (closed): Guide docs-maintenance tick emits 'written (render-hash none)' — defeats the Judge docs-only fast path
+
+### 2026-11-29
+
+- **PR #27**: fix: route selftest grid checks through report.analyze_grid
+- **Issue #26** (closed): Route selftest grid checks through report.analyze_grid
+- **PR #29**: chore: cache-gate smoke.yml provisioning and build ngspice without X11
+- **Issue #28** (closed): Simplify smoke.yml provisioning: drop unused X11/GUI build stack and gate warm-cache apt and ciel installs
+
+### 2026-11-22
+
+- **PR #21**: refactor: evaluate a finished grid once per recorded run
+- **Issue #19** (closed): Evaluate simulation results once per recorded run
+- **PR #20**: sim(harness): sweep diode/resistor/capacitor corner sections at every corner, prove it on a 5 V bench
+- **Issue #16** (closed): sim harness: include diode, resistor and capacitor model sections at every corner, and prove it on 6 V-domain devices
+- **PR #17**: chore(loom): resync installed Loom to v0.20.8 (clears the dispatch hold)
+
 ### 2026-11-19
 
-_No merged PRs or closed issues yet._
+- **PR #14**: ci(smoke): bound ngspice-build and ciel steps with step timeouts and curl limits
+- **Issue #13** (closed): smoke.yml: ngspice-build and ciel steps still have no step-level timeout (same unbounded-step class as #11)
+- **PR #12**: ci: bound the smoke apt step so a mirror stall fails fast
+- **Issue #11** (closed): ci flake: smoke job cancelled by the 30-minute timeout in `Install build prerequisites` (apt update stalls 29m43s)
+- **PR #10**: ci: validate smoke pin values before $GITHUB_ENV write; guard smoke.sh cd
+- **Issue #9** (closed): Harden sim/smoke.sh and smoke.yml against two mechanical failure modes (shellcheck SC2164, GITHUB_ENV value injection)
+- **PR #7**: feat(sim): bootstrap the verification harness — smoke bench, pins, one-command gate, CI
+- **Issue #2** (closed): Bootstrap the verification harness
+- **Issue #8** (closed): CLAUDE.md still says the repo is private pending a classification ruling
+- **PR #5**: docs: describe the block as a general-purpose science instrument
