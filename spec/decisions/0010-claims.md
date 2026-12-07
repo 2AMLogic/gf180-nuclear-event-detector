@@ -37,9 +37,10 @@ Not applicable — this record bounds the specification's language and evidence 
 
 ## Verification
 
-Review gate, re-run on every later change to `spec/target-spec.md` or the records:
+Review gate, re-run on every later change to the repository:
 
-- automated text check over `spec/`, `README.md` and the carrying PR's text: no ionizing-exposure figure of any kind appears, and no military specification is cited or designed to;
+- automated text check, repository-wide to match row 10's scope: every tracked file in the repository (`git grep` over the whole tree, not only `spec/` and `README.md`, so a change confined to a design, layout, simulation or measurement file is covered), every commit message in the change (`git log` over the range being merged) and the pull-request title and body. No ionizing-exposure figure of any kind appears, and no military specification is cited or designed to. A hit is reviewed by the human read: a sentence that only states the prohibition is not a violation, a figure or citation is. Record the command, the revisions scanned and the result;
+- the check re-runs on every later change anywhere in the repository, not only on a change to `spec/target-spec.md` or the records;
 - human read: every row's value traces to its record, and every record's evidence cites a source with an access date.
 
 ## Consequences

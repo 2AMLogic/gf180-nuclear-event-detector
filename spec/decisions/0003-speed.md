@@ -34,6 +34,8 @@ Option 1 keeps the DRAFT time budget. For a qualifying pulse, measure **≤ 200 
 
 ## Verification
 
+Set `nominal_supply_v: 5.0` and `supply_tolerance: 0.10` explicitly in the `tb_response` manifest; the harness default nominal supply is 1.8 V and is never relied on (the 5 V smoke manifest `sim/smoke-5v/testbench/tb.json` shows the override).
+
 `tb_response` (target-spec row 3) uses each programmed setting from `tb_threshold` at every grid point. Include the minimum qualifying peak and both decay endpoints in the pulse sweep. Record the reference trip, actual pulse peak, time above trip and crossing-to-assertion delay. A qualifying pulse with no flag assertion within the budget is a failed point.
 
 ## Consequences

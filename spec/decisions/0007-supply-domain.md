@@ -20,8 +20,8 @@ Every other row is graded on a supply grid; the supply record is what makes that
 Option 1, confirmed from the DRAFT table: **5 V nominal, 4.5 V – 5.5 V operating; stretch: functional 4.0 V – 5.5 V.**
 
 - The PDK ships complete 5 V working sets: 6.0 V-rated MOS families (`nfet_06v0`, `pfet_06v0`), the 6.0 V diode families the sensing record ([0001](0001-sensing-element.md)) chooses from, and two 5 V standard-cell libraries (`gf180mcu_fd_sc_mcu7t5v0`, `gf180mcu_fd_sc_mcu9t5v0`) for the decision logic.
-- The sense junction's modelled breakdown (14 V for `diode_nw2ps_06v0`) holds more than twice the worst-case 5.5 V reverse bias — margin that the 3.3 V domain would trade away for no benefit here.
-- A higher reverse bias across the sensing junction means a wider depletion region — more collection volume for the same layout area — which favours the sensing row's collection goal.
+- The sense junction's modelled breakdown (14 V for `diode_nw2ps_06v0`) leaves 8.5 V of margin at the 5.5 V worst-case reverse bias, an upper bound because the junction's bias is VDD less the `SENSE` drop ([0001](0001-sensing-element.md)). The 3.3 V domain would leave more (10.7 V at 3.3 V for the same junction), so breakdown margin does not select 5 V: it only has to be adequate, and 8.5 V is.
+- What does favour 5 V: a higher reverse bias across the sensing junction means a wider depletion region — more collection volume for the same layout area — which favours the sensing row's collection goal; the 3.3 V domain would narrow it for the same layout area.
 - No second rail: one supply pin keeps the pin budget and the immunity grid ([0006](0006-immunity.md)) minimal.
 
 **Fallback: none.** The device domain is fixed by the sensing-element record — changing it re-opens that record, and every row's grid with it.
