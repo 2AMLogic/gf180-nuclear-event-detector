@@ -8,6 +8,13 @@ _None yet._
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #41**: refactor(sim): reuse PVT identity and supply rails in conformance
+- **Issue #40** (closed): Reuse PVT point normalization and supply rails in matrix conformance
+- **PR #39**: ci(smoke): verify the PDK install via the harness's resolution
+- **Issue #38** (closed): Reuse harness PDK resolution in the smoke cache check
+
 ### 2026-12-05
 
 - **PR #35**: Install Repo Skills 0.27.8
