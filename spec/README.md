@@ -25,16 +25,16 @@ pass.
 
 | Record | Parameter | Status |
 |---|---|---|
-| [0001](decisions/0001-sensing-element.md) | Sensing element | proposed |
-| [0002](decisions/0002-threshold.md) | Detection threshold | proposed |
-| [0003](decisions/0003-speed.md) | Response time | proposed |
-| [0004](decisions/0004-flag-output.md) | Flag output | proposed |
-| [0005](decisions/0005-built-in-test.md) | Built-in test | proposed |
-| [0006](decisions/0006-immunity.md) | Immunity | proposed |
-| [0007](decisions/0007-supply-domain.md) | Supply domain | proposed |
-| [0008](decisions/0008-standby-current.md) | Standby current | proposed |
-| [0009](decisions/0009-area.md) | Area | proposed |
-| [0010](decisions/0010-claims.md) | Claims | proposed |
+| [0001](decisions/0001-sensing-element.md) | Sensing element | RATIFIED |
+| [0002](decisions/0002-threshold.md) | Detection threshold | RATIFIED |
+| [0003](decisions/0003-speed.md) | Response time | RATIFIED |
+| [0004](decisions/0004-flag-output.md) | Flag output | RATIFIED |
+| [0005](decisions/0005-built-in-test.md) | Built-in test | RATIFIED |
+| [0006](decisions/0006-immunity.md) | Immunity | RATIFIED |
+| [0007](decisions/0007-supply-domain.md) | Supply domain | RATIFIED |
+| [0008](decisions/0008-standby-current.md) | Standby current | RATIFIED |
+| [0009](decisions/0009-area.md) | Area | RATIFIED |
+| [0010](decisions/0010-claims.md) | Claims | RATIFIED |
 
 The status column of this index and the `Status:` lines in the records are
 updated together, inside the ratifying PR.

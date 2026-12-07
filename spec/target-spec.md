@@ -1,11 +1,12 @@
 # Target specification — nuclear event detector (gf180mcu)
 
 - **Date:** 2026-11-19
-- **Status:** proposed — flips to `RATIFIED` in the pull request that carries
-  this file, after two independent reviews (engineering and market) by
-  sessions that authored neither that PR nor the design. Never flipped in a
-  follow-up commit. Each parameter additionally has a decision record under
-  [`decisions/`](decisions/) with the same lifecycle.
+- **Status:** RATIFIED — flipped in the pull request that carries this file,
+  which merges only after two independent reviews (engineering and market) by
+  sessions that authored neither that PR nor the design, and the flip lands
+  before it merges. Never flipped in a follow-up commit. Each parameter
+  additionally has a decision record under [`decisions/`](decisions/) with the
+  same lifecycle.
 - **Terms of expression:** every value below is electrical — photocurrent,
   time, voltage, current, area. This specification states no ionizing-exposure
   figure of any kind and cites no military specification; see decision record

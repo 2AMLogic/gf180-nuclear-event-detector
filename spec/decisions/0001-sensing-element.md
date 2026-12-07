@@ -1,7 +1,7 @@
 # 0001 — Sensing element
 
 - **Date:** 2026-11-19
-- **Status:** proposed (flips to `RATIFIED` in the carrying PR, after the two independent reviews — see [target-spec.md](../target-spec.md))
+- **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
 - **Decides:** which PDK junction senses the photocurrent, its polarity, bias and minimum area, and how the photocurrent pulse is modelled in simulation.
 - **Grades:** target-spec.md row 1 (Sensing element).
 

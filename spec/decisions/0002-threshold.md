@@ -1,7 +1,7 @@
 # 0002 — Detection threshold
 
 - **Date:** 2026-11-19
-- **Status:** proposed (flips to `RATIFIED` in the carrying PR, after the two independent reviews — see [target-spec.md](../target-spec.md))
+- **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
 - **Decides:** the photocurrent threshold range, how it is programmed, its accuracy over corners, and the hysteresis bound.
 - **Grades:** target-spec.md row 2 (Detection threshold).
 

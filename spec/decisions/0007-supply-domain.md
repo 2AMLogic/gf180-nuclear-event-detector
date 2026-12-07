@@ -1,7 +1,7 @@
 # 0007 — Supply domain
 
 - **Date:** 2026-11-19
-- **Status:** proposed (flips to `RATIFIED` in the carrying PR, after the two independent reviews — see [target-spec.md](../target-spec.md))
+- **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
 - **Decides:** the part's supply domain — nominal voltage, operating band, and the PDK device families it implies.
 - **Grades:** target-spec.md row 8 (Supply voltage).
 

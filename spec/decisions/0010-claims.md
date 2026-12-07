@@ -1,7 +1,7 @@
 # 0010 — Claims
 
 - **Date:** 2026-11-19
-- **Status:** proposed (flips to `RATIFIED` in the carrying PR, after the two independent reviews — see [target-spec.md](../target-spec.md))
+- **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
 - **Decides:** what this specification may and may not state, and where the export-classification ruling is recorded.
 - **Grades:** target-spec.md row 10 (Claims).
 

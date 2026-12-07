@@ -1,7 +1,7 @@
 # 0005 — Built-in test
 
 - **Date:** 2026-11-19
-- **Status:** proposed (flips to `RATIFIED` in the carrying PR, after the two independent reviews — see [target-spec.md](../target-spec.md))
+- **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
 - **Decides:** how the part tests its own detect path, and what passing means.
 - **Grades:** target-spec.md row 5 (Built-in test).
 

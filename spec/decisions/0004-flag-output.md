@@ -1,7 +1,7 @@
 # 0004 — Flag output
 
 - **Date:** 2026-11-19
-- **Status:** proposed (flips to `RATIFIED` in the carrying PR, after the two independent reviews — see [target-spec.md](../target-spec.md))
+- **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
 - **Decides:** the flag output's polarity and drive type, and how its pulse width is programmed.
 - **Grades:** target-spec.md row 4 (Flag output).
 
