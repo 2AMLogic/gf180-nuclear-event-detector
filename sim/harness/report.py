@@ -42,7 +42,11 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import HARNESS_VERSION, UPSTREAM_PATTERN
-from .corners import DEFAULT_SUPPLY_TOLERANCE, DEFAULT_TEMPERATURES_C
+from .corners import (
+    DEFAULT_SUPPLY_TOLERANCE,
+    DEFAULT_TEMPERATURES_C,
+    supply_points,
+)
 from .evidence import BaseExtensions
 from .pdk import Pdk
 from .runner import PointResult
@@ -537,17 +541,13 @@ def matrix_conformance(tb: Testbench, points) -> dict:
     used; this returns what is missing so the caller can insist on a written
     justification instead of quietly recording a thinner run.
     """
-    temps = {round(p.temp_c, 6) for p in points}
-    supplies = {round(p.vdd, 6) for p in points}
-    process = {p.corner.name for p in points}
+    tuples = {_point_key(p) for p in points}
+    process = {c for c, _, _ in tuples}
+    temps = {t for _, t, _ in tuples}
+    supplies = {v for _, _, v in tuples}
 
     required_temps = {round(t, 6) for t in DEFAULT_TEMPERATURES_C}
-    nominal = tb.nominal_supply_v
-    required_supplies = {
-        round(nominal * (1.0 - DEFAULT_SUPPLY_TOLERANCE), 6),
-        round(nominal, 6),
-        round(nominal * (1.0 + DEFAULT_SUPPLY_TOLERANCE), 6),
-    }
+    required_supplies = set(supply_points(tb.nominal_supply_v, DEFAULT_SUPPLY_TOLERANCE))
 
     missing: list[str] = []
     if not required_temps <= temps:
@@ -567,7 +567,6 @@ def matrix_conformance(tb: Testbench, points) -> dict:
     # Tuple coverage: every observed process must appear at every required
     # temperature/supply, and the observed axes must form a full Cartesian
     # product (holes involving extra temperatures/supplies count too).
-    tuples = {(p.corner.name, round(p.temp_c, 6), round(p.vdd, 6)) for p in points}
     expected = {
         (c, t, v)
         for c in process
