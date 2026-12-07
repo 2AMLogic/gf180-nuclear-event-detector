@@ -60,7 +60,8 @@ the hood the CLI is the generic harness:
   (all families forced typical) must break.
 - `probes/` — committed single-operating-point probes that back a figure
   quoted in a spec decision record (currently `headroom_vgs.sh`, cited by
-  `spec/decisions/0002-threshold.md`). One `ngspice -b` per call; not
+  `spec/decisions/0002-threshold.md`, and `rint_series.sh`, cited by
+  `spec/decisions/0004-flag-output.md`). One `ngspice -b` per call; not
   testbenches and not grid runs.
 
 Design testbenches will be added alongside these once design work starts;
