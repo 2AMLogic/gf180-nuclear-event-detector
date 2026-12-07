@@ -6,10 +6,13 @@ the smoke gate runs (``python3 -m sim.ci_pdk_check``, on every run -- issue
 ``PDK_ROOT``, and that install's revision must equal the ``pdk_version`` pin
 in ``sim/toolchain.json``. These tests pin that contract with no simulator and
 no real PDK. Fixture installs are laid out in a scratch directory the way
-``ciel enable`` writes one, ``HOME`` points at a scratch home so
-``sim/pdk.json``'s ``~/.ciel`` search root lands there, and the built-in roots
-are emptied, so nothing installed on the host can leak into a verdict.
+``ciel enable`` writes one, ``HOME`` points at a scratch home, the
+harness's default ``sim/`` is a scratch copy whose only search root is a
+scratch fallback directory, and the built-in roots are emptied, so nothing
+installed on the host can leak into a verdict.
 """
+
+from __future__ import annotations
 
 import io
 import json
@@ -61,6 +64,9 @@ def _sim_dir_with(parent: Path, **overrides) -> Path:
     sim = parent / "sim"
     sim.mkdir()
     config = {key: value for key, value in CONFIG.items() if not key.startswith("_")}
+    # No search roots unless a test names one: the committed ``~/.ciel`` entry
+    # must never become a write destination for a fixture.
+    config["search_roots"] = []
     config.update(overrides)
     (sim / "pdk.json").write_text(json.dumps(config), encoding="utf-8")
     (sim / "toolchain.json").write_text(json.dumps({"pdk_version": PIN}), encoding="utf-8")
@@ -75,8 +81,7 @@ class CiPdkCheckTests(unittest.TestCase):
         # PDK_ROOT: the install CI restores from its cache or writes with ciel.
         self.root = self.base / "ci-pdk"
         self.root.mkdir()
-        # HOME: a scratch home, so the config's ~/.ciel search root is a
-        # fallback slot the tests fill or leave empty.
+        # HOME: a scratch home, so nothing under the real one is consulted.
         home = self.base / "home"
         home.mkdir()
         stack = ExitStack()
@@ -91,7 +96,15 @@ class CiPdkCheckTests(unittest.TestCase):
         stack.enter_context(
             mock.patch.object(pdk_mod, "LOCAL_CONFIG_FILENAME", "pdk.local.json.unused")
         )
-        self.fallback = Path(os.path.expanduser(CONFIG["search_roots"][0]))
+        # The fallback slot: a search root inside the scratch directory, named by
+        # a scratch ``sim/`` the harness is pointed at, so fixtures written there
+        # never touch a real install on the host.
+        self.fallback = self.base / "fallback"
+        self.fallback.mkdir()
+        default_parent = self.base / "default-sim"
+        default_parent.mkdir()
+        default_sim = _sim_dir_with(default_parent, search_roots=[str(self.fallback)])
+        stack.enter_context(mock.patch.object(pdk_mod, "SIM_DIR", default_sim))
 
     def _check_fails(self, sim_dir: Path | None = None) -> str:
         """Run the check, require it to refuse, and return the diagnostic."""
