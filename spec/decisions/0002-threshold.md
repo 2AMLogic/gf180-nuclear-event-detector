@@ -61,6 +61,8 @@ Use the nominal external resistance in the deterministic and Monte Carlo runs. E
 
 For the **deterministic negative control**, use a nominal testbench fixture at 5 V and 27 °C with a programmed setting at an active range endpoint. Confirm the unskewed fixture passes and its measured rising trip equals `I_set`. Skew the mirror transfer so the measured trip is `1.50 × I_set`. Confirm the control is above the active upper limit (1.25× target, 1.35× fallback or 1.15× stretch) and require the same accuracy checker to report a failure. For one modeled population at one condition, 300 independent passes give a one-sided 95 % binomial lower bound of about 99 % on its pass probability.
 
+**Departure from the sibling precedent.** The sky130-droop-detector DR-002 grades its untrimmed threshold-accuracy row as a 3σ bound of corner-plus-mismatch Monte Carlo at N ≥ 300 per corner (about 99.87 % one-sided under a Gaussian assumption). This record uses all-300-pass instead, deliberately: it makes no distribution assumption about the tail of a ratio of two resistor and mirror terms, and it fails on a single outlier rather than letting a fitted σ absorb it. The cost is a weaker statistical claim (about 99 % at 95 % confidence, not 99.87 %). To keep the two comparable, `tb_threshold` also records the sample mean and σ of the trip error per population and reports whether mean ± 3σ lies inside the limits; that figure is reported, not a pass criterion.
+
 ## Consequences
 
 - Threshold range, accuracy and hysteresis are graded with one testbench, so a fallback activation moves all three together.
