@@ -31,6 +31,8 @@ The ± 0.25 V and 10 V/µs figures are chosen engineering bounds, not derived va
 
 Relax the step edge-rate bound to ≤ 1 V/µs via a new decision record if the grid shows false flags at the faster edge rates — recorded with the measured edge-rate ceiling, never silently.
 
+**Coupled-noise disposition (gap stated).** At the 10 µA minimum setting the 10 MHz, ± 0.25 V case is the binding false-flag case, not the supply step: the displacement-current estimate is 1.8 µA peak (3.6 µA peak-to-peak) at the primary 113 fF, against a 3 µA hysteresis band (30 % of 10 µA) and a 7.5 µA lowest realized rising trip. From the released state the 1.8 µA peak sits well below that trip; against the hysteresis band the 3.6 µA peak-to-peak exceeds it, so if the sense node follows the rail the margin of the comparator's own hysteresis does not cover the case on this estimate. The only ratified fallback above relaxes the step edge rate and does not address the noise case. This record therefore states the gap rather than claiming coverage: `tb_immunity` grades the ± 0.25 V, 1 kHz – 10 MHz sweep directly at the minimum setting, and a false flag there is recorded with its measured frequency and amplitude ceiling. The response is a new decision record bounding the noise frequency or amplitude at the measured ceiling, never a silent relaxation; until that happens the bound above stands and is verified, not assumed.
+
 ## Evidence (public primary sources, accessed 2026-11-19)
 
 - In-repo: `sim/harness/corners.py` — the default grid's ± 10 % supply axis (`DEFAULT_SUPPLY_TOLERANCE = 0.10`, i.e. the 4.5 – 5.5 V band) is the band these stimulus amplitudes are defined inside, so the immunity runs ride the existing grid machinery.

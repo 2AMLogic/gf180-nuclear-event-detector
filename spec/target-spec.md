@@ -68,9 +68,18 @@ endpoint, even when several fixed corners select the same conditions.
   and `moscap_typical` for families with only deterministic sections, and
   identify them as fixed in this population. Set `sw_stat_global=1` and
   `sw_stat_mismatch=1` after the defaults. Keep the PDK's skew settings.
-- Fix the list of distinct seeds before the run. Record it with the model
-  revision, section list and switch settings. For each seed, issue `setseed <seed>` then `reset` in
-  ngspice before running the analysis so the model parameters are resampled.
+- Express every Monte Carlo run as a `klt sim` request with a `monte_carlo`
+  block, submitted to the batch fleet as for any grid, and grade its report
+  with `klt yield`, as the sky130-droop-detector DR-002 §5 precedent does;
+  raw per-seed `ngspice -b` loops are not used. Fix the list of distinct seeds
+  before the run and record it with the model revision, section list and
+  switch settings. Each seed must resample the model parameters, which is
+  `setseed <seed>` then `reset` in ngspice; the request's per-sample `rndseed`,
+  `process_seed` and `mismatch_seed` are the vehicle for that. Any clause here
+  that a `klt sim` request cannot express (for example the separate
+  global-only and mismatch-only switch settings) is filed as a tool gap on
+  `2AMLogic/klayout-tools` and the departure is recorded in the evidence
+  report, never dropped silently.
   Keep the draw fixed through a trip sweep or width measurement. Replay one
   seed with the same deck and require its measurements to repeat within the
   recorded numerical tolerance.
