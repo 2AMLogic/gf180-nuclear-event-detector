@@ -28,11 +28,7 @@ Option 1, the **Nwell/P-substrate junction (`diode_nw2ps_06v0`)**, junction area
 
 ## Fallback
 
-Option 2 uses the N+/P-substrate junction (`diode_nd2ps_06v0`) with the same polarity and `SENSE` connection. Its modelled breakdown is 11 V, above the 5.5 V upper bias bound. At 5 V reverse bias and 27 °C, `sim/probes/gm_cj.sh cj` measures 508.2 fF at `diode_typical` and 559.0 fF at `diode_ss` for a 1,000 µm² junction. The primary junction measures 113.1 fF and 124.4 fF at those same points.
-
-Adding the example’s estimated 14 fF of mirror input capacitance gives 522.2 fF and 573.0 fF. The [0003](0003-speed.md) charge estimate (`C_sense / g_m ≲ 0.828 ns`) then requires about 631 µS and 692 µS of mirror `g_m`. The diode-connected high-side `pfet_06v0` example at a 10 µA realized trip measures 92.81 µS at typical/27 °C and 70.66 µS at `ss`/125 °C. Holding its measured `g_m / I_D` ratios (9.28 /V and 7.07 /V) constant gives approximate trip estimates of 68 µA and 98 µA. Those estimates assume fixed efficiency as current rises. The actual trip range requires the transient tests in [0003](0003-speed.md).
-
-**The example misses the charge-margin estimate at the minimum programmed setting of 10 µA.** Activating the fallback requires a new decision record against rows 2 and 3 that records the supported programming range and the measured response.
+**None** (review finding, engineering). The earlier fallback, option 2 (`diode_nd2ps_06v0`, same polarity and `SENSE` connection), relieves no failure that this row's verification can detect: the diode model contains no collection-efficiency term, and `tb_sense_bias` checks DC bias and an imposed pulse current, neither of which depends on which junction is drawn. It also makes the coupled rows worse. At 5 V reverse bias and 27 °C, `sim/probes/gm_cj.sh cj` measures 508.2 fF at `diode_typical` and 559.0 fF at `diode_ss` for a 1,000 µm² N+/P-substrate junction, against 113.1 fF and 124.4 fF for the primary: about 4.5 × the sense-node capacitance, which raises the [0003](0003-speed.md) charge requirement (about 631 µS and 692 µS of mirror conductance with the example's 14 fF of input capacitance, against 92.81 µS and 70.66 µS for the diode-connected example) and the [0006](0006-immunity.md) coupled-noise current by the same factor. A collection-efficiency shortfall, if one is ever measured, is a new decision record, not a pre-ratified substitution that the models cannot grade.
 
 ## Evidence (public primary sources, accessed 2026-11-19)
 

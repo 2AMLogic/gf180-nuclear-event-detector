@@ -17,16 +17,16 @@ The part sits in its inactive state almost all its life; the standby budget gove
 
 ## Choice
 
-Option 1, confirmed from the DRAFT table with an explicit condition: **total VDD current ≤ 500 µA in the inactive state, measured at the minimum setting of row 2's then-current range, at the worst point of the default grid — reported with the point at which it occurred — including the sensing junction's dark leakage.**
+Option 1, confirmed from the DRAFT table with an explicit condition: **total VDD current ≤ 500 µA in the inactive state, measured at the minimum setting of row 2's then-current range, at the worst point of the default grid — reported with the point at which it occurred — including the sensing junction's dark leakage.** **At a higher setting the bound is `500 µA + (I_set − I_set,min)`** (review finding, engineering): the reference branch carries `I_set` continuously ([0002](0002-threshold.md)), so the quiescent current above the minimum setting is the same 500 µA budget plus the programmed increase, which makes the bound 500 µA at 10 µA and 1.49 mA at the 1 mA end of the target range. Without it, no standby bound would apply to the upper half of row 2's range.
 
 - Defining the condition at the minimum setting keeps the bound verifiable and consistent with the threshold record's consequence (quiescent current grows with the programmed setting — by design, and documented there).
 - The worst point is *measured*, not pre-named. Junction leakage rises with temperature and is largest at the `ff` corner — the PDK's diode-corner sections scale the junction saturation parameters with `jsa` (`diode_ss` → `jsa=0.85`, `diode_ff` → `jsa=1.15`), so `ff` leakage runs ~35 % above `ss` — and MOS subthreshold leakage runs the same direction, while the designed branch currents are near corner-independent. Which grid point is therefore worst is a result the testbench reports, not an assumption the spec bakes in: measuring every point and checking the bound at the worst one bounds the whole grid without under-reporting it.
 - Dark leakage is *measured* at that point, not assumed from the diode model card — the model's area-scaling convention for its saturation parameters makes a first-principles number unreliable at sensing-grade junction areas, and the testbench is authoritative by this repository's own rule.
-- **Stretch:** ≤ 100 µA — a chosen bound, graded by the same worst-point measurement when pursued.
+- **Stretch:** ≤ 100 µA at the minimum setting, with the same setting-referred rise — a chosen bound, graded by the same worst-point measurement when pursued.
 
 ## Fallback
 
-**≤ 1 mA** via a new decision record if the measured worst-point current exceeds the bound after design iteration — recorded with the measured value that forced the change.
+**≤ 1 mA** (plus the same setting-referred rise) via a new decision record if the measured worst-point current exceeds the bound after design iteration — recorded with the measured value that forced the change.
 
 ## Evidence (public primary sources, accessed 2026-11-19)
 
@@ -36,7 +36,7 @@ Option 1, confirmed from the DRAFT table with an explicit condition: **total VDD
 
 ## Verification
 
-`tb_standby` (target-spec row 7): DC operating point in the inactive state (no photocurrent, TEST inactive, flag deasserted), VDD current measured at every grid point for the report, the bound checked at the worst point; the report states both.
+`tb_standby` (target-spec row 7): DC operating point at both endpoints of row 2's active range (10 µA and 1 mA for the target) in the inactive state (no photocurrent, TEST inactive, flag deasserted), VDD current measured at every grid point for the report, the bound checked at the worst point; the report states both.
 
 ## Consequences
 
