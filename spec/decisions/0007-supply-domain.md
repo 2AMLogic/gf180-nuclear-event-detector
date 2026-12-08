@@ -24,6 +24,8 @@ Option 1, confirmed from the DRAFT table: **5 V nominal, 4.5 V – 5.5 V operati
 - What does favour 5 V: a higher reverse bias across the sensing junction means a wider depletion region — more collection volume for the same layout area — which favours the sensing row's collection goal; the 3.3 V domain would narrow it for the same layout area.
 - No second rail: one supply pin keeps the pin budget and the immunity grid ([0006](0006-immunity.md)) minimal.
 
+**Known market gap (review finding, market).** 4.5 – 5.5 V is the narrowest operating window of the public comparators surveyed (2.0 – 5.5 V, 2.7 – 15 V, 4 – 10 V); the 5 V-only domain is a recorded limitation of this part, not a claim of parity. The 4.0 – 5.5 V stretch narrows it.
+
 **Fallback: none.** The device domain is fixed by the sensing-element record — changing it re-opens that record, and every row's grid with it.
 
 ## Evidence (public primary sources, accessed 2026-11-19)
@@ -41,4 +43,5 @@ The supply band is not measured on its own testbench: it is the supply axis of e
 ## Consequences
 
 - Every row's grid inherits the {4.5, 5.0, 5.5} V axis from this record; changing it moves every row.
-- The 6.0 V-rated families are the only sanctioned transistor/diode domain; using a 3.3 V-family device anywhere means a new decision record.
+- The 6.0 V-rated families are the only sanctioned transistor/diode domain; using a 3.3 V-family device anywhere means a new decision record, with one bounded exception.
+- **Named exception: the `pplus_u` compensation resistor ([0004](0004-flag-output.md)).** The PDK ships no 6.0 V-area variant of the p+ diffusion resistor; the `pplus_u` subcircuit embeds `diode_pd2nw_03v3` (`bv = 10.5`, `sm141064.ngspice` lines 38598 – 38620) as the body junction from each resistor end to the well. Its stated voltage area: the resistor is a passive element with no gate oxide, at most 1.0 V (1 µA × 1 MΩ total timing resistance) across it, and its well is tied to VDD, so each body junction sees at most about 5.5 V reverse bias, 5.0 V below the modelled breakdown and under the 6.0 V rating applied to the other families. Use it only with the well at VDD, never at a node above VDD. This is a model-card argument, not a measurement; `tb_flag` also exercises its leakage at 125 °C (record 0004). If the well cannot be held at VDD, or the junction fails that check, the pairing in 0004 is revisited by a new decision record.
