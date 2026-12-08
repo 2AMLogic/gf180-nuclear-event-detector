@@ -37,40 +37,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Read pins from sim/toolchain.json and sim/pdk.json
-        run: |
-          python3 - >> "$GITHUB_ENV" <<'PY'
-          import json, re, sys
-          t = json.load(open("sim/toolchain.json"))
-          p = json.load(open("sim/pdk.json"))
-          # These two values are written to $GITHUB_ENV (one per line) and
-          # interpolated into later steps; a malformed value (e.g. a newline)
-          # would inject extra env lines. Restrict both to a single safe
-          # token before anything is written.
-          PIN_RE = r"^[A-Za-z0-9._-]+$"
-          for name, value in (("PDK", str(p["default_variant"])),
-                              ("PYTHON_MIN", str(t["python_min"]))):
-              if not re.fullmatch(PIN_RE, value):
-                  sys.exit(f"invalid pin {name}={value!r}: must match {PIN_RE}")
-          print(f"NGSPICE_VERSION={int(t['ngspice_min_major'])}")
-          print(f"OPEN_PDKS={t['pdk_version'].split()[-1]}")
-          print(f"PDK={p['default_variant']}")
-          print(f"PYTHON_MIN={t['python_min']}")
-          PY
-          grep -E '^(NGSPICE_VERSION|OPEN_PDKS|PDK|PYTHON_MIN)=' "$GITHUB_ENV"
-
+      # Ahead of the pin step, so the Python floor is checked by -- and
+      # against -- the interpreter the rest of the job uses.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Check Python floor
+      # The three provisioning inputs the cache and install steps interpolate,
+      # read through the harness instead of a second copy of its pin handling
+      # in the workflow (issue #42, sim/ci_pin_check.py): load_pins() validates
+      # the pins and the harness comparator enforces the python_min floor, so
+      # a missing, malformed or unmet floor fails here, before anything is
+      # provisioned. The PDK variant is still restricted to one safe token
+      # before it is written to $GITHUB_ENV (issue #9).
+      - name: Read pins from sim/toolchain.json and sim/pdk.json
         run: |
-          python3 - <<PY
-          import sys
-          need = tuple(int(x) for x in "${PYTHON_MIN}".split("."))
-          assert sys.version_info[:2] >= need, (sys.version, need)
-          print("python", sys.version)
-          PY
+          python3 -m sim.ci_pin_check >> "$GITHUB_ENV"
+          grep -E '^(NGSPICE_VERSION|OPEN_PDKS|PDK)=' "$GITHUB_ENV"
 
       - name: Harness unit tests (fail fast; sim/smoke.sh reruns them)
         run: python3 -m unittest discover -s sim/tests
