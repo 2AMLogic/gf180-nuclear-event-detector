@@ -8,8 +8,15 @@ _None yet._
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #46**: ci(smoke): read the provisioning pins and enforce the Python floor through the harness
+- **Issue #42** (closed): Reuse harness Python floor validation in smoke CI
+
 ### 2026-12-07
 
+- **PR #45**: ci(smoke): run the harness unit tests before toolchain provisioning
+- **Issue #43** (closed): CI never runs the harness unit suite (sim/tests), so its characterization tests pin nothing
 - **PR #41**: refactor(sim): reuse PVT identity and supply rails in conformance
 - **Issue #40** (closed): Reuse PVT point normalization and supply rails in matrix conformance
 - **PR #39**: ci(smoke): verify the PDK install via the harness's resolution
