@@ -2,7 +2,7 @@
 
 - **Date:** 2026-11-19
 - **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
-- **Decides:** the inactive-state supply-current budget, its measurement condition, and why the condition is defined at the minimum threshold setting.
+- **Decides:** the inactive-state supply-current budget and how it is graded across the active threshold range.
 - **Grades:** target-spec.md row 7 (Standby current).
 
 ## Context
@@ -11,22 +11,20 @@ The part sits in its inactive state almost all its life; the standby budget gove
 
 ## Options considered
 
-1. **≤ 500 µA, measured at the minimum threshold setting, worst grid point** — the DRAFT bound, with the measurement condition made explicit.
+1. **≤ 500 µA at the minimum threshold setting, plus the programmed increase at higher settings**, over the full grid.
 2. **≤ 500 µA at any threshold setting** — contradicts the threshold record: at a 1 mA setting the reference branch alone carries 1 mA continuously.
 3. **Switched/pulsed reference branch** — average current falls, but the comparison then must re-settle on every reference pulse, coupling the response-time row to a duty cycle.
 
 ## Choice
 
-Option 1, confirmed from the DRAFT table with an explicit condition: **total VDD current ≤ 500 µA in the inactive state, measured at the minimum setting of row 2's then-current range, at the worst point of the default grid — reported with the point at which it occurred — including the sensing junction's dark leakage.** **At a higher setting the bound is `500 µA + (I_set − I_set,min)`** (review finding, engineering): the reference branch carries `I_set` continuously ([0002](0002-threshold.md)), so the quiescent current above the minimum setting is the same 500 µA budget plus the programmed increase, which makes the bound 500 µA at 10 µA and 1.49 mA at the 1 mA end of the target range. Without it, no standby bound would apply to the upper half of row 2's range.
+Option 1 applies the DRAFT budget at the minimum setting and adds the programmed increase above it. **At every setting in row 2's active range, total inactive VDD current, including the sensing junction's dark leakage, must be ≤ `500 µA + (I_set − I_set,min)`** over the full default grid. `I_set` is the nominal current programmed by the external resistor and `I_set,min` is the active range minimum. The reference branch draws continuously ([0002](0002-threshold.md)), so the limit rises one-for-one with the nominal setting. In the target threshold range, the limits are 500 µA at 10 µA and 1.49 mA at 1 mA.
 
-- Defining the condition at the minimum setting keeps the bound verifiable and consistent with the threshold record's consequence (quiescent current grows with the programmed setting — by design, and documented there).
-- The worst point is *measured*, not pre-named. Junction leakage rises with temperature and is largest at the `ff` corner — the PDK's diode-corner sections scale the junction saturation parameters with `jsa` (`diode_ss` → `jsa=0.85`, `diode_ff` → `jsa=1.15`), so `ff` leakage runs ~35 % above `ss` — and MOS subthreshold leakage runs the same direction, while the designed branch currents are near corner-independent. Which grid point is therefore worst is a result the testbench reports, not an assumption the spec bakes in: measuring every point and checking the bound at the worst one bounds the whole grid without under-reporting it.
-- Dark leakage is *measured* at that point, not assumed from the diode model card — the model's area-scaling convention for its saturation parameters makes a first-principles number unreliable at sensing-grade junction areas, and the testbench is authoritative by this repository's own rule.
-- **Stretch:** ≤ 100 µA at the minimum setting, with the same setting-referred rise — a chosen bound, graded by the same worst-point measurement when pursued.
+- Junction leakage rises with temperature. The PDK's diode-corner sections scale junction saturation parameters with `jsa` (`diode_ss` → 0.85, `diode_ff` → 1.15). Measure dark leakage in the DC operating points so the sensing junction's bias and area enter the calculation. Identify the worst margin from the sweep across settings and grid points.
+- **Stretch** uses a 100 µA budget at the minimum setting and the same rise at higher settings, graded by the same sweep when pursued.
 
 ## Fallback
 
-**≤ 1 mA** (plus the same setting-referred rise) via a new decision record if the measured worst-point current exceeds the bound after design iteration — recorded with the measured value that forced the change.
+Use **≤ `1 mA + (I_set − I_set,min)`** via a new decision record if the target margin remains negative after design iteration. Record the measured current, setting and grid point that forced the change.
 
 ## Evidence (public primary sources, accessed 2026-11-19)
 
@@ -36,7 +34,9 @@ Option 1, confirmed from the DRAFT table with an explicit condition: **total VDD
 
 ## Verification
 
-`tb_standby` (target-spec row 7): DC operating point at both endpoints of row 2's active range (10 µA and 1 mA for the target) in the inactive state (no photocurrent, TEST inactive, flag deasserted), VDD current measured at every grid point for the report, the bound checked at the worst point; the report states both.
+`tb_standby` (target-spec row 7) sweeps the nominal `R_set` values across row 2's active programming range, including both endpoints and interior settings, at each point of the full default grid. Measure total VDD current `I_VDD` at each DC operating point with no photocurrent, TEST inactive and the flag deasserted. If row 2's fallback is active, sweep 50–250 µA and use 50 µA as `I_set,min`.
+
+Calculate the signed margin `B + (I_set − I_set,min) − I_VDD` at each setting, with `B` equal to 500 µA for the target, 1 mA for the standby fallback or 100 µA for the stretch. Refine the sweep around local margin minima and circuit bias transitions. Bound the margin between sampled settings from the circuit's behavior wherever the sweep cannot resolve it, and report unresolved intervals as unverified. Report the minimum margin at each grid point with its `I_set`, limit and measured `I_VDD`, and identify the overall worst setting and grid point. A negative margin anywhere fails the active limit.
 
 ## Consequences
 

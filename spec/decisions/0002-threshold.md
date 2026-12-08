@@ -35,7 +35,7 @@ Allocate the target error across three measured factors. Let `I_R = V_R / R_set`
 
 The factor limits combine to `0.90 × 0.92 × 0.95 = 0.7866` and `1.10 × 1.08 × 1.05 = 1.2474`, within the 0.75–1.25 target band. These allocations are requirements for the proposed implementation. The reference topology and achieved spread will be established by the design and measured in `tb_threshold`.
 
-**Consequence on the standby row:** the reference branch carries the programmed threshold current continuously, so quiescent current grows with the setting; the standby bound (record [0008](0008-standby-current.md)) is therefore defined at the minimum setting.
+The reference branch carries threshold current continuously. The standby limit starts at the minimum programmed current and rises one-for-one with the nominal increase in setting. [Decision 0008](0008-standby-current.md) grades it across the active range.
 
 ## Fallback
 
