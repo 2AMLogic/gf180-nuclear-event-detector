@@ -1,4 +1,4 @@
-# 0011 — Capture estimate temperature pairing and immunity rationale
+# 0011 — Capture estimate operating-point pairing and immunity rationale
 
 - **Date:** 2026-12-10
 - **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
@@ -11,9 +11,9 @@ The target specification was ratified through PR #6 with two defects in the reco
 
 ## Options considered
 
-**A. The 0003 temperature pairing**
+**A. The 0003 operating-point pairing**
 
-1. **Restate the example at one temperature and keep every row 3 value** — pair `g_m` and `C_j` at the same grid point; leave the bound, the criterion and the fallback as ratified.
+1. **Restate the examples at matched operating points and keep every row 3 value.** Pair `g_m` and `C_j` at each example's corner, temperature and bias.
 2. **Propose a higher minimum setting now** — treat the corrected shortfall as grounds to raise the 10 µA end of row 2's range — rejected: a value change is a proposal with evidence, and the only evidence is an estimate of one example topology that [0003](0003-speed.md) already excludes as a candidate.
 3. **Activate the 500 ns fallback now** — rejected: the fallback answers a latency miss that `tb_response` measures, and no design or measurement exists.
 
@@ -28,33 +28,34 @@ The target specification was ratified through PR #6 with two defects in the reco
 
 A1 and B1. Nothing in this record changes a value in `target-spec.md`.
 
-**Pairing rule.** Where an estimate divides a capacitance by a conductance — `C_sense / g_m` here — both are taken at the same grid point: one MOS corner with its paired diode section, at one temperature, in the two probe calls. A figure meant to bound the grid uses the limiting grid point for both quantities. A probe call copied from an example at another temperature is not a pairing.
+**Pairing rule.** For a `C_sense / g_m` estimate, use one MOS corner and its paired diode section at the same temperature. Measure `g_m` at the example's supply and forced current, then measure `C_j` at the reverse bias the junction sees at that operating point. To bound the grid, evaluate the ratio with these matched quantities at each relevant point and use the limiting ratio.
 
-**Passages superseded in [0003](0003-speed.md)**, quoted from its "Hot, slow example" and "Input-stage constraint" bullets; the rest of that record stands:
+**Passages superseded in [0003](0003-speed.md)**, quoted from its "High-side mirror example", "Hot, slow example" and "Input-stage constraint" bullets:
+
+> At the typical diode corner, the square 1,000 µm² junction contributes 113.1 fF at 5 V reverse bias (`gm_cj.sh cj diode_typical 27 diode_nw2ps_06v0 1000`). Adding an estimated 14 fF of mirror input capacitance gives `C_sense = 127.1 fF` before routing. The corresponding `C_sense / g_m` is 1.37 ns, above the 0.828 ns estimate. At 2.5 µA excess current, the example needs 3.42 fC against 2.069 fC available.
 
 > Use the paired `diode_ss` junction (`gm_cj.sh cj diode_ss 27 diode_nw2ps_06v0 1000`, 124.4 fF at 5 V reverse bias). With the same estimated input capacitance, `C_sense / g_m` is 1.96 ns. The 0.828 ns estimate requires about 154 µS at the typical point and 167 µS at the hot, slow point.
 
 > `w=100u l=0.6u m=10` gives 165.13 µS (about the ceiling), against the roughly 154 – 167 µS the estimate needs for the junction plus a 14 fF input alone.
 
-**Restated examples.** Both use the record's diode-connected `pfet_06v0` (`w=10u l=0.6u`) at a forced 10 µA and its 14 fF estimate of mirror input capacitance, so `C_sense = C_j + 14 fF`; the last column is `(C_j + 14 fF) / 0.828 ns`.
+**Restated examples.** Both use the diode-connected `pfet_06v0` (`w=10u l=0.6u`) with source and bulk at 5 V and a forced 10 µA drain current. The junction connects SENSE to ground, so its reverse bias is the DC drain voltage from the `g_m` operating point. Using 0003's 14 fF estimate of mirror input capacitance, `C_sense = C_j + 14 fF`. The required conductance is `C_sense / 0.828 ns`.
 
-| Example | Both probe calls at | `g_m` | `C_j` | `C_sense / g_m` | `g_m` needed for 0.828 ns |
-|---|---|---|---|---|---|
-| Typical | `typical` with `diode_typical`, 27 °C | 92.81 µS | 113.1 fF | 1.37 ns | about 154 µS |
-| Hot, slow | `ss` with `diode_ss`, 125 °C | 70.66 µS | 127.0 fF | **2.00 ns** | about 170 µS |
-| Hot, slow as ratified (not a pairing) | `g_m` at 125 °C, `C_j` at 27 °C | 70.66 µS | 124.4 fF | 1.96 ns | about 167 µS |
+| Example | Corner and temperature | Junction reverse bias | `g_m` | `C_j` | `C_sense / g_m` | `g_m` needed for 0.828 ns |
+|---|---|---|---|---|---|---|
+| Typical | `typical` with `diode_typical`, 27 °C | 3.966071 V | 92.81 µS | 119.7 fF | 1.44 ns | about 161 µS |
+| Hot, slow | `ss` with `diode_ss`, 125 °C | 3.902169 V | 70.66 µS | 135.3 fF | **2.11 ns** | about 180 µS |
+| Hot, slow as ratified | `g_m` at 125 °C, `C_j` at 27 °C | 5 V | 70.66 µS | 124.4 fF | 1.96 ns | about 167 µS |
 
-- The typical example was already paired at one temperature and is unchanged.
-- The hot, slow example as ratified took `C_j` at 27 °C with `g_m` at 125 °C. With both at 125 °C, `C_sense` is 141.0 fF, `C_sense / g_m` is 2.00 ns and the conductance the criterion asks for is about 170 µS. At the 10 µA realized trip the example needs about 4.99 fC against the 2.069 fC available (typical: 3.42 fC).
-- At `ss`, 125 °C and 10 µA, the probe gives 165.13 µS for `w=100u l=0.6u m=10` and 173.03 µS for `m=50` at the same width and length. Neither clears the criterion, because gate capacitance grows with multiplicity faster than `g_m`. Using the `pfet_06v0` gate capacitance of about 2.21 fF/µm² (`toxe` 1.56e-8) stated in [0003](0003-speed.md), the geometric oxide estimate `2.21 fF/µm² × W × L × m` follows. It is a geometric estimate of the gate capacitance only, not a modeled terminal capacitance: the capacitance at the tied gate and drain depends on bias and was not measured here, and the junction and routing are not counted.
+- The typical example used one temperature and a fixed 5 V junction bias. Using the simulated sense-node bias raises `C_sense` to 133.7 fF. Pairing both temperature and bias in the hot, slow example gives 149.3 fF. At a 10 µA realized trip, the estimated charge needed is 3.60 fC at typical and 5.28 fC at hot, slow, against 2.069 fC available.
+- At `ss`, 125 °C and 10 µA, the probe gives 165.13 µS for `w=100u l=0.6u m=10` and 173.03 µS for `m=50` at the same width and length. The table estimates gate capacitance as `2.21 fF/µm² × W × L × m`, using the oxide capacitance density stated in [0003](0003-speed.md). The estimate covers gate area only. The tied gate and drain require a terminal capacitance measurement at their operating bias, and total sense-node capacitance also includes the junction and routing.
 
   | Device | Gate area | Geometric gate `C` (estimate) | `g_m` | Geometric `C / g_m` (estimate) | Multiple of 0.828 ns |
   |---|---|---|---|---|---|
   | `w=100u l=0.6u m=10` | 600 µm² | 1.33 pF | 165.13 µS | 8.0 ns | 9.7 |
   | `w=100u l=0.6u m=50` | 3000 µm² | 6.63 pF | 173.03 µS | 38.3 ns | 46.3 |
 
-  Both geometric estimates are well over the criterion (9.7 and 46.3 times), so 173.03 µS being above the roughly 170 µS of the 10 µm example does not by itself mean the wider device closes capture. Settling the figure at the operating point needs the modeled terminal capacitance of each device from an AC measurement at that bias, which this record does not make. The unsuperseded conclusion of [0003](0003-speed.md) stands: a diode-connected high-side input cannot close `C_sense / g_m ≤ 0.828 ns` at the 10 µA setting at any width.
-- The typical example and the typical-corner area stretch in [0003](0003-speed.md) already use a consistent temperature. At 0.1 ns rise and 5 ns decay, the qualifying pulse supplies `0.2069 × I_rise × ns` above trip. Dividing that charge by the excess peak current, `0.25 × I_rise`, gives about 0.828 ns. The common trip-current factor cancels, so the temperature correction leaves this criterion unchanged.
+  Both geometric estimates exceed the criterion. These estimates apply to the two sampled geometries. A bound across widths would require biased terminal-admittance measurements and a justified minimum over the supported widths.
+- At 0.1 ns rise and 5 ns decay, the qualifying pulse supplies `0.2069 × I_rise × ns` above trip. Dividing that charge by the excess peak current, `0.25 × I_rise`, gives about 0.828 ns. The common trip-current factor cancels.
 
 **Which low-current timing target applies.** All of it, unchanged:
 
@@ -66,7 +67,7 @@ A1 and B1. Nothing in this record changes a value in `target-spec.md`.
 | Fallback: ≤ 500 ns for captured pulses, by a new decision record | Available, not activated |
 | Capture failure: a qualifying pulse with no valid flag | Design iteration or a separate pulse-envelope decision, as ratified |
 
-- **Why keep the 200 ns bound?** Both 10 µm diode-connected examples miss the current-mode design criterion at 10 µA (1.37 ns and 2.00 ns against 0.828 ns). Neither example measures flag latency. The 200 ns bound remains the product target for qualifying pulses.
+- **Why keep the 200 ns bound?** Both 10 µm diode-connected examples exceed the 0.828 ns current-mode design criterion at 10 µA, with estimated time constants of 1.44 ns and 2.11 ns. The 200 ns bound applies to measured flag latency for qualifying pulses.
 - **How to grade the input.** For a current-mode stage, [0003](0003-speed.md) uses `C_sense / g_eff ≲ 0.828 ns` to size the effective input conductance. It also permits a charge-sensing stage, graded directly on capture and latency. For either topology, `tb_response` determines whether every qualifying pulse produces a valid flag within the bound at the 10 µA minimum. A change to the minimum requires a new decision record against rows 2 and 3.
 
 **Passage superseded in [0006](0006-immunity.md)**, quoted from its "Coupled-noise disposition (gap stated)":
@@ -75,7 +76,7 @@ A1 and B1. Nothing in this record changes a value in `target-spec.md`.
 
 The passage is withdrawn from its first sentence through "the degradation path". Of its last sentence, what stands is that the position is not a measurement and that `tb_immunity` grades it; that is now the whole of the position, and it is no longer a reasoned expectation.
 
-**The probe.** The engineering review of `40d872cb` on PR #6 checked the passage's own figures with one `ngspice -b` run: "a high-side input referenced to VDD with a 6.494 kΩ resistance to SENSE and 113 fF from SENSE to ground", driven with "0.25 V AC at 10 MHz", gave `|V(SENSE)/V(VDD)| = 0.998939` and 1.773 µA peak through the junction (comment 7579175963, 2026-12-10, linked under Evidence). **No script for that check is committed in this repository** (as of `8be94ff`): `sim/probes/` holds `headroom_vgs.sh`, `rint_series.sh` and `gm_cj.sh`, none of which measures the rail-to-sense-node transfer, and no commit on any ref reports either figure. The check was therefore re-run for this record, and the deck below is a reconstruction from the review's description, not the reviewer's file. The deck stays in this record and is not committed under `sim/probes/`, because the issue this record closes names two files; a later record that measures the supply-to-comparator transfer should commit its own testbench. It uses ideal elements only, so it loads no PDK model; its two inputs trace to pinned figures. 113 fF is the primary junction capacitance (`sim/probes/gm_cj.sh cj diode_typical 27 diode_nw2ps_06v0 1000`, 113.1 fF), and 6.494 kΩ is 1 / 154 µS, the conductance estimated for the typical 127.1 fF current-mode example in [0003](0003-speed.md).
+**The probe.** The engineering review of `40d872cb` on PR #6 checked the passage's own figures with one `ngspice -b` run: "a high-side input referenced to VDD with a 6.494 kΩ resistance to SENSE and 113 fF from SENSE to ground", driven with "0.25 V AC at 10 MHz", gave `|V(SENSE)/V(VDD)| = 0.998939` and 1.773 µA peak through the junction (comment 7579175963, 2026-12-10, linked under Evidence). **No script for that check is committed in this repository** (as of `8be94ff`): `sim/probes/` holds `headroom_vgs.sh`, `rint_series.sh` and `gm_cj.sh`, none of which measures the rail-to-sense-node transfer, and no commit on any ref reports either figure. The check was therefore re-run for this record, and the deck below is a reconstruction from the review's description, not the reviewer's file. The deck stays in this record and is not committed under `sim/probes/`, because the issue this record closes names two files; a later record that measures the supply-to-comparator transfer should commit its own testbench. It uses ideal elements only, so it loads no PDK model; its two inputs trace to pinned figures. 113 fF rounds the primary junction capacitance at 5 V reverse bias (`sim/probes/gm_cj.sh cj diode_typical 27 diode_nw2ps_06v0 1000 5`, 113.1 fF), and 6.494 kΩ is 1 / 154 µS, the conductance estimated for the typical 127.1 fF current-mode example in [0003](0003-speed.md).
 
 ```spice
 * Rail-referenced mirror input: 6.494k from VDD to SENSE, 113 fF from SENSE to ground.
@@ -101,7 +102,7 @@ h = 9.989387e-01
 ij = 1.773116e-06
 ```
 
-That is `|V(SENSE)/V(VDD)| = 0.998939` and 1.773 µA peak: the review's two figures, reproduced.
+That reproduces the review's two figures, `|V(SENSE)/V(VDD)| = 0.998939` and 1.773 µA peak. The 119.7 fF typical value in the capture estimate comes from the diode-connected PFET's simulated bias.
 
 **What the probe establishes.**
 
@@ -113,7 +114,8 @@ That is `|V(SENSE)/V(VDD)| = 0.998939` and 1.773 µA peak: the review's two figu
 
 **Position after this record.**
 
-- At the 10 µA minimum, the coupled-noise target is ± 0.25 V from 1 kHz to 10 MHz. At 10 MHz the resistor model gives a 1.773 µA peak through 113 fF. Row 6 grades "must not raise the flag", and from the released state the governing condition is the rising trip, at least 7.5 µA: the peak is about 4.2 times below it. Against the 3 µA hysteresis band the 3.55 µA peak-to-peak exceeds the band. The band bounds a different failure mode: ripple riding on a state already near the trip that could chatter, hold or release the flag, rather than raise it from the released state ([0006](0006-immunity.md)). The band comparison is kept as a conservative check, not as row 6's criterion. This comparison describes the probe circuit. The realized detector’s ripple transfer and flag response remain unmeasured.
+- At the 10 µA minimum, the coupled-noise target is ± 0.25 V from 1 kHz to 10 MHz. At 10 MHz, the resistor model gives a 1.773 µA peak through 113 fF. For row 6's false-assertion check from the released state, the relevant threshold is the rising trip of at least 7.5 µA, about 4.2 times the probe's peak current.
+- The probe's 3.55 µA peak-to-peak also exceeds the 3 µA hysteresis band. That comparison is a conservative check for chatter or changes in flag hold or release when ripple rides on a state already near the trip. Both comparisons use the resistor model's junction current. The realized detector's ripple transfer and flag response await measurement. [0006](0006-immunity.md)
 - The target remains **conditional on measurement**. `tb_immunity` grades false flags on the realized circuit over the specified supply disturbances.
 - A coupled-noise false flag at the minimum setting invokes the [0006 fallback decision](0006-immunity.md#fallback). A new decision record may adopt the measured `f · V_pk` ceiling only if it reaches at least 2.1 V·MHz at 113 fF, with that cap scaled by `113 fF / C_j` for a larger junction. A ceiling below the applicable cap requires design iteration.
 - **This record claims no immunity.** It reports no pass, no ceiling and no coverage. It records that the previous justification for expecting a pass was wrong, and withdraws it.
@@ -124,26 +126,47 @@ Not applicable — this record sets no value, so it has no degraded mode. The fa
 
 ## Evidence (public primary sources, accessed 2026-12-10)
 
-- gf180mcu PDK (https://github.com/google/gf180mcu-pdk), variant `gf180mcuD` at open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the `pdk_version` pin in `sim/toolchain.json`, which the probe checks before simulating), ngspice 47. One `sim/probes/gm_cj.sh` call per row, each a single operating point, run from the repository root:
+- gf180mcu PDK (https://github.com/google/gf180mcu-pdk), variant `gf180mcuD` at open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the `pdk_version` pin in `sim/toolchain.json`, which the probe checks before simulating), ngspice 47.
+
+To get the reverse bias for each 10 µm example, run `ngspice -b sense_bias.sp` with the deck below. Replace `PDK_MODELS` with the pinned variant's `libs.tech/ngspice` directory. The typical deck prints `v(d) = 3.966071e+00`. Change `typical` to `ss` on the `.lib` line and `.temp 27` to `.temp 125` for the hot, slow deck, which prints `v(d) = 3.902169e+00`.
+
+```spice
+* DC sense-node voltage at the 10 uA operating point
+.include PDK_MODELS/design.ngspice
+.lib PDK_MODELS/sm141064.ngspice typical
+.temp 27
+vsupply s 0 5
+iforce d 0 10u
+xm d d s s pfet_06v0 w=10u l=0.6u
+.control
+op
+print v(d)
+quit
+.endc
+.end
+```
+
+Run the device probes from the repository root. Each row is a single operating point.
 
 | Command | Output |
 |---|---|
 | `sim/probes/gm_cj.sh gm-pmos typical 27 10e-6 w=10u l=0.6u` | 92.81 (µS) |
-| `sim/probes/gm_cj.sh cj diode_typical 27 diode_nw2ps_06v0 1000` | 113.1 (fF) |
+| `sim/probes/gm_cj.sh cj diode_typical 27 diode_nw2ps_06v0 1000 3.966071` | 119.7 (fF) |
 | `sim/probes/gm_cj.sh gm-pmos ss 125 10e-6 w=10u l=0.6u` | 70.66 (µS) |
-| `sim/probes/gm_cj.sh cj diode_ss 27 diode_nw2ps_06v0 1000` | 124.4 (fF) |
-| `sim/probes/gm_cj.sh cj diode_ss 125 diode_nw2ps_06v0 1000 5` | 127.0 (fF) |
+| `sim/probes/gm_cj.sh cj diode_ss 125 diode_nw2ps_06v0 1000 3.902169` | 135.3 (fF) |
+| `sim/probes/gm_cj.sh cj diode_typical 27 diode_nw2ps_06v0 1000 5` | 113.1 (fF) |
+| `sim/probes/gm_cj.sh cj diode_ss 27 diode_nw2ps_06v0 1000 5` | 124.4 (fF) |
 | `sim/probes/gm_cj.sh gm-pmos ss 125 10e-6 w=100u l=0.6u m=10` | 165.13 (µS) |
 | `sim/probes/gm_cj.sh gm-pmos ss 125 10e-6 w=100u l=0.6u m=50` | 173.03 (µS) |
 
-  Five outputs reproduce values quoted in [0003](0003-speed.md). The 127.0 fF result supplies the hot junction value for the paired example. The `m=50` result checks the claim that 165.13 µS bounds the conductance.
+The two 5 V junction rows reproduce the inputs from 0003 used in the archived example and ripple deck. The `m=50` result exceeds the 165.13 µS reported for `m=10`.
 - The rail-to-sense-node probe: deck, command and output under "The probe" above. Its inputs are the 113.1 fF row of that table and 1 / 154 µS = 6.494 kΩ, where 154 µS is 127.1 fF / 0.828 ns, the typical-point requirement of [0003](0003-speed.md).
 - In-repo review record of PR #6 (https://github.com/2AMLogic/gf180-nuclear-event-detector/pull/6), 2026-12-10: the engineering review reporting both findings and the probe's figures (https://github.com/2AMLogic/gf180-nuclear-event-detector/pull/6#issuecomment-7579175963); the operator ruling `r34-q53` ratifying the target specification at head `40d872cb` (https://github.com/2AMLogic/gf180-nuclear-event-detector/pull/6#issuecomment-7579338979); the operator ruling `r35-q15` asking for these two corrections as a follow-up decision record (https://github.com/2AMLogic/gf180-nuclear-event-detector/pull/6#issuecomment-7598780388). The reviews are the source of the findings, not of any value; every figure above was re-derived for this record.
 - Search for the probe's script, at `8be94ff`: `ls sim/probes` (three files, none measuring the rail-to-sense-node transfer) and `git log --all -S` for `0.998939`, `1.773` and `6.494` (no commit).
 
 ## Verification
 
-- **Pairing and device width.** Run the commands in the evidence table and compare each output with its row. For each paired 10 µm example, recompute `(C_j + 14 fF) / g_m` at the stated temperature.
+- **Pairing and device width.** Run the DC deck at each stated corner and temperature. Use the measured drain voltage as the reverse bias in each paired junction probe. Run the remaining device probes and compare their outputs with the table. Recompute each paired estimate as `(C_j + 14 fF) / g_m`.
 - **Probe.** Copy the deck under "The probe" to a file and run `ngspice -b` on it: `h` is `9.989387e-01` and `ij` is `1.773116e-06`.
 - **Quotations.** Each passage quoted in this record is a verbatim substring of the record or review comment it is attributed to.
 - **Rows 3 and 6** are graded by `tb_response` and `tb_immunity` as [0003](0003-speed.md) and [0006](0006-immunity.md) specify. This record adds no measured result and grades nothing itself.
@@ -151,8 +174,8 @@ Not applicable — this record sets no value, so it has no degraded mode. The fa
 
 ## Consequences
 
-- When the carrying PR merges after engineering and market approval, this record supersedes the hot, slow example in [0003](0003-speed.md) (2.00 ns, about 170 µS) and withdraws the impedance-based justification for the coupled-noise target in [0006](0006-immunity.md).
+- When the carrying PR merges after engineering and market approval, 1.44 ns and 2.11 ns become the reference estimates for the typical and hot, slow examples in [0003](0003-speed.md). The impedance-based justification for the coupled-noise target in [0006](0006-immunity.md) is withdrawn.
 - Every later estimate that divides a capacitance by a conductance follows the pairing rule above.
-- A measured result for row 3 or row 6 is recorded against this record's restated figures, never against the superseded ones.
+- Use the restated figures when citing these device examples. Grade measured results against the row 3 and row 6 requirements.
 - `tb_response` tests pulse capture and flag latency. A passing capture test with a steady rail leaves ripple coupling unmeasured. `tb_immunity` tests whether supply disturbances cause a false flag.
 - No target, fallback, stretch or verification method changes, so `target-spec.md` and the README target table need no change.
