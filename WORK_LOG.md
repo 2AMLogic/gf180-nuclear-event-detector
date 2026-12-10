@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-10
+
+- **PR #6**: spec: add target spec and decision records, sync README target table
+- **Issue #1** (closed): Draft and ratify the target spec
+
 ### 2026-12-08
 
 - **PR #46**: ci(smoke): read the provisioning pins and enforce the Python floor through the harness
