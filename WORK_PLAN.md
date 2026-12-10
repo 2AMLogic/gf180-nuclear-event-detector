@@ -7,18 +7,18 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-08T07:36:39Z (snapshot; compare against live labels)_
+_Generated: 2026-12-10T20:12:22Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#6**: spec: add target spec and decision records, sync README target table *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#1**: Draft and ratify the target spec
+_None._
 
 ## Important
 
@@ -36,13 +36,13 @@ _None._
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-- **#1**: Draft and ratify the target spec — open PR #6 (held)
+_None._
 
 ## In Progress
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#48**: spec: reconcile DR-0003 capture temperature pairing and DR-0006 immunity rationale (follow-up from #6)
 
 ## PRs Awaiting Review
 
@@ -54,13 +54,13 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#6**: spec: add target spec and decision records, sync README target table — closes #1 *(held: champion ratification hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#1**: Draft and ratify the target spec *(curated)*
+- **#48**: spec: reconcile DR-0003 capture temperature pairing and DR-0006 immunity rationale (follow-up from #6) *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -74,14 +74,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
-| Very important | 1 |
+| Operator merge-risk holds | 0 |
+| Very important | 0 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 1 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
