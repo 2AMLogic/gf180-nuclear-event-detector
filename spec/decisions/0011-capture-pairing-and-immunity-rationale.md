@@ -14,7 +14,7 @@ The target specification was ratified through PR #6 with two defects in the reco
 **A. The 0003 operating-point pairing**
 
 1. **Restate the examples at matched operating points and keep every row 3 value.** Pair `g_m` and `C_j` at each example's corner, temperature and bias.
-2. **Propose a higher minimum setting now** — treat the corrected shortfall as grounds to raise the 10 µA end of row 2's range — rejected: a value change is a proposal with evidence, and the only evidence is an estimate of one example topology that [0003](0003-speed.md) already excludes as a candidate.
+2. **Propose a higher minimum setting now** — treat the corrected shortfall as grounds to raise the 10 µA end of row 2's range — rejected: the evaluated diode-connected examples give sizing estimates, not a measured capture or latency failure at that setting.
 3. **Activate the 500 ns fallback now** — rejected: the fallback answers a latency miss that `tb_response` measures, and no design or measurement exists.
 
 **B. The 0006 coupled-noise rationale**
@@ -36,7 +36,17 @@ A1 and B1. Nothing in this record changes a value in `target-spec.md`.
 
 > Use the paired `diode_ss` junction (`gm_cj.sh cj diode_ss 27 diode_nw2ps_06v0 1000`, 124.4 fF at 5 V reverse bias). With the same estimated input capacitance, `C_sense / g_m` is 1.96 ns. The 0.828 ns estimate requires about 154 µS at the typical point and 167 µS at the hot, slow point.
 
+This record supersedes the **input-stage constraint** where it excludes diode-connected inputs at all widths, treats the reported conductance as a ceiling, claims a minimum time constant across widths, and requires enhanced conductance on that basis.
+
+> A diode-connected high-side input cannot close `C_sense / g_m ≤ 0.828 ns` at the 10 µA setting at any width.
+
 > `w=100u l=0.6u m=10` gives 165.13 µS (about the ceiling), against the roughly 154 – 167 µS the estimate needs for the junction plus a 14 fF input alone.
+
+> the minimum of `C_sense / g_m` over width is about 1.25 – 1.4 ns by this record's estimate (a reviewer's independent width sweep at `ss`/125 °C bottomed near 1.7 ns; both are above 0.828 ns, and the difference moves no conclusion)
+
+> A current-mode input therefore **requires an input stage whose effective input conductance exceeds the diode-connected `g_m`**
+
+The earlier width sweep remains a reported result for the points it sampled. Neither that sweep nor the estimates below establish a lower bound across widths. The sizing criterion still applies to current-mode candidates, but these results do not rule out all diode-connected inputs or require a particular topology.
 
 **Restated examples.** Both use the diode-connected `pfet_06v0` (`w=10u l=0.6u`) with source and bulk at 5 V and a forced 10 µA drain current. The junction connects SENSE to ground, so its reverse bias is the DC drain voltage from the `g_m` operating point. Using 0003's 14 fF estimate of mirror input capacitance, `C_sense = C_j + 14 fF`. The required conductance is `C_sense / 0.828 ns`.
 
@@ -176,6 +186,6 @@ The two 5 V junction rows reproduce the inputs from 0003 used in the archived ex
 
 - When the carrying PR merges after engineering and market approval, 1.44 ns and 2.11 ns become the reference estimates for the typical and hot, slow examples in [0003](0003-speed.md). The impedance-based justification for the coupled-noise target in [0006](0006-immunity.md) is withdrawn.
 - Every later estimate that divides a capacitance by a conductance follows the pairing rule above.
-- Use the restated figures when citing these device examples. Grade measured results against the row 3 and row 6 requirements.
+- Use the restated figures when citing these device examples. Do not carry forward 0003's all-width exclusion, general minimum or topology requirement. Grade measured results against the unchanged row 3 and row 6 requirements.
 - `tb_response` tests pulse capture and flag latency. A passing capture test with a steady rail leaves ripple coupling unmeasured. `tb_immunity` tests whether supply disturbances cause a false flag.
 - No target, fallback, stretch or verification method changes, so `target-spec.md` and the README target table need no change.
