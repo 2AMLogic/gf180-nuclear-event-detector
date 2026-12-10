@@ -39,7 +39,7 @@ A qualifying pulse that produces no valid flag during the observation window is 
 
 ## Evidence (public primary sources, accessed 2026-11-19)
 
-- gf180mcu PDK (https://github.com/google/gf180mcu-pdk), variant `gf180mcuD`: the 6.0 V MOS model families (`nfet_06v0`, `pfet_06v0`, `sm141064.ngspice` lines 130–132) are the transistors on the decision path; the 6.0 V families ship only the `_t` model section, and the five top-level `.LIB typical|ff|ss|fs|sf` sections (which apply per-section `.param` offsets to it) are the corners the bound is graded over.
+- gf180mcu PDK (https://github.com/google/gf180mcu-pdk), variant `gf180mcuD` at open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the `pdk_version` pin in `sim/toolchain.json`; every figure from `sim/probes/` is produced only against that revision, which the probes check): the 6.0 V MOS model families (`nfet_06v0`, `pfet_06v0`, `sm141064.ngspice` lines 130–132) are the transistors on the decision path; the 6.0 V families ship only the `_t` model section, and the five top-level `.LIB typical|ff|ss|fs|sf` sections (which apply per-section `.param` offsets to it) are the corners the bound is graded over.
 - In-repo: the default grid in `sim/harness/corners.py` (five MOS corners × −40/27/125 °C × 4.5/5.0/5.5 V) is the grid the bound is measured on.
 
 ## Verification

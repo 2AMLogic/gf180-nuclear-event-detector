@@ -21,6 +21,13 @@
 set -euo pipefail
 mode=$1; shift
 pdk=${GF180_PDK_PATH:-$HOME/.ciel/gf180mcuD}
+# Toolchain pin (sim/toolchain.json): refuse a PDK that is not the pinned open_pdks revision.
+want=$(sed -n 's/.*"pdk_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(dirname "${BASH_SOURCE[0]}")/../toolchain.json")
+have=$(head -n 1 "$pdk/SOURCES" 2>/dev/null || true)
+if [ -z "$want" ] || [ "$have" != "$want" ]; then
+    printf 'PDK revision mismatch: %s has "%s", sim/toolchain.json pins "%s".\n' "$pdk" "$have" "$want" >&2
+    exit 1
+fi
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 num='[+-]?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?'
 case $mode in

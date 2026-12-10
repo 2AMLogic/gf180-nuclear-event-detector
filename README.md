@@ -24,7 +24,7 @@ Design stage: spec
      Area (measured, post-layout): the as-built area of a DRC-clean,
      LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
      this repo's own committed measurement. Never a target, a plan, or an
-     estimate — the area bound is the AREA row of the target-specification
+     estimate — the area bound is the Area row of the target-specification
      table below. Until a layout exists, the literal "not yet measured".
 
      Design stage: exactly one token, from this ladder, in order —
@@ -47,9 +47,9 @@ result. Where the agents hit friction with the open-source tooling — most ofte
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
-## Target specification
+## Target specification (RATIFIED 2026-11-19, see issue #1)
 
-[`spec/target-spec.md`](spec/target-spec.md) defines the proposed targets and
+[`spec/target-spec.md`](spec/target-spec.md) defines the ratified targets and
 their verification methods. Each row has a record in
 [`spec/decisions/`](spec/decisions/).
 
@@ -63,7 +63,7 @@ their verification methods. Each row has a record in
 | Immunity | None of the following raises the flag: supply steps of ± 0.5 V with edge rates ≤ 10 V/µs; power-up ramp to the grid point's own supply in 1 – 100 ms; ± 0.25 V sinusoid superimposed on VDD, 1 kHz – 10 MHz — the step and noise cases run in both directions at every grid point, the instantaneous rail held inside the 4.25 – 5.75 V stimulus envelope (the operating band widened by the coupled-noise amplitude; ceiling below the 6.0 V device rating), the nominal amplitude clamped at the envelope edge where it would leave it | Step edge-rate bound relaxed to ≤ 1 V/µs, and/or the coupled-noise case bounded to f · V_pk ≤ 2.1 V·MHz at the primary 113 fF (scaled by 113 fF / C_j for a larger junction), each via a new decision record | Survives ± 0.75 V supply steps without a false flag (same stimulus envelope) |
 | Standby current | Total inactive VDD current, including sensing-junction dark leakage, ≤ 500 µA + (`I_set` − `I_set,min`) at every setting in the active threshold range over the full default grid | ≤ 1 mA + the same setting-referred rise, via a new decision record | ≤ 100 µA + the same setting-referred rise |
 | Supply voltage | 5 V nominal, 4.5 V – 5.5 V operating | None — the device domain is fixed by the sensing-element record | Functional 4.0 V – 5.5 V |
-| AREA | ≤ 0.10 mm² core (silicon area inside the core ring, excluding the pad ring and all external components) | ≤ 0.20 mm² core, via a new decision record | ≤ 0.05 mm² core |
+| Area | ≤ 0.10 mm² core (silicon area inside the core ring, excluding the pad ring and all external components) | ≤ 0.20 mm² core, via a new decision record | ≤ 0.05 mm² core |
 | Claims | Electrical terms only; no ionizing-exposure figure anywhere in this repository; designed to and citing no military specification; operator ruling 2026-11-19: general-purpose science instrument, repository public | — | — |
 
 ## Repo layout

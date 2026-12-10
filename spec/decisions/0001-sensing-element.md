@@ -32,7 +32,7 @@ Option 1, the **Nwell/P-substrate junction (`diode_nw2ps_06v0`)**, junction area
 
 ## Evidence (public primary sources, accessed 2026-11-19)
 
-- gf180mcu PDK (https://github.com/google/gf180mcu-pdk), variant `gf180mcuD`, model library `libs.tech/ngspice/sm141064.ngspice`:
+- gf180mcu PDK (https://github.com/google/gf180mcu-pdk), variant `gf180mcuD` at open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the `pdk_version` pin in `sim/toolchain.json`; every figure from `sim/probes/` is produced only against that revision, which the probes check), model library `libs.tech/ngspice/sm141064.ngspice`:
   - lines 45–53: the diode model inventory, including `diode_nw2ps_06v0` ("6.0V Nwell/Psub diode") and `diode_nd2ps_06v0` ("6.0V N+/Psub diode");
   - line 38461: the `diode_nw2ps_06v0` model card — `bv=14`, `is='1.6119e-006*jsa'`, level-3 diode with area scaling (`jsa`, `cja`, `cjswa`);
   - line 38379: the `diode_nd2ps_06v0` model card — `bv=11`;
@@ -46,6 +46,6 @@ Option 1, the **Nwell/P-substrate junction (`diode_nw2ps_06v0`)**, junction area
 ## Consequences
 
 - The sensing junction's dark leakage lands in the standby row's budget and is measured, not assumed (record [0008](0008-standby-current.md)).
-- Junction area appears twice — as a collection target here and inside the AREA row's budget ([0009](0009-area.md)); the stretch goal (≥ 10,000 µm²) still fits the 0.10 mm² core budget with an order of margin.
+- Junction area appears twice — as a collection target here and inside the Area row's budget ([0009](0009-area.md)); the stretch goal (≥ 10,000 µm²) still fits the 0.10 mm² core budget with an order of margin.
 - This pulse is the common transient photocurrent stimulus wherever the verification calls for one.
 - The stretch area (≥ 10,000 µm²) raises `C_j` from about 113 fF to about 831 fF at 5 V reverse at the typical diode section (card parameters, square geometry); at the `diode_ss` section paired with MOS `ss` it is larger (about 124.4 fF at 1,000 µm²), and [0003](0003-speed.md) grades the area stretch at the paired diode corner. Claim the area stretch only if `tb_response` passes at that area across the active pulse envelope and grid, including the 5 ns decay endpoint unless a separate decision record changes that endpoint. The estimate in [0003](0003-speed.md) (about 1.0 mS needed at 831 fF) shows the stretch is excluded at the low program settings for a diode-connected mirror input; see that record's "Area stretch excluded at the low settings".
