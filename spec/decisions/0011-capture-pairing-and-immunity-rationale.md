@@ -1,7 +1,7 @@
 # 0011 — Capture estimate temperature pairing and immunity rationale
 
 - **Date:** 2026-12-10
-- **Status:** proposed (flips to `RATIFIED` in the carrying PR, after the two independent reviews — see [target-spec.md](../target-spec.md))
+- **Status:** RATIFIED (flipped in the carrying PR, which merges only after the two independent reviews — see [target-spec.md](../target-spec.md))
 - **Decides:** how `g_m` and `C_j` are paired in the response row's charge-margin estimate, which low-current timing target applies once its hot, slow example is paired consistently, and what supports the immunity row's coupled-noise target at the minimum setting.
 - **Grades:** target-spec.md rows 3 (Response time) and 6 (Immunity). It sets no target, fallback or stretch value: it corrects derived estimates behind the two rows and withdraws one argument behind row 6.
 
@@ -144,7 +144,7 @@ Not applicable — this record sets no value, so it has no degraded mode. The fa
 
 ## Consequences
 
-- On ratification, the hot, slow example of row 3 is the one in this record (2.00 ns, about 170 µS), and the withdrawn passage of [0006](0006-immunity.md) is no longer read as that record's reason. Until then the ratified text stands and this record is a proposal.
+- When the carrying PR merges after engineering and market approval, this record supersedes the hot, slow example in [0003](0003-speed.md) (2.00 ns, about 170 µS) and withdraws the impedance-based justification for the coupled-noise target in [0006](0006-immunity.md).
 - Every later estimate that divides a capacitance by a conductance follows the pairing rule above.
 - A measured result for row 3 or row 6 is recorded against this record's restated figures, never against the superseded ones.
 - `tb_response` tests pulse capture and flag latency. A passing capture test with a steady rail leaves ripple coupling unmeasured. `tb_immunity` tests whether supply disturbances cause a false flag.
