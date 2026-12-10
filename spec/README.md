@@ -35,6 +35,7 @@ pass.
 | [0008](decisions/0008-standby-current.md) | Standby current | RATIFIED |
 | [0009](decisions/0009-area.md) | Area | RATIFIED |
 | [0010](decisions/0010-claims.md) | Claims | RATIFIED |
+| [0011](decisions/0011-capture-pairing-and-immunity-rationale.md) | Response time and immunity (supersedes passages of 0003 and 0006 when ratified) | RATIFIED |
 
 The status column of this index and the `Status:` lines in the records are
 updated together, inside the ratifying PR.
