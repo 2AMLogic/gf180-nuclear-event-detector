@@ -46,14 +46,14 @@ A1 and B1. Nothing in this record changes a value in `target-spec.md`.
 
 - The typical example was already paired at one temperature and is unchanged.
 - The hot, slow example as ratified took `C_j` at 27 °C with `g_m` at 125 °C. With both at 125 °C, `C_sense` is 141.0 fF, `C_sense / g_m` is 2.00 ns and the conductance the criterion asks for is about 170 µS. At the 10 µA realized trip the example needs about 4.99 fC against the 2.069 fC available (typical: 3.42 fC).
-- At `ss`, 125 °C and 10 µA, the probe gives 165.13 µS for `w=100u l=0.6u m=10` and 173.03 µS for `m=50` at the same width and length. Neither clears the criterion, because gate capacitance grows with multiplicity faster than `g_m`. Using the `pfet_06v0` gate capacitance of about 2.21 fF/µm² (`toxe` 1.56e-8) stated in [0003](0003-speed.md), and counting the gate alone (a lower bound on `C_sense`, since the junction and routing add to it):
+- At `ss`, 125 °C and 10 µA, the probe gives 165.13 µS for `w=100u l=0.6u m=10` and 173.03 µS for `m=50` at the same width and length. Neither clears the criterion, because gate capacitance grows with multiplicity faster than `g_m`. Using the `pfet_06v0` gate capacitance of about 2.21 fF/µm² (`toxe` 1.56e-8) stated in [0003](0003-speed.md), the geometric oxide estimate `2.21 fF/µm² × W × L × m` follows. It is a geometric estimate of the gate capacitance only, not a modeled terminal capacitance: the capacitance at the tied gate and drain depends on bias and was not measured here, and the junction and routing are not counted.
 
-  | Device | Gate area | Gate `C` | `g_m` | Gate `C / g_m` | Multiple of 0.828 ns |
+  | Device | Gate area | Geometric gate `C` (estimate) | `g_m` | Geometric `C / g_m` (estimate) | Multiple of 0.828 ns |
   |---|---|---|---|---|---|
   | `w=100u l=0.6u m=10` | 600 µm² | 1.33 pF | 165.13 µS | 8.0 ns | 9.7 |
   | `w=100u l=0.6u m=50` | 3000 µm² | 6.63 pF | 173.03 µS | 38.3 ns | 46.3 |
 
-  The wider devices are one to two orders of magnitude over the criterion, so 173.03 µS being above the roughly 170 µS of the 10 µm example does not mean the wider device closes capture. The unsuperseded conclusion of [0003](0003-speed.md) stands: a diode-connected high-side input cannot close `C_sense / g_m ≤ 0.828 ns` at the 10 µA setting at any width.
+  Both geometric estimates are well over the criterion (9.7 and 46.3 times), so 173.03 µS being above the roughly 170 µS of the 10 µm example does not by itself mean the wider device closes capture. Settling the figure at the operating point needs the modeled terminal capacitance of each device from an AC measurement at that bias, which this record does not make. The unsuperseded conclusion of [0003](0003-speed.md) stands: a diode-connected high-side input cannot close `C_sense / g_m ≤ 0.828 ns` at the 10 µA setting at any width.
 - The typical example and the typical-corner area stretch in [0003](0003-speed.md) already use a consistent temperature. At 0.1 ns rise and 5 ns decay, the qualifying pulse supplies `0.2069 × I_rise × ns` above trip. Dividing that charge by the excess peak current, `0.25 × I_rise`, gives about 0.828 ns. The common trip-current factor cancels, so the temperature correction leaves this criterion unchanged.
 
 **Which low-current timing target applies.** All of it, unchanged:
