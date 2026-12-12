@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-10
 
+- **PR #50**: docs(spec): add record 0011 correcting 0003 pairing, 0006 rationale
+- **Issue #48** (closed): spec: reconcile DR-0003 capture temperature pairing and DR-0006 immunity rationale (follow-up from #6)
 - **PR #6**: spec: add target spec and decision records, sync README target table
 - **Issue #1** (closed): Draft and ratify the target spec
 
