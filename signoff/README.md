@@ -138,16 +138,12 @@ claiming partial hygiene credit.
 
 ### Pinning the exact grader revision
 
-On a host whose `klt` is already at commit
-`057f6f37ade3a54006514ee587d6784f6e797fa8` (`0.10.4.dev10+g057f6f37ade3`),
-`--require-grading-ruleset` guarantees the same grading ruleset is running:
-
-```bash
-klt version --format json
-```
-
-To provision the exact recorded commit in a throwaway virtual environment
-without modifying host-wide tools:
+Every command below (regeneration, freshness check, and the test suite) must
+run the pinned grader at commit `057f6f37ade3a54006514ee587d6784f6e797fa8`
+(`0.10.4.dev10+g057f6f37ade3`); a different `klt` on `PATH` can reject
+`--require-grading-ruleset` or grade differently. Provision the exact commit in
+a throwaway virtual environment without modifying host-wide tools, then put
+that environment first on `PATH` for the rest of the shell session:
 
 ```bash
 KLT_COMMIT=057f6f37ade3a54006514ee587d6784f6e797fa8
@@ -155,8 +151,12 @@ WORK=$(mktemp -d)
 python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/python" -m pip install \
   "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@${KLT_COMMIT}"
-"$WORK/venv/bin/klt" version --format json
+export PATH="$WORK/venv/bin:$PATH"
+klt version --format json   # must report git_commit 057f6f37ade3a54006514ee587d6784f6e797fa8
 ```
+
+With the pinned `klt` first on `PATH`, `--require-grading-ruleset` guarantees
+the same grading ruleset is running.
 
 ### Regenerating `signoff/signoff-report.json`
 
@@ -185,7 +185,8 @@ exits `3` with `"status": "drifted"`.
 
 ### Running the baseline and stale-report tests
 
-From the repository root (requires `klt` on `PATH`):
+From the repository root (requires the pinned `klt` first on `PATH`, per the
+setup above):
 
 ```bash
 python3 -m unittest discover -s signoff/tests -v

@@ -148,6 +148,35 @@ class SignoffBaselineTests(unittest.TestCase):
     def test_harness_coverage_alone_leaves_circuit_layout_and_corners_unmet(
         self,
     ) -> None:
+        smoke_record = "sim/smoke-5v/records/20261122-215100-2915fb6.md"
+        smoke_tb = "sim/smoke-5v/testbench/tb.json"
+        for rel in (smoke_record, smoke_tb):
+            self.assertTrue(
+                (REPO_ROOT / rel).is_file(),
+                f"cited harness fixture is missing: {rel}",
+            )
+        harness_command = [
+            sys.executable,
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "sim/tests",
+        ]
+        harness_run = subprocess.run(
+            harness_command,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            harness_run.returncode,
+            0,
+            "harness command must succeed so the grader withholds credit "
+            f"for design reasons, not command failure:\n{harness_run.stderr}",
+        )
+
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
             generic_pass = tmp_dir / "harness-smoke-generic.json"
@@ -171,8 +200,8 @@ class SignoffBaselineTests(unittest.TestCase):
                         "block": "gf180-nuclear-event-detector",
                         "kind": "analog",
                         "evidence": {
-                            "1": "sim/smoke-5v/records/20261122-215100-2915fb6.md",
-                            "2": "sim/smoke-5v/testbench/tb.json",
+                            "1": smoke_record,
+                            "2": smoke_tb,
                             "3": str(generic_pass),
                             "4": str(generic_pass),
                             "5": str(generic_pass),
@@ -203,6 +232,10 @@ class SignoffBaselineTests(unittest.TestCase):
             }
             for item_id in (1, 2, 3, 4, 5, 6, 7, 9, 10, 11):
                 self.assertEqual(by_id[item_id]["status"], "unmet")
+            # The cited smoke files were read and declined as design evidence;
+            # a missing file would surface as a different reason.
+            self.assertEqual(by_id[1]["reason"], "unreadable_evidence")
+            self.assertEqual(by_id[2]["reason"], "unrecognized_envelope")
 
             cmd_manifest = tmp_dir / "manifest-harness-cmd.json"
             cmd_manifest.write_text(
@@ -211,26 +244,8 @@ class SignoffBaselineTests(unittest.TestCase):
                         "block": "gf180-nuclear-event-detector",
                         "kind": "analog",
                         "evidence": {
-                            "1": {
-                                "command": [
-                                    sys.executable,
-                                    "-m",
-                                    "unittest",
-                                    "discover",
-                                    "-s",
-                                    "sim/tests",
-                                ]
-                            },
-                            "5": {
-                                "command": [
-                                    sys.executable,
-                                    "-m",
-                                    "unittest",
-                                    "discover",
-                                    "-s",
-                                    "sim/tests",
-                                ]
-                            },
+                            "1": {"command": harness_command},
+                            "5": {"command": harness_command},
                         },
                     }
                 )
@@ -251,8 +266,10 @@ class SignoffBaselineTests(unittest.TestCase):
             cmd_by_id = {
                 item["id"]: item for item in res_cmd["items"] if item["tier"] == "T1"
             }
-            self.assertEqual(cmd_by_id[1]["status"], "unmet")
-            self.assertEqual(cmd_by_id[5]["status"], "unmet")
+            for item_id in (1, 5):
+                self.assertEqual(cmd_by_id[item_id]["status"], "unmet")
+                self.assertNotEqual(cmd_by_id[item_id]["reason"], "command_failed")
+                self.assertEqual(cmd_by_id[item_id]["reason"], "unreadable_evidence")
 
 
 if __name__ == "__main__":
