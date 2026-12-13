@@ -72,6 +72,7 @@ their verification methods. Each row has a record in
 design/        schematics (xschem)
 layout/        GDS + DRC/LVS reports (klayout-tools driven)
 measurements/  recorded measurements — pre-silicon artifacts (e.g. post-layout area) now; silicon characterization after tape-out
+signoff/       T1 evidence manifest, baseline report, and freshness tests
 sim/           analog testbenches + PVT corner results
 spec/          target specification + decision records
 WORK_LOG.md    record of merged PRs and closed issues (maintained by Guide)

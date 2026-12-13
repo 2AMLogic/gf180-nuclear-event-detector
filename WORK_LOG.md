@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-13
+
+- **PR #53**: feat(signoff): add analog T1 baseline manifest, report, and tests
+- **Issue #52** (closed): T1 baseline — separate harness smoke coverage from design evidence
+
 ### 2026-12-10
 
 - **PR #50**: docs(spec): add record 0011 correcting 0003 pairing, 0006 rationale
