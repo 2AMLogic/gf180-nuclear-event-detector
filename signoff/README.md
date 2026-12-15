@@ -112,7 +112,7 @@ No unexpected failures occurred during verification on the clean checkout:
 - `klt signoff --attest 10 --inventory signoff/item-10-inventory.json --check signoff/item-10-repo-hygiene.json` — exit `0` (`status: "match"`, `fresh_status: "pass"`).
 - `klt signoff --manifest signoff/block-manifest.json --format json` — exit `3` (expected: 1/11 T1 items met, the rest `no_evidence`).
 - `klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json --format json` — exit `0` (`status: "match"`).
-- `python3 -m unittest discover -s signoff/tests -v` — exit `0` (all tests passed: 29 in `test_checks.py`, 10 in `test_signoff_baseline.py`).
+- `python3 -m unittest discover -s signoff/tests -v` — exit `0` (33 tests in `test_checks.py`, 10 in `test_signoff_baseline.py`).
 
 Any future failing or missing check remains unmet and must be recorded here
 with its exact command and observed failure output.
@@ -199,7 +199,8 @@ both exit `0`.
 Two PDK-free checks, standard library only. `npm run lint` runs both;
 `.github/workflows/signoff.yml` runs each as its own step; the item 10
 inventory runs both as audit commands. Exit `0` pass, `1` violation, `2` the
-comparison cannot be determined.
+comparison or scan could not be completed. An unreadable tracked file or a
+failed Git read reports the path or command and exits `2`.
 
 **`records` — append-only evidence.** Every tracked path with a `records/`
 directory component at any depth (`sim/smoke/records/`,
@@ -224,14 +225,14 @@ prints the command it ran, the revisions scanned and the result, and lists
 every hit as `location: kind 'match' | line`.
 
 **Comparison revisions.** In CI (`GITHUB_ACTIONS` or `CI` set) the event
-decides and nothing is skipped; the workflow passes the values as environment
-variables, never interpolated into a script:
+determines which inputs the checks require. Each push has its own workflow run.
+Updates to the same PR can cancel an earlier run.
 
 | Event | Revisions | PR metadata |
 | --- | --- | --- |
 | `pull_request` (opened, synchronize, reopened, edited) | merge-base(base SHA, head SHA) .. head SHA; the synthetic merge commit `HEAD` is never used | the event payload's `pull_request.title` and `.body`, falling back to `SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` |
 | `push` to `main` | the event's `before` .. `after` | not applicable |
-| anything else, or a missing, all-zero or unfetchable SHA | exit `2` | a missing title on a pull request is exit `2` |
+| anything else, or a missing, all-zero or unfetchable SHA | exit `2` | a missing PR title or body is exit `2`. An explicitly empty or null body is valid. |
 
 The environment variables are `SIGNOFF_EVENT`, `SIGNOFF_PR_BASE_SHA`,
 `SIGNOFF_PR_HEAD_SHA`, `SIGNOFF_PUSH_BEFORE`, `SIGNOFF_PUSH_AFTER`,

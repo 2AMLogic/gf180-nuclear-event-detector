@@ -9,9 +9,8 @@ name: signoff
 # scans the tracked tree, the commits in the change and the PR title and body.
 # PDK-free: no ngspice, no PDK -- Git, Python and the pinned grader only.
 #
-# The event's revisions and PR metadata reach the checks as environment
-# values, never interpolated into a run: script (signoff/check.py reads them;
-# a missing or unusable value fails the check instead of skipping it).
+# The checks read revisions from the environment and PR metadata from the
+# event payload, which distinguishes a missing body field from an empty body.
 
 on:
   pull_request:
@@ -23,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: signoff-${{ github.ref }}
+  group: signoff-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -36,8 +35,6 @@ jobs:
       SIGNOFF_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       SIGNOFF_PUSH_BEFORE: ${{ github.event.before }}
       SIGNOFF_PUSH_AFTER: ${{ github.event.after }}
-      SIGNOFF_PR_TITLE: ${{ github.event.pull_request.title }}
-      SIGNOFF_PR_BODY: ${{ github.event.pull_request.body }}
     steps:
       - uses: actions/checkout@v4
         with:

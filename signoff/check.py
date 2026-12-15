@@ -68,7 +68,7 @@ Usage, from the repository root::
     python3 signoff/check.py claims [--base REV] [--head REV] [--merge-base]
         [--pr-title-file FILE] [--pr-body-file FILE]
 
-Exit 0 pass, 1 a violation, 2 the comparison cannot be determined.
+Exit 0 pass, 1 a violation, 2 a required input could not be read.
 """
 
 from __future__ import annotations
@@ -103,10 +103,14 @@ _POWER = (
     r"(?:\s*\^\s*\{?\d+\}?|\s*[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\s*[eE][+-]?\d+"
     r"|\s*[×xX*·]\s*10(?:\s*\^\s*\{?\d+\}?|\s*[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?)?"
 )
-_EXPOSURE_UNIT = r"(?:[munµμkMGT]?rad|[munµμkMGT]?Gy|[munµμkMGT]?Sv|C/kg)(?:\s*\(\s*Si\s*\))?"
+_EXPOSURE_UNIT = (
+    r"(?:[munµμkMGT]?(?:rads?|Gy|Sv)"
+    r"|(?:milli|micro|nano|kilo|mega|giga|tera)?(?:rad|gray|sievert)s?"
+    r"|C/kg|coulombs?\s+per\s+kilogram)(?:\s*\(\s*Si\s*\))?"
+)
 EXPOSURE_FIGURE_RE = re.compile(rf"{_NUMBER}{_POWER}\s*{_EXPOSURE_UNIT}(?![A-Za-z])", re.IGNORECASE)
 MILITARY_SPEC_RE = re.compile(
-    r"\bMIL[-\s]?(?:STD|PRF|DTL|SPECS?|HDBK)(?:[-\s]?\d{1,6}[A-Z]*)?\b"
+    r"\bMIL[-\s]?(?:STD|PRF|DTL|SPECS?|HDBK)[-\s]?\d{1,6}[A-Z]*\b"
     r"|\bMIL-[A-Z]{1,4}-\d{1,6}[A-Z]*\b",
     re.IGNORECASE,
 )
@@ -122,7 +126,7 @@ Revisions = namedtuple("Revisions", ["base", "head", "prefix"])
 
 
 class BaselineError(Exception):
-    """The comparison revisions or the PR metadata cannot be determined (exit 2)."""
+    """A required input could not be read (exit 2)."""
 
 
 def find_violations(text: str, locate) -> list[Hit]:
@@ -144,22 +148,38 @@ def is_record(path: str) -> bool:
     return bool(RECORDS_DIR_RE.search(path))
 
 
-def git(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], cwd=repo, capture_output=True, check=False)
+def git(repo: Path, *args: str, allow_no_match: bool = False) -> subprocess.CompletedProcess:
+    command = ["git", *args]
+    try:
+        proc = subprocess.run(command, cwd=repo, capture_output=True, check=False)
+    except OSError as exc:
+        raise BaselineError(f"cannot run {shlex.join(command)}: {exc}") from exc
+    if proc.returncode and not (allow_no_match and proc.returncode == 1):
+        detail = os.fsdecode(proc.stderr).strip()
+        raise BaselineError(f"{shlex.join(command)} exited {proc.returncode}: {detail}")
+    return proc
 
 
 def resolve(repo: Path, rev: str) -> str | None:
     """Resolve ``rev`` to a commit SHA, or None when it is not available."""
     if not rev or rev.startswith("-"):
         return None
-    proc = git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}")
+    proc = git(
+        repo,
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        "--end-of-options",
+        rev + "^{commit}",
+        allow_no_match=True,
+    )
     if proc.returncode != 0:
         return None
     return os.fsdecode(proc.stdout).strip()
 
 
 def merge_base(repo: Path, a: str, b: str) -> str | None:
-    proc = git(repo, "merge-base", a, b)
+    proc = git(repo, "merge-base", a, b, allow_no_match=True)
     if proc.returncode != 0:
         return None
     return os.fsdecode(proc.stdout).strip().splitlines()[0]
@@ -385,9 +405,8 @@ def scan_tree(repo: Path) -> tuple[list[Hit], dict[str, int]]:
                 counts["skipped"] += 1
                 continue
             data = full.read_bytes()
-        except OSError:
-            counts["skipped"] += 1
-            continue
+        except OSError as exc:
+            raise BaselineError(f"cannot scan tracked path {path!r}: {exc}") from exc
         if b"\0" in data[:BINARY_SNIFF_BYTES]:
             counts["binary"] += 1
             continue
@@ -416,7 +435,7 @@ def commit_messages(repo: Path, base: str, head: str) -> list[tuple[str, str, st
 def _read_metadata_file(path: str, flag: str) -> str:
     try:
         return Path(path).read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         raise BaselineError(f"cannot read {flag} {path!r}: {exc}") from exc
 
 
@@ -438,45 +457,32 @@ def pr_metadata(
     as the forge holds them, a multi-line body included. The ``SIGNOFF_PR_*``
     variables are the fallback for a runner that provides no payload.
     """
-    if args.pr_title_file or args.pr_body_file:
-        title = (
-            _read_metadata_file(args.pr_title_file, "--pr-title-file")
-            if args.pr_title_file
-            else None
-        )
-        body = (
-            _read_metadata_file(args.pr_body_file, "--pr-body-file") if args.pr_body_file else None
-        )
-        return title, body, _metadata_report(title, body)
-    env_title = env.get(ENV_PR_TITLE)
-    env_body = env.get(ENV_PR_BODY)
-    if not in_ci(env):
-        if env_title is None:
-            return (
-                None,
-                None,
-                (
-                    "not supplied (pass --pr-title-file/--pr-body-file or set "
-                    f"{ENV_PR_TITLE}/{ENV_PR_BODY})"
-                ),
-            )
-        env_body = env_body or ""
-        return env_title, env_body, _metadata_report(env_title, env_body)
-    if event_name(env) == "push":
+    ci = in_ci(env)
+    if ci and event_name(env) == "push":
         return None, None, "not applicable (push event)"
-    payload = event_payload(env)
-    title = _dig(payload, "pull_request", "title")
-    if title is None:
-        title = env_title
-    body = _dig(payload, "pull_request", "body")
-    if body is None:
-        body = env_body
-    if title is None:
+    title = env.get(ENV_PR_TITLE)
+    body = env.get(ENV_PR_BODY)
+    if ci:
+        pr = event_payload(env).get("pull_request")
+        if isinstance(pr, dict):
+            title = pr.get("title", title)
+            if "body" in pr:
+                # GitHub uses null for a PR without a description.
+                body = "" if pr["body"] is None else pr["body"]
+    if args.pr_title_file:
+        title = _read_metadata_file(args.pr_title_file, "--pr-title-file")
+    if args.pr_body_file:
+        body = _read_metadata_file(args.pr_body_file, "--pr-body-file")
+    if ci and not isinstance(title, str):
         raise BaselineError(
             "running in CI on a pull request but the pull request title is missing "
             f"(expected from the event payload or {ENV_PR_TITLE}); refusing to skip"
         )
-    body = body or ""
+    if ci and not isinstance(body, str):
+        raise BaselineError(
+            "running in CI on a pull request but the pull request body is missing or invalid "
+            f"(expected from the event payload or {ENV_PR_BODY}); refusing to skip"
+        )
     return title, body, _metadata_report(title, body)
 
 
@@ -589,8 +595,6 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None) -> in
     repo = Path(args.repo).resolve()
     try:
         top = git(repo, "rev-parse", "--show-toplevel")
-        if top.returncode != 0:
-            raise BaselineError(f"{args.repo!r} is not inside a Git repository")
         repo = Path(os.fsdecode(top.stdout).strip())
         if args.command == "records":
             return run_records(repo, args, argv, environment)

@@ -22,6 +22,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -159,7 +160,16 @@ class ViolationPatternTests(unittest.TestCase):
             _figure("1e-4", "C/kg"),
             _figure("10^6", "rad"),
             _figure("3.5×10^3", "Gy"),
+            _figure("1", "gray"),
+            _figure("2", "grays"),
+            _figure("1", "sievert"),
+            _figure("2", "sieverts"),
+            _figure("2", "rads"),
+            _figure("2", "milligrays"),
+            _figure("1", "coulomb per kilogram"),
+            _figure("2", "coulombs per kilogram"),
             _designation("STD", "883"),
+            _designation("SPEC", "123"),
             _designation("PRF", "38534"),
             _designation("M", "38510"),
             _lax_designation(),
@@ -173,6 +183,8 @@ class ViolationPatternTests(unittest.TestCase):
             PROHIBITION_STATEMENT,
             "Make no hardness, dose or dose-rate claim.",
             "cites no military specification",
+            "No mil-spec is cited.",
+            "No MIL-STD is cited.",
             "phase margin is 60 degrees at 1 kHz",
             "the rad input sets the bias",
             "the output settles in " + _figure("5", "radians"),
@@ -358,6 +370,31 @@ class ClaimsCheckTests(ScratchRepoTestCase):
         self.assertIn("[ci]", out)
         self.assertIn(f"merge-base({base[:12]}, {head[:12]}) = {base[:12]}..{head[:12]}", out)
         self.assertIn("pull-request body:1: ionizing-exposure figure", out)
+
+    def test_ci_distinguishes_absent_and_empty_bodies(self) -> None:
+        repo = self.claims_repo()
+        payload = self.scratch / "event.json"
+        env = ci_env(
+            "pull_request",
+            SIGNOFF_PR_BASE_SHA=repo.head,
+            SIGNOFF_PR_HEAD_SHA=repo.head,
+            GITHUB_EVENT_PATH=str(payload),
+        )
+        for fields, fallback, expected in (
+            ({}, {}, 2),
+            ({}, {"SIGNOFF_PR_BODY": ""}, 0),
+            ({"body": ""}, {}, 0),
+            ({"body": None}, {"SIGNOFF_PR_BODY": _figure("1", "Gy")}, 0),
+        ):
+            with self.subTest(fields=fields, fallback=fallback):
+                pull_request = {"title": CLEAN_PR_TITLE, **fields}
+                payload.write_text(json.dumps({"pull_request": pull_request}), encoding="utf-8")
+                status, out, err = run_check(["claims", "--repo", str(repo.root)], env | fallback)
+                self.assertEqual(status, expected, out + err)
+                if expected:
+                    self.assertIn("pull request body", err)
+                else:
+                    self.assertIn("pull-request body: scanned (0 chars)", out)
 
     def test_ci_pull_request_prefers_the_event_payload_over_the_environment(self) -> None:
         repo = self.claims_repo()
@@ -649,6 +686,51 @@ class RecordsCheckTests(ScratchRepoTestCase):
 
         self.assertEqual(status, 0, out + err)
         self.assertIn("SKIP (local-only): append-only records check not run", out)
+
+
+class IncompleteScanTests(ScratchRepoTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.fixture = self.repo("incomplete")
+        self.note = self.fixture.write("note.md", "Tracked text.\n")
+        self.fixture.commit("Add note", "note.md")
+
+    def run_scan(self, command: str) -> tuple[int, str, str]:
+        return run_check([command, "--repo", str(self.fixture.root), "--base", "HEAD"])
+
+    def test_missing_tracked_file_is_an_error(self) -> None:
+        self.note.unlink()
+        status, out, err = self.run_scan("claims")
+        self.assertEqual(status, 2, out + err)
+        self.assertIn("note.md", err)
+
+    def test_unreadable_tracked_file_is_an_error(self) -> None:
+        with patch.object(Path, "read_bytes", side_effect=PermissionError("permission denied")):
+            status, out, err = self.run_scan("claims")
+        self.assertEqual(status, 2, out + err)
+        self.assertIn("note.md", err)
+        self.assertIn("permission denied", err)
+
+    def test_git_read_failures_report_the_command(self) -> None:
+        real_run = subprocess.run
+        for command, subcommand in (
+            ("records", "ls-tree"),
+            ("claims", "ls-files"),
+            ("claims", "log"),
+            ("claims", "status"),
+        ):
+            with self.subTest(subcommand=subcommand):
+
+                def fail_read(args, failing_command=subcommand, **kwargs):
+                    if args[:2] == ["git", failing_command]:
+                        return subprocess.CompletedProcess(args, 128, b"", b"read failed")
+                    return real_run(args, **kwargs)
+
+                with patch.object(subprocess, "run", side_effect=fail_read):
+                    status, out, err = self.run_scan(command)
+                self.assertEqual(status, 2, out + err)
+                self.assertIn(f"git {subcommand}", err)
+                self.assertIn("read failed", err)
 
 
 class RepositoryTests(unittest.TestCase):
