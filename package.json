@@ -3,9 +3,9 @@
   "description": "Loom-managed workspace with AI development orchestration",
   "private": true,
   "scripts": {
-    "check:ci": "echo 'No CI checks configured. Customize this script for your project.' && exit 0",
-    "check:all": "echo 'No checks configured. Customize this script for your project.' && exit 0",
-    "test": "echo 'No tests configured. Customize this script for your project.' && exit 0",
-    "lint": "echo 'No linter configured. Customize this script for your project.' && exit 0"
+    "check:ci": "npm run lint && npm run test && klt signoff --attest 10 --inventory signoff/item-10-inventory.json --check signoff/item-10-repo-hygiene.json && klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json",
+    "check:all": "npm run check:ci",
+    "test": "python3 -m unittest discover -s signoff/tests -v && python3 -m unittest discover -s sim/tests -v",
+    "lint": "python3 signoff/check.py records && python3 signoff/check.py claims"
   }
 }
