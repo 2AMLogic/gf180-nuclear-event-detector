@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-15T19:34:58Z (snapshot; compare against live labels)_
+_Generated: 2026-12-15T21:05:54Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -42,7 +42,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#55**: T1 item 10: close repo-hygiene gaps, add signoff freshness and DR-0010 claims CI gates, and attest item 10
+_None._
 
 ## PRs Awaiting Review
 
@@ -60,7 +60,6 @@ _None._
 
 Issues carrying `loom:curated`.
 
-- **#55**: T1 item 10: close repo-hygiene gaps, add signoff freshness and DR-0010 claims CI gates, and attest item 10 *(curated)*
 - **#57**: Capture the 5 V GF180 detector schematic and attest T1 design sources *(curated)*
 
 ## Proposed (Architect / Hermit)
@@ -79,11 +78,11 @@ _None._
 | Very important | 1 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 2 |
+| Curated | 1 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
