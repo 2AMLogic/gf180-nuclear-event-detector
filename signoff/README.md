@@ -112,7 +112,7 @@ No unexpected failures occurred during verification on the clean checkout:
 - `klt signoff --attest 10 --inventory signoff/item-10-inventory.json --check signoff/item-10-repo-hygiene.json` — exit `0` (`status: "match"`, `fresh_status: "pass"`).
 - `klt signoff --manifest signoff/block-manifest.json --format json` — exit `3` (expected: 1/11 T1 items met, the rest `no_evidence`).
 - `klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json --format json` — exit `0` (`status: "match"`).
-- `python3 -m unittest discover -s signoff/tests -v` — exit `0` (33 tests in `test_checks.py`, 10 in `test_signoff_baseline.py`).
+- `python3 -m unittest discover -s signoff/tests -v` — exit `0` (checker and signoff baseline tests).
 
 Any future failing or missing check remains unmet and must be recorded here
 with its exact command and observed failure output.
@@ -219,8 +219,9 @@ revision range, and the pull-request title and body. A violation is either a
 prohibited *figure* (a number followed by an ionizing-exposure unit of the
 rad, gray, sievert, roentgen or rem family, with its optional silicon
 qualifier, or by coulomb per kilogram) or a prohibited *citation* (a military
-specification designation). A sentence that only states the prohibition
-carries neither and passes. The check matches across wrapped lines within a
+specification designation). A bare `R` alongside a component name or resistor
+designator denotes a resistor value, as in an assembly instruction. A sentence
+that only states the prohibition passes. The check matches across wrapped lines within a
 paragraph and reports the line where each hit starts as
 `location: kind 'match' | line`. It also prints the command, the revisions
 scanned and the result.
@@ -229,32 +230,39 @@ scanned and the result.
 determines which inputs the checks require. Each push has its own workflow run.
 Updates to the same PR can cancel an earlier run.
 
-| Event | Revisions | PR metadata |
-| --- | --- | --- |
-| `pull_request` (opened, synchronize, reopened, edited) | merge-base(base SHA, head SHA) .. head SHA; the synthetic merge commit `HEAD` is never used | the event payload's `pull_request.title` and `.body`, falling back to `SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` |
-| `push` to `main` | the event's `before` .. `after` | not applicable |
-| anything else, or a missing, all-zero or unfetchable SHA | exit `2` | a missing PR title or body is exit `2`. An explicitly empty or null body is valid. |
+| Event | Protected records | Commit messages | PR metadata |
+| --- | --- | --- | --- |
+| `pull_request` (opened, synchronize, reopened, edited) | Target tip to the checked-out merge result. The merge parents must match the event’s base and head SHAs in order. | `merge-base(base, head)..head` | The event payload's `pull_request.title` and `.body`, falling back to `SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` |
+| `push` to `main` | Event’s `before` and `after` trees | `before..after` | Not applicable |
+
+An unsupported event, missing or unusable revision, or missing PR metadata
+field returns exit `2`. An explicitly empty or null PR body is valid.
 
 The environment variables are `SIGNOFF_EVENT`, `SIGNOFF_PR_BASE_SHA`,
 `SIGNOFF_PR_HEAD_SHA`, `SIGNOFF_PUSH_BEFORE`, `SIGNOFF_PUSH_AFTER`,
 `SIGNOFF_PR_TITLE` and `SIGNOFF_PR_BODY`.
 
-**Local use.** With no flags both checks compare
-merge-base(origin/main, HEAD) .. HEAD. `records` prints a visible
-`SKIP (local-only)` line and exits `0` when that is not determinable (no
-`origin/main`, `HEAD` on it, or no shared history); `claims` then scans the tree
-only and says so. Supply the revisions and PR metadata explicitly when they
-are available:
+**Local use.** With no flags, `records` compares `origin/main` with the proposed
+merge result. If the branches have diverged, it computes that tree with
+`git merge-tree --write-tree` (Git 2.38 or later). A merge conflict returns
+exit `2`. The commit-message range for `claims` is
+`merge-base(origin/main, HEAD)..HEAD`. If `origin/main` is missing, equals
+`HEAD`, or shares no history with it, `records` prints `SKIP (local-only)` and
+exits `0`. In that case, `claims` still scans the working tree and any supplied
+PR metadata.
+
+To reproduce a PR run, set `target_tip`, `pr_head` and `pr_merge_commit` to its
+target, head and merge SHAs. Run the following in the merge checkout.
 
 ```bash
-python3 signoff/check.py records --base origin/main --merge-base
-python3 signoff/check.py claims  --base origin/main --merge-base \
+python3 signoff/check.py records --base "$target_tip" --head "$pr_merge_commit"
+python3 signoff/check.py claims --base "$target_tip" --head "$pr_head" --merge-base \
   --pr-title-file pr-title.txt --pr-body-file pr-body.txt
 ```
 
-`--base REV` alone compares `REV` with `HEAD` directly (`records` compares the
-two trees as given, so prefer `--merge-base` on a branch that is behind main);
-`--head REV` names the other end; `SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` are
+With explicit revisions, `--base REV`
+defaults the other end to `HEAD`, and `--head REV` sets it explicitly.
+`SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` are
 the environment alternative to the two files. On a push there is no PR
 metadata to scan.
 

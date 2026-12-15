@@ -41,9 +41,9 @@ In CI (``GITHUB_ACTIONS`` or ``CI`` set) the event decides, and nothing is
 ever skipped. Revisions and PR metadata travel as environment values, never
 interpolated into a script:
 
-  ``pull_request``   merge-base(base SHA, head SHA) .. head SHA; the synthetic
-                     merge commit ``HEAD`` is never used. The PR title and
-                     body are read from the event payload at
+  ``pull_request``   records: base SHA to the checked-out PR merge commit.
+                     claims: messages from merge-base(base, head) to PR head.
+                     The PR title and body are read from the event payload at
                      ``GITHUB_EVENT_PATH``, falling back to ``SIGNOFF_PR_TITLE``
                      / ``SIGNOFF_PR_BODY``.
   ``push``           the event's ``before`` .. ``after``. There is no PR
@@ -54,10 +54,10 @@ Locally:
 
   ``--base REV [--head REV]``       the given revisions, compared directly;
   ``--base REV --merge-base``       from merge-base(base, head) to head;
-  (neither)                         merge-base(origin/main, HEAD) .. HEAD when
-                                    that is determinable. Otherwise ``records``
-                                    skips with a visible SKIP line, and
-                                    ``claims`` scans the tree only.
+  (neither)                         records: origin/main to its merge with HEAD.
+                                    claims: merge-base(origin/main, HEAD) .. HEAD.
+                                    Without a comparison baseline, ``records``
+                                    prints SKIP and ``claims`` scans the tree only.
   ``--pr-title-file`` / ``--pr-body-file``
                                     PR metadata to scan; or ``SIGNOFF_PR_TITLE``
                                     / ``SIGNOFF_PR_BODY``.
@@ -106,14 +106,17 @@ _POWER = (
     r"|\s*[×xX*·]\s*10(?:\s*\^\s*\{?\d+\}?|\s*[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?)?"
 )
 _EXPOSURE_UNIT = (
-    r"(?:[munµμkMGT]?(?:rads?|Gy|Sv|rems?)"
-    r"|(?:(?:milli|micro|nano|kilo|mega|giga|tera)-?)?(?:rad|gray|sievert|roentgen|röntgen|rem)s?"
-    r"|(?-i:[munµμkMGT]?R)(?!\w)"
+    r"(?:[cmunµμkMGT]?(?:rads?|Gy|Sv|rems?)"
+    r"|(?:(?:centi|milli|micro|nano|kilo|mega|giga|tera)-?)?(?:rad|gray|sievert|roentgen|röntgen|rem)s?"
+    r"|(?-i:[cmunµμkMGT]R|(?P<bare_r>R))(?!\w)"
     r"|C/kg|coulombs?\s+per\s+kilogram)(?:\s*\(\s*Si\s*\))?"
 )
 EXPOSURE_FIGURE_RE = re.compile(
     rf"(?<!\w){_NUMBER}{_POWER}\s*{_EXPOSURE_UNIT}(?![A-Za-z])", re.IGNORECASE
 )
+_COMPONENT = r"(?:jumpers?|resistors?|shunts?|links?|R\d+)"
+_COMPONENT_BEFORE = re.compile(rf"\b{_COMPONENT}\s*(?:[=:]\s*)?$", re.IGNORECASE)
+_COMPONENT_AFTER = re.compile(rf"(?:\s+|-){_COMPONENT}\b", re.IGNORECASE)
 MILITARY_SPEC_RE = re.compile(
     r"\bMIL[-\s]?(?:STD|PRF|DTL|SPECS?|HDBK)[-\s]?\d{1,6}[A-Z]*\b"
     r"|\bMIL-[A-Z]{1,4}-\d{1,6}[A-Z]*\b",
@@ -132,6 +135,16 @@ Revisions = namedtuple("Revisions", ["base", "head", "prefix"])
 
 class BaselineError(Exception):
     """A required input could not be read (exit 2)."""
+
+
+def is_resistor_value(match: re.Match) -> bool:
+    """A bare R beside a component name or designator denotes resistance."""
+    if match.lastgroup != "bare_r" or match.end("bare_r") != match.end():
+        return False
+    return bool(
+        _COMPONENT_AFTER.match(match.string, match.end())
+        or _COMPONENT_BEFORE.search(match.string, 0, match.start())
+    )
 
 
 def find_violations(text: str, locate) -> list[Hit]:
@@ -153,6 +166,7 @@ def find_violations(text: str, locate) -> list[Hit]:
             (match.start(), kind, match.group(0))
             for kind, pattern in RULES
             for match in pattern.finditer(paragraph)
+            if not is_resistor_value(match)
         )
         for start, kind, matched in sorted(matches):
             line_index = bisect_right(line_ends, start)
@@ -268,7 +282,7 @@ def _need_sha(repo: Path, label: str, value: str | None, source: str) -> str:
     return sha
 
 
-def ci_revisions(repo: Path, env: dict[str, str]) -> Revisions:
+def ci_revisions(repo: Path, env: dict[str, str], command: str) -> Revisions:
     """The comparison revisions for a CI run; never skips."""
     event = event_name(env)
     if not event:
@@ -289,6 +303,15 @@ def ci_revisions(repo: Path, env: dict[str, str]) -> Revisions:
             env.get(ENV_PR_HEAD, "").strip() or _dig(payload, "pull_request", "head", "sha"),
             f"{ENV_PR_HEAD} or pull_request.head.sha",
         )
+        if command == "records":
+            # actions/checkout checks out GitHub's test merge on pull_request.
+            lineage = git(repo, "rev-list", "--parents", "-1", "HEAD").stdout
+            merge, *parents = lineage.decode().split()
+            if parents != [base, head]:
+                raise BaselineError(
+                    f"expected the PR merge of {base} and {head} at HEAD, found {merge}"
+                )
+            return Revisions(base, merge, "")
         mb = merge_base(repo, base, head)
         if mb is None:
             hint = " (the clone is shallow: use fetch-depth: 0)" if is_shallow(repo) else ""
@@ -337,6 +360,11 @@ def local_revisions(repo: Path, args: argparse.Namespace) -> tuple[Revisions | N
     mb = merge_base(repo, upstream, head)
     if mb is None:
         return None, f"origin/main and {head_rev} share no history"
+    if args.command == "records":
+        if mb == upstream:
+            return Revisions(upstream, head, ""), ""
+        tree = git(repo, "merge-tree", "--write-tree", upstream, head).stdout.decode().strip()
+        return Revisions(upstream, tree, "proposed merge tree: "), ""
     return Revisions(mb, head, f"merge-base(origin/main, {head_rev}) = "), ""
 
 
@@ -347,7 +375,7 @@ def determine_revisions(
     if args.base or args.head:
         return local_revisions(repo, args)
     if in_ci(env):
-        return ci_revisions(repo, env), ""
+        return ci_revisions(repo, env, args.command), ""
     return local_revisions(repo, args)
 
 

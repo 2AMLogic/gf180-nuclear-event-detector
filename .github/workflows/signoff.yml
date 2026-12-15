@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Full history, so merge bases resolve for the records and claims checks.
+          # Keep the default PR merge checkout and its history for both checks.
           fetch-depth: 0
 
       - uses: actions/setup-python@v5

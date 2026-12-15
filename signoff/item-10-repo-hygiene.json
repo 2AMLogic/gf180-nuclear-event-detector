@@ -20,7 +20,7 @@
         "hash_algorithm": "sha256-canonical-yaml-v1",
         "passed": true,
         "content_hash": "sha256:795a41516c92f97832e35bb7f5e4617fa56c3e5a3c06061e39bed19e32cf26c1",
-        "raw_content_hash": "sha256:bee9360d9e2f991aad7961c5bdf80ffb2dd0466edcf700de8d9df97c56cfe1ac"
+        "raw_content_hash": "sha256:a18763a61b108527789d5dd3c67f555e671922ee9cd1bcb971e82c42376a8764"
       },
       {
         "check": "present",
@@ -58,7 +58,7 @@
         "role": "hygiene",
         "path": "signoff/check.py",
         "passed": true,
-        "content_hash": "sha256:5bf0e1b37a13726aff0aa0f7e7a4877d7c8a38b87c1f4504c23cdd042c8faeba"
+        "content_hash": "sha256:16458855752b5d96989e424fdfc39cdadf6a68d5490794b5044fe53dfdddf303"
       },
       {
         "check": "present",

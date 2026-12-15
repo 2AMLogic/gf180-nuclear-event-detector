@@ -155,6 +155,9 @@ class ViolationPatternTests(unittest.TestCase):
             _figure("300", "krad(Si)"),
             _figure("1", "Mrad"),
             _figure("0.5", "mGy"),
+            _figure("1", "cGy"),
+            _figure("1", "centigray"),
+            _figure("2", "centigrays"),
             _figure("5", "rad/s"),
             _figure("2", "Sv"),
             _figure("1e-4", "C/kg"),
@@ -273,6 +276,27 @@ class ClaimsCheckTests(ScratchRepoTestCase):
         self.assertEqual(status, 1, out)
         self.assertIn("result:   FAIL (1)", out)
         self.assertIn("design/tb_sense_bias.spice:1: ionizing-exposure figure", out)
+
+    def test_resistor_notation_and_roentgen_exposure_in_a_tracked_note(self) -> None:
+        repo = self.claims_repo()
+        base = repo.head
+        path = "measurements/assembly.md"
+        assembly = (
+            "Fit a 0R jumper at R1 for the continuity check.\n"
+            "R2 = 10R.\n"
+        )
+        repo.write(path, assembly)
+        head = repo.commit("Document the assembly check", path)
+        status, out, err = self.claims(repo, base, head)
+        self.assertEqual(status, 0, out + err)
+
+        exposure = _figure("0", "R").replace(" ", "")
+        repo.write(path, assembly + f"The dosimeter reported {exposure} at R1.\n")
+        head = repo.commit("Record the reading", path)
+        status, out, err = self.claims(repo, base, head)
+        self.assertEqual(status, 1, out + err)
+        self.assertIn("result:   FAIL (1)", out)
+        self.assertIn(f"{path}:3: ionizing-exposure figure {exposure!r}", out)
 
     def test_tracked_text_with_a_designation_is_scanned(self) -> None:
         repo = self.claims_repo()
@@ -681,23 +705,64 @@ class RecordsCheckTests(ScratchRepoTestCase):
         self.assertEqual(status, 1, out)
         self.assertIn("modified: design/records/deep/run/a.md", out)
 
-    def test_ci_pull_request_compares_merge_base_with_pr_head(self) -> None:
+    def test_edit_follows_a_target_rename_into_records(self) -> None:
         repo = self.records_repo()
-        base = repo.head
+        draft = "measurements/run.txt"
+        archive = "measurements/records/run.txt"
+        repo.write(draft, "first reading\n")
+        repo.commit("Add a draft measurement", draft)
         repo.git("checkout", "-q", "-b", "feature")
-        repo.write(self.RECORD, "# record one, edited on the branch\n")
-        head = repo.commit("fix: edit on the branch", self.RECORD)
+        repo.write(draft, "edited reading\n")
+        head = repo.commit("Edit the draft", draft)
         repo.git("checkout", "-q", "main")
-        repo.write("README.md", "# scratch, moved on\n")
-        main_tip = repo.commit("docs: main moved on", "README.md")
+        repo.git("mv", draft, archive)
+        main_tip = repo.commit_staged("Archive the original measurement")
         env = ci_env("pull_request", SIGNOFF_PR_BASE_SHA=main_tip, SIGNOFF_PR_HEAD_SHA=head)
+        repo.git("merge", "-q", "--no-ff", "--no-edit", head)
+        merged = repo.head
 
-        status, out, _err = run_check(["records", "--repo", str(repo.root)], env)
+        argv = ["records", "--repo", str(repo.root)]
+        status, out, err = run_check(argv, env)
+        self.assertEqual(status, 1, out + err)
+        self.assertIn(f"{main_tip[:12]} -> {merged[:12]}", out)
+        self.assertIn(f"modified: {archive}", out)
 
-        self.assertEqual(status, 1, out)
-        self.assertIn("[ci]", out)
-        self.assertIn(f"merge-base({main_tip[:12]}, {head[:12]}) = {base[:12]} -> {head[:12]}", out)
-        self.assertIn(f"modified: {self.RECORD}", out)
+        repo.git("update-ref", "refs/remotes/origin/main", main_tip)
+        repo.git("checkout", "-q", "feature")
+        status, out, err = run_check(argv)
+        self.assertEqual(status, 1, out + err)
+        self.assertIn(f"modified: {archive}", out)
+
+    def test_merge_preserves_target_only_record_and_scans_only_pr_messages(self) -> None:
+        repo = self.records_repo()
+        fork = repo.head
+        repo.git("checkout", "-q", "-b", "feature")
+        repo.write("README.md", "Feature notes.\n")
+        head = repo.commit("Write feature notes", "README.md")
+        repo.git("checkout", "-q", "main")
+        repo.write("measurements/records/latest.txt", "A new record on main.\n")
+        base = repo.commit("Archive a measurement", "measurements")
+        repo.git("merge", "-q", "--no-ff", "-m", "Test merge", head)
+        env = ci_env(
+            "pull_request",
+            SIGNOFF_PR_BASE_SHA=base,
+            SIGNOFF_PR_HEAD_SHA=head,
+            SIGNOFF_PR_TITLE=CLEAN_PR_TITLE,
+            SIGNOFF_PR_BODY=CLEAN_PR_BODY,
+        )
+
+        status, out, err = run_check(["records", "--repo", str(repo.root)], env)
+        self.assertEqual(status, 0, out + err)
+        self.assertIn("4 record(s) in base unchanged; 0 record(s) added", out)
+        status, out, err = run_check(["claims", "--repo", str(repo.root)], env)
+        self.assertEqual(status, 0, out + err)
+        self.assertIn(f"{fork[:12]}..{head[:12]} (1 commit)", out)
+
+        # A checkout of the PR head alone omits the target's new record.
+        repo.git("checkout", "-q", "feature")
+        status, out, err = run_check(["records", "--repo", str(repo.root)], env)
+        self.assertEqual(status, 2, out + err)
+        self.assertIn("merge", err)
 
     def test_ci_without_revisions_fails_closed(self) -> None:
         repo = self.records_repo()
@@ -707,7 +772,7 @@ class RecordsCheckTests(ScratchRepoTestCase):
         self.assertEqual(status, 2, out)
         self.assertIn("Refusing to skip in CI", err)
 
-    def test_local_default_compares_merge_base_with_origin_main(self) -> None:
+    def test_local_default_compares_origin_main_with_a_fast_forward(self) -> None:
         repo = self.records_repo()
         base = repo.head
         repo.git("checkout", "-q", "-b", "feature")
@@ -718,7 +783,7 @@ class RecordsCheckTests(ScratchRepoTestCase):
         status, out, err = run_check(["records", "--repo", str(repo.root)])
 
         self.assertEqual(status, 0, out + err)
-        self.assertIn(f"merge-base(origin/main, HEAD) = {base[:12]} -> {head[:12]}", out)
+        self.assertIn(f"{base[:12]} -> {head[:12]}", out)
         self.assertIn("3 record(s) in base unchanged; 1 record(s) added", out)
 
     def test_local_without_origin_main_skips_visibly(self) -> None:
