@@ -11,31 +11,11 @@ The proposed laboratory circuit detects photocurrent pulses from a reverse-biase
 
 ## Status
 
-```
-Area (measured, post-layout): not yet measured
-Design stage: spec
-```
+The design-stage summary — the measured area and the design stage — lives in
+[`STATUS.md`](STATUS.md). It changes as work lands, so it is kept out of this
+file; see [`signoff/README.md`](signoff/README.md) for why that matters.
 
-<!-- The two fields above are correct as they stand for a repo where nothing is
-     built yet, so there is nothing to fill in here — only to keep current. They
-     are a fixed-location summary a chip-level integrator reads without parsing
-     the prose below, so the keys, their spelling, and their order do not change.
-
-     Area (measured, post-layout): the as-built area of a DRC-clean,
-     LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
-     this repo's own committed measurement. Never a target, a plan, or an
-     estimate — the area bound is the Area row of the target-specification
-     table below. Until a layout exists, the literal "not yet measured".
-
-     Design stage: exactly one token, from this ladder, in order —
-     spec | schematic-sim | layout-DRC-LVS-clean | extracted-verified | silicon
-     — describing what this repo has produced and recorded evidence for, never
-     what it is aiming at. One token; not a range, not a hedge, not prose. -->
-
-**Just opened, specification phase.** Nothing is designed yet, nothing has been
-taped out, and nothing has been measured.
-
-Not being built here: a radiation-hardened or military part. This is a general-purpose laboratory detector circuit. This is an unhardened detector circuit, verified in simulation only; no radiation test is planned and no hardness or dose-rate figure is claimed. No schematic, layout or silicon exists yet.
+Not being built here: a radiation-hardened or military part. This is a general-purpose laboratory detector circuit. This is an unhardened detector circuit, verified in simulation only; no radiation test is planned and no hardness or dose-rate figure is claimed.
 
 ## Built agent-native
 
@@ -66,13 +46,45 @@ their verification methods. Each row has a record in
 | Area | ≤ 0.10 mm² core (silicon area inside the core ring, excluding the pad ring and all external components) | ≤ 0.20 mm² core, via a new decision record | ≤ 0.05 mm² core |
 | Claims | Electrical terms only; no ionizing-exposure figure anywhere in this repository; designed to and citing no military specification; operator ruling 2026-11-19: general-purpose science instrument, repository public | — | — |
 
+## Reproducing results
+
+Every committed result in this repository reproduces from a clean checkout.
+Run each command from the repository root.
+
+- **Harness unit tests** (no simulator or PDK needed):
+  `python3 -m unittest discover -s sim/tests -v`
+- **Harness acceptance** — the negative control and a recorded smoke run per
+  bench (needs ngspice and the pinned PDK; see [`sim/README.md`](sim/README.md)):
+  `./sim/smoke.sh`
+- **Signoff tests** (needs the pinned grader, below):
+  `python3 -m unittest discover -s signoff/tests -v`
+- **Signoff report freshness** (needs the pinned grader):
+  `klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json`
+  — exit `0` with `"status": "match"` while the committed report still
+  reproduces; exit `3` once it has drifted.
+- **Append-only records and the DR-0010 claims check** (no tools beyond Git and
+  Python): `python3 signoff/check.py records` and
+  `python3 signoff/check.py claims`, or `npm run lint` for both.
+
+The signoff commands need `klt` at the exact revision the committed report
+was graded with. Install that revision in a throwaway environment first, as
+described in [`signoff/README.md`](signoff/README.md) under *Pinning the exact
+grader revision*, and put it first on `PATH`.
+
+CI runs every check above on each pull request and each push to `main`:
+`.github/workflows/smoke.yml` for the harness, `.github/workflows/signoff.yml`
+for the signoff report, the item 10 attestation, the append-only records and
+the claims check. Locally, `npm run lint` runs the two checks, `npm test` the
+unit tests, and `npm run check:ci` both plus the two signoff freshness checks.
+
 ## Repo layout
 
 ```
 design/        schematics (xschem)
 layout/        GDS + DRC/LVS reports (klayout-tools driven)
 measurements/  recorded measurements — pre-silicon artifacts (e.g. post-layout area) now; silicon characterization after tape-out
-signoff/       T1 evidence manifest, baseline report, and freshness tests
+STATUS.md      design-stage summary (mutable; kept out of README.md)
+signoff/       T1 evidence manifest, item 10 attestation, graded report, and the checks that keep them fresh
 sim/           analog testbenches + PVT corner results
 spec/          target specification + decision records
 WORK_LOG.md    record of merged PRs and closed issues (maintained by Guide)
