@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 1,
+  "summary": "T1 item 1 (Design sources): 4/4 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/item-1-inventory.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 4,
+    "passed_count": 4,
+    "checks": [
+      {
+        "check": "present",
+        "role": "source",
+        "path": "design/derive_netlist.py",
+        "passed": true,
+        "content_hash": "sha256:8b591c84d5c41e08d3dda637e0e754c008dc2bd39af9e645e9bff584b8297c1a"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "design/gf180_nuclear_event_detector.sch",
+        "passed": true,
+        "content_hash": "sha256:fed44c7eba17bdba8b3bcffcd5ffad0a84066c578c7863ac43fe86ac4a658060"
+      },
+      {
+        "check": "present",
+        "role": "derived",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:1c90fd3f4db6cbf964dd99e6897552c2ba2f0ddf7c71f63ec6def00d2d0f22e1"
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "design/gf180_nuclear_event_detector.spice",
+        "generator": "python3 design/derive_netlist.py (xschem schematic to SPICE subcircuit)",
+        "argv": [
+          "python3",
+          "design/derive_netlist.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ],
+    "description": "Design sources: the xschem schematic design/gf180_nuclear_event_detector.sch, its deterministic derivation design/derive_netlist.py, and the SPICE subcircuit derived from them. Freshness is the derivation's own --check mode, which re-derives the netlist from the schematic in memory (standard library only, no xschem or PDK) and fails unless it matches the committed file byte for byte, so a schematic edit without a re-derivation, or a hand edit of the netlist, is stale. This attests that the netlist is what the derivation produces from the committed schematic; it does not attest that the design meets any target-spec row, which the design benches grade."
+  },
+  "provenance": {
+    "klt_version": "0.10.4.dev10+g057f6f37ade3",
+    "klt_git_commit": "057f6f37ade3a54006514ee587d6784f6e797fa8",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@057f6f37ade3a54006514ee587d6784f6e797fa8",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "paths": [
+        {
+          "path": {
+            "path": "design/derive_netlist.py",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:8b591c84d5c41e08d3dda637e0e754c008dc2bd39af9e645e9bff584b8297c1a"
+        },
+        {
+          "path": {
+            "path": "design/gf180_nuclear_event_detector.sch",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:fed44c7eba17bdba8b3bcffcd5ffad0a84066c578c7863ac43fe86ac4a658060"
+        },
+        {
+          "path": {
+            "path": "design/gf180_nuclear_event_detector.spice",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:1c90fd3f4db6cbf964dd99e6897552c2ba2f0ddf7c71f63ec6def00d2d0f22e1"
+        },
+        {
+          "path": {
+            "path": "signoff/item-1-inventory.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:c3b844802d54c61c9acbad173977eba7db560b284ab13c4633b2d55accabd509"
+        }
+      ],
+      "content_hash": "sha256:5b255b9a55d460bde0e79d3a6bc64e25795704bd16afb232319bb287dbfd39fe"
+    }
+  }
+}

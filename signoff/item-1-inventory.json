@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 1,
+  "description": "Design sources: the xschem schematic design/gf180_nuclear_event_detector.sch, its deterministic derivation design/derive_netlist.py, and the SPICE subcircuit derived from them. Freshness is the derivation's own --check mode, which re-derives the netlist from the schematic in memory (standard library only, no xschem or PDK) and fails unless it matches the committed file byte for byte, so a schematic edit without a re-derivation, or a hand edit of the netlist, is stale. This attests that the netlist is what the derivation produces from the committed schematic; it does not attest that the design meets any target-spec row, which the design benches grade.",
+  "sources": [
+    "design/gf180_nuclear_event_detector.sch",
+    "design/derive_netlist.py"
+  ],
+  "derived": [
+    {
+      "path": "design/gf180_nuclear_event_detector.spice",
+      "generator": "python3 design/derive_netlist.py (xschem schematic to SPICE subcircuit)",
+      "check": {
+        "argv": ["python3", "design/derive_netlist.py", "--check"]
+      }
+    }
+  ]
+}

@@ -5,9 +5,9 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 1,
+  "t1_met_count": 2,
   "unmet_reason_counts": {
-    "no_evidence": 10
+    "no_evidence": 9
   },
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7",
@@ -28,10 +28,67 @@
       "partition": null,
       "text": "committed schematic sources (or generator) plus the netlist derived from them, regenerated on design change.",
       "notes": [],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "signoff/item-1-design-sources.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:5b255b9a55d460bde0e79d3a6bc64e25795704bd16afb232319bb287dbfd39fe",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 1,
+          "path": null,
+          "content_hash": "sha256:5b255b9a55d460bde0e79d3a6bc64e25795704bd16afb232319bb287dbfd39fe",
+          "input_verified": true,
+          "members": [
+            {
+              "path": {
+                "path": "design/derive_netlist.py",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:8b591c84d5c41e08d3dda637e0e754c008dc2bd39af9e645e9bff584b8297c1a",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "design/gf180_nuclear_event_detector.sch",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:fed44c7eba17bdba8b3bcffcd5ffad0a84066c578c7863ac43fe86ac4a658060",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "design/gf180_nuclear_event_detector.spice",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:1c90fd3f4db6cbf964dd99e6897552c2ba2f0ddf7c71f63ec6def00d2d0f22e1",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "signoff/item-1-inventory.json",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:c3b844802d54c61c9acbad173977eba7db560b284ab13c4633b2d55accabd509",
+              "status": "verified"
+            }
+          ],
+          "summary": "T1 item 1 (Design sources): 4/4 attestation checks passed (klt signoff --attest)",
+          "source": "signoff/item-1-inventory.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 4,
+            "passed_count": 4,
+            "description": "Design sources: the xschem schematic design/gf180_nuclear_event_detector.sch, its deterministic derivation design/derive_netlist.py, and the SPICE subcircuit derived from them. Freshness is the derivation's own --check mode, which re-derives the netlist from the schematic in memory (standard library only, no xschem or PDK) and fails unless it matches the committed file byte for byte, so a schematic edit without a re-derivation, or a hand edit of the netlist, is stale. This attests that the netlist is what the derivation produces from the committed schematic; it does not attest that the design meets any target-spec row, which the design benches grade."
+          }
+        }
+      }
     },
     {
       "tier": "T1",
