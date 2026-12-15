@@ -1,0 +1,86 @@
+name: signoff
+
+# The signoff gate (issue #55): every pull request -- including a title or
+# body edit -- and every push to main proves, from a clean checkout, that the
+# committed signoff evidence still reproduces. The T1 report is re-graded by
+# the klt pinned in signoff/README.md, the item 10 attestation is re-run
+# against the inventory, the records under any records/ directory are shown
+# append-only, and the DR-0010 claims check (spec/decisions/0010-claims.md)
+# scans the tracked tree, the commits in the change and the PR title and body.
+# PDK-free: no ngspice, no PDK -- Git, Python and the pinned grader only.
+#
+# The event's revisions and PR metadata reach the checks as environment
+# values, never interpolated into a run: script (signoff/check.py reads them;
+# a missing or unusable value fails the check instead of skipping it).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signoff-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  signoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SIGNOFF_EVENT: ${{ github.event_name }}
+      SIGNOFF_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      SIGNOFF_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      SIGNOFF_PUSH_BEFORE: ${{ github.event.before }}
+      SIGNOFF_PUSH_AFTER: ${{ github.event.after }}
+      SIGNOFF_PR_TITLE: ${{ github.event.pull_request.title }}
+      SIGNOFF_PR_BODY: ${{ github.event.pull_request.body }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so merge bases resolve for the records and claims checks.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # A fork PR's head need not be reachable from any fetched ref; fetch
+      # each event commit explicitly. A failed fetch is not fatal here: the
+      # check then fails with a named diagnostic instead of skipping.
+      - name: Fetch the event commits
+        run: |
+          for sha in "$SIGNOFF_PR_BASE_SHA" "$SIGNOFF_PR_HEAD_SHA" \
+                     "$SIGNOFF_PUSH_BEFORE" "$SIGNOFF_PUSH_AFTER"; do
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+            [[ "$sha" =~ ^0+$ ]] && continue
+            git cat-file -e "$sha^{commit}" 2>/dev/null && continue
+            git fetch --no-tags origin "$sha" || echo "::warning::could not fetch $sha"
+          done
+
+      # The grader pin recorded in signoff/README.md; keep the two in sync.
+      - name: Install the pinned grading klt
+        run: |
+          python -m pip install "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@057f6f37ade3a54006514ee587d6784f6e797fa8"
+          klt version --format json
+
+      - name: Signoff tests
+        run: python3 -m unittest discover -s signoff/tests -v
+
+      # Exit 0 while the committed report still reproduces; exit 3 on drift.
+      - name: Signoff report freshness
+        run: klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json
+
+      # Exit 0 while the committed attestation still reproduces and still
+      # passes; exit 3 on drift. Runs the inventory's audit commands again.
+      - name: Item 10 attestation freshness
+        run: klt signoff --attest 10 --inventory signoff/item-10-inventory.json --check signoff/item-10-repo-hygiene.json
+
+      - name: Append-only records
+        run: python3 signoff/check.py records
+
+      - name: DR-0010 claims
+        run: python3 signoff/check.py claims

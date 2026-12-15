@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 10,
+  "description": "Repo hygiene: the README (what the block is, its spec table, how to reproduce every result), the license, the ratified spec table, the harness and signoff CI workflows, the npm script wiring and the repository-owned check script, plus the PDK-free audit commands that keep the harness and evidence formats valid. The signoff re-grade is deliberately not an audit command: the report grades this attestation, so auditing it here would be circular. .github/workflows/signoff.yml runs both.",
+  "hygiene": [
+    "README.md",
+    "LICENSE",
+    "spec/target-spec.md",
+    "package.json",
+    "signoff/check.py",
+    { "path": ".github/workflows/signoff.yml", "attest": "yaml" },
+    { "path": ".github/workflows/smoke.yml", "attest": "yaml" }
+  ],
+  "checks": [
+    {
+      "name": "harness-unit-tests",
+      "argv": ["python3", "-m", "unittest", "discover", "-s", "sim/tests"]
+    },
+    {
+      "name": "check-unit-tests",
+      "argv": ["python3", "-m", "unittest", "discover", "-s", "signoff/tests", "-p", "test_checks.py"]
+    },
+    {
+      "name": "records-append-only",
+      "argv": ["python3", "signoff/check.py", "records"]
+    },
+    {
+      "name": "claims-dr-0010",
+      "argv": ["python3", "signoff/check.py", "claims"]
+    }
+  ]
+}
