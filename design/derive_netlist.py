@@ -13,7 +13,8 @@ xschem nor the PDK, so the same derivation runs on every checkout:
 
 Exit status: 0 match or written, 1 the committed netlist is stale, 2 the
 schematic could not be derived (unparseable record, unknown symbol, an
-unlabeled net, a dangling label, a duplicate device name, a missing size).
+unlabeled net, a dangling label, a duplicate device name, a missing size,
+or unsupported netlisting properties).
 
 Connectivity is resolved exactly as xschem resolves it: a device pin, a wire
 end point and a pin label (``devices/lab_pin.sym``) that share a point are
@@ -100,6 +101,33 @@ SECTION_RE = re.compile(r"^== (.*?) ==$")
 
 NUMBER = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?[a-zA-Z]*$")
 
+# The two pinned 6.0 V MOS symbols share these template defaults.
+MOS_DEFAULTS = {
+    "ad": "int((nf+1)/2) * W/nf * 0.18u",
+    "as": "int((nf+2)/2) * W/nf * 0.18u",
+    "pd": "2*int((nf+1)/2) * (W/nf + 0.18u)",
+    "ps": "2*int((nf+2)/2) * (W/nf + 0.18u)",
+    "nrd": "0.18u / W",
+    "nrs": "0.18u / W",
+    "sa": "0",
+    "sb": "0",
+    "sd": "0",
+}
+MOS_DIMENSION = re.compile(r"\b(?:W|L|nf|m)\b", re.IGNORECASE)
+MOS_EXPRESSION = re.compile(
+    r"(?:\d+\.?\d*(?:e[+-]?\d+)?[a-z]*|\.\d+(?:e[+-]?\d+)?[a-z]*"
+    r"|\b(?:W|L|nf|m|int)\b|[()+*/ \t-])+", re.IGNORECASE
+)
+DEVICE_PROPERTIES = {"name", "model", "m"}
+INSTANCE_PROPERTIES = {
+    "label": {"name", "lab"},
+    "port": {"name", "lab"},
+    "mos": DEVICE_PROPERTIES | {"W", "L", "nf"} | MOS_DEFAULTS.keys(),
+    "res": DEVICE_PROPERTIES | {"W", "L"},
+    "cap": DEVICE_PROPERTIES | {"W", "L"},
+    "diode": DEVICE_PROPERTIES | {"r_w", "r_l"},
+}
+
 
 class Token(NamedTuple):
     kind: str  # "group" or "atom"
@@ -168,32 +196,39 @@ def parse_records(text: str) -> List[Tuple[int, str, List[Token]]]:
     return records
 
 
-PROP = re.compile(r"""([\w]+)\s*=\s*("[^"]*"|'[^']*'|\S*)""")
+PROP = re.compile(r"""([\w]+)\s*=\s*(\\".*?\\"|"[^"]*"|'[^']*'|\S+)""")
 
 
-def parse_props(group: str) -> List[Tuple[str, str]]:
-    """Split a property group into ordered ``(key, value)`` pairs.
+def parse_props(group: str, line: int, allowed: set[str]) -> Dict[str, str]:
+    """Read a property group and refuse properties the derivation cannot honor.
 
     xschem separates properties by newlines or by blanks on one line
     (``name=p1 lab=xxx``); a value may be quoted.
     """
-    props: List[Tuple[str, str]] = []
+    props: Dict[str, str] = {}
     for raw in group.splitlines():
         raw = raw.strip()
         if not raw:
             continue
-        pos, found = 0, 0
+        pos = 0
         for match in PROP.finditer(raw):
             if raw[pos:match.start()].strip():
-                raise DeriveError(f"malformed property text {raw!r}")
+                raise DeriveError(f"line {line}: malformed property text {raw!r}")
             key, value = match.group(1), match.group(2)
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            if key not in allowed:
+                raise DeriveError(f"line {line}: unsupported property {key!r}")
+            if key in props:
+                raise DeriveError(f"line {line}: duplicate property {key!r}")
+            if value.startswith(r'\"') and value.endswith(r'\"'):
+                value = value[2:-2]
+            if value.startswith('"') and value.endswith('"'):
                 value = value[1:-1]
-            props.append((key, value))
+            if value.startswith("'") and value.endswith("'"):
+                value = value[1:-1]
+            props[key] = value
             pos = match.end()
-            found += 1
-        if not found or raw[pos:].strip():
-            raise DeriveError(f"malformed property text {raw!r}")
+        if raw[pos:].strip():
+            raise DeriveError(f"line {line}: malformed property text {raw!r}")
     return props
 
 
@@ -201,8 +236,8 @@ def xform(dx: int, dy: int, rot: int, flip: int) -> Tuple[int, int]:
     """Symbol offset to schematic offset, by xschem's instance convention."""
     if flip:
         dx = -dx
-    if rot:
-        dx, dy = dy, -dx
+    for _ in range(rot):
+        dx, dy = -dy, dx
     return dx, dy
 
 
@@ -265,16 +300,18 @@ def read_schematic(text: str):
                 raise DeriveError(f"line {line}: a wire needs four coordinates")
             x1, y1, x2, y2 = (_int(a.text, "wire coordinate", line) for a in atoms)
             lab = ""
-            for t in tokens:
-                if t.kind == "group":
-                    lab = dict(parse_props(t.text)).get("lab", "")
+            groups = [t for t in tokens if t.kind == "group"]
+            if len(groups) > 1:
+                raise DeriveError(f"line {line}: a wire accepts one property group")
+            if groups:
+                lab = parse_props(groups[0].text, line, {"lab"}).get("lab", "")
             wires.append((x1, y1, x2, y2, lab))
             order.append(("wire", len(wires) - 1))
             continue
         if code == "C":
             groups = [t for t in tokens if t.kind == "group"]
             atoms = [t for t in tokens if t.kind == "atom"]
-            if len(groups) < 1 or len(atoms) < 2:
+            if len(groups) not in (1, 2) or not 2 <= len(atoms) <= 4:
                 raise DeriveError(f"line {line}: malformed instance record")
             symbol = groups[0].text.strip()
             if symbol not in SYMBOLS:
@@ -285,15 +322,11 @@ def read_schematic(text: str):
             x, y = _int(atoms[0].text, "x", line), _int(atoms[1].text, "y", line)
             rot = _int(atoms[2].text, "rot", line) if len(atoms) > 2 else 0
             flip = _int(atoms[3].text, "flip", line) if len(atoms) > 3 else 0
-            if rot not in (0, 1) or flip not in (0, 1):
-                raise DeriveError(f"line {line}: rot and flip must be 0 or 1")
-            props_list = parse_props(groups[1].text) if len(groups) > 1 else []
-            props: Dict[str, str] = {}
-            for key, value in props_list:
-                if key in props:
-                    raise DeriveError(f"line {line}: duplicate property {key!r}")
-                props[key] = value
+            if rot not in range(4) or flip not in (0, 1):
+                raise DeriveError(f"line {line}: rot must be 0 through 3 and flip must be 0 or 1")
             kind = SYMBOLS[symbol].kind
+            raw_props = groups[1].text if len(groups) > 1 else ""
+            props = parse_props(raw_props, line, INSTANCE_PROPERTIES[kind])
             if kind in ("label", "port"):
                 if "lab" not in props or not props["lab"]:
                     raise DeriveError(f"line {line}: {kind} has no lab")
@@ -309,8 +342,8 @@ def read_schematic(text: str):
                 instances.append(Instance(line, symbol, x, y, rot, flip, props))
                 order.append(("device", len(instances) - 1))
             continue
-        # v/G/K/V/S/E (file header and symbol-class records), U (instance
-        # usage), X (embedded graphics): no connectivity.
+        if code in "GKVSE" and any(t.text.strip() for t in tokens):
+            raise DeriveError(f"line {line}: unsupported nonempty {code} record")
     return instances, wires, labels, ports, sections, order
 
 
@@ -319,6 +352,21 @@ def _sized(props: Dict[str, str], key: str, line: int, name: str) -> str:
     if not NUMBER.match(value):
         raise DeriveError(f"line {line}: {name} needs a numeric {key}, got {value!r}")
     return value
+
+
+def mos_geometry(inst: Instance, width: str, length: str, nf: str, m: str) -> str:
+    """Bind geometry expressions to the dimensions of this instance."""
+    dimensions = {"w": width, "l": length, "nf": nf, "m": m}
+    parameters = []
+    for key, default in MOS_DEFAULTS.items():
+        value = inst.props.get(key, default)
+        if not NUMBER.fullmatch(value):
+            if not MOS_EXPRESSION.fullmatch(value):
+                raise DeriveError(f"line {inst.line}: unsupported {key} expression {value!r}")
+            bound = MOS_DIMENSION.sub(lambda match: dimensions[match[0].lower()], value)
+            value = f"'{bound}'"
+        parameters.append(f"{key}={value}")
+    return " ".join(parameters)
 
 
 def derive(text: str, subckt: str) -> str:
@@ -394,7 +442,8 @@ def derive(text: str, subckt: str) -> str:
             model = p.get("model", symbol.model or "")
             if model != symbol.model:
                 raise DeriveError(f"line {inst.line}: {p['name']} model must be {symbol.model}")
-            mult = f" m={_sized(p, 'm', inst.line, p['name']) if 'm' in p else '1'}"
+            m = _sized(p, "m", inst.line, p["name"]) if "m" in p else "1"
+            mult = f" m={m}"
             head = f"{p['name']} {' '.join(nets)} {model}"
             if symbol.kind in ("mos", "res", "cap"):
                 width = _sized(p, "W", inst.line, p["name"])
@@ -402,6 +451,7 @@ def derive(text: str, subckt: str) -> str:
             if symbol.kind == "mos":
                 nf = _sized(p, "nf", inst.line, p["name"]) if "nf" in p else "1"
                 body.append(f"X{head} w={width} l={length} nf={nf}{mult}")
+                body.append(f"+ {mos_geometry(inst, width, length, nf, m)}")
             elif symbol.kind == "res":
                 body.append(f"X{head} r_width={width} r_length={length}{mult}")
             elif symbol.kind == "cap":
@@ -480,17 +530,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         if args.schematic.suffix != ".sch":
             raise DeriveError(f"{args.schematic} is not a .sch schematic")
-        derived = derive(args.schematic.read_text(encoding="utf-8"), args.schematic.stem)
-    except (OSError, DeriveError) as error:
+        schematic = args.schematic.read_text(encoding="utf-8")
+        derived = derive(schematic, args.schematic.stem).encode("utf-8")
+    except (OSError, UnicodeError, DeriveError) as error:
         print(f"derive_netlist: {error}", file=sys.stderr)
         return 2
 
     if args.stdout:
-        sys.stdout.write(derived)
+        sys.stdout.buffer.write(derived)
         return 0
     if args.check:
         try:
-            committed = args.output.read_text(encoding="utf-8")
+            committed = args.output.read_bytes()
         except OSError:
             print(f"derive_netlist: cannot read {args.output}", file=sys.stderr)
             return 1
@@ -498,17 +549,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"{args.output.name} matches {args.schematic.name}")
             return 0
         diff = difflib.unified_diff(
-            committed.splitlines(), derived.splitlines(),
+            committed.decode("utf-8", errors="replace").split("\n"),
+            derived.decode("utf-8").split("\n"),
             fromfile=str(args.output), tofile=f"derived from {args.schematic}", lineterm="", n=1,
         )
-        sys.stderr.write("\n".join(list(diff)[:80]) + "\n")
+        sys.stderr.writelines(line + "\n" for line in list(diff)[:80])
         print(
             f"derive_netlist: STALE -- {args.output} differs from the derivation of "
             f"{args.schematic}; run python3 design/derive_netlist.py and commit the result",
             file=sys.stderr,
         )
         return 1
-    args.output.write_text(derived, encoding="utf-8")
+    args.output.write_bytes(derived)
     print(f"wrote {args.output}")
     return 0
 

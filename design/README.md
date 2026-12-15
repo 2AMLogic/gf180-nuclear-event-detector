@@ -95,12 +95,25 @@ python3 design/derive_netlist.py --verify-symbols \
   <xschem>/share/xschem/xschem_library <pdk-root>/gf180mcuD/libs.tech/xschem
 ```
 
-Device cards follow the PDK symbols' own formats with the template's unused
-geometry expressions dropped: MOS `X<name> d g s b nfet_06v0|pfet_06v0 w l nf m`,
-resistor `X<name> m p b <model> r_width r_length m`, MIM capacitor
-`X<name> g b <model> c_width c_length m`, diode `<name> p m <model> area pj m`
-(a diode is named `D...` and netlisted under its own name, as xschem does).
-Instance names are bare (`MPIN`, `RBA`); the derivation adds the `X`.
+Device cards follow the PDK symbol formats. MOS cards carry `w`, `l`, `nf`
+and `m` plus `ad/as`, `pd/ps`, `nrd/nrs` and `sa/sb/sd`. The derivation
+uses the symbol defaults or the instance's overrides and substitutes that
+instance's dimensions into the geometry expressions. Resistor and MIM
+capacitor cards carry their dimensions and multiplier. Diodes carry area,
+perimeter and multiplier and retain their `D...` names. The derivation adds
+the `X` prefix to subcircuit instances.
+
+Unsupported netlisting properties, including `spice_ignore`, stop the
+derivation with an error. The tests compare the MOS cards with a native
+xschem export when xschem and the pinned PDK are installed:
+
+```bash
+python3 -m unittest discover -s design/tests -v
+```
+
+For nonstandard installs, set `XSCHEM_BINARY`, `XSCHEM_SHAREDIR`, or
+`GF180_PDK_PATH` to the executable, xschem share directory, or
+`gf180mcuD` variant directory respectively.
 
 ## What the capture implements
 
@@ -109,7 +122,7 @@ Instance names are bare (`MPIN`, `RBA`); the derivation adds the `X`.
 | Sensing junction | `DSENSE` | 0001 | `diode_nw2ps_06v0`, 32 µm x 32 µm = 1024 µm², anode at ground, cathode at `SENSE`. |
 | Regulated high-side mirror input | `MPIN`, `MPSEN`, `MSREF`, `MSREFN`, `MAN1`, `MAN2`, `MAP1`, `MAP2`, `MAT` | 0001, 0003 | `MPIN` supplies `SENSE` from VDD; an NMOS-input auxiliary amplifier holds `SENSE` at `NSR` (one `|V_GS|` below VDD) so the junction stays reverse biased and the input is not diode-connected. `MPSEN` mirrors the sense current at 1/5 into the comparator. |
 | Hysteretic current comparator | `MNIN`, `MNOUT`, `MPOUT`, `MHSW`, `MH`, `MINVP`, `MINVN` | 0002 | The 1/5 sense current is sunk from `CMPN` against the 1/5 reference current sourced by `MPOUT`; an inverter gives `TRIG`. While `TRIG` is high, `MH` sinks a further 0.35 of the reference copy: rising trip at `I_set`, falling trip near 0.65 `I_set`. |
-| Built-in test | `MTSW`, `MTEST` | 0005 | With `TEST` high, `MTEST` sinks 2.2 times the reference copy from `CMPN`: the comparator sees 2.2 `I_set` against `I_set`. Inert when `TEST` is low. |
+| Built-in test | `MTSW`, `MTEST` | 0005 | With `TEST` high, `MTSW` connects the `MTEST` current sink to `SENSE`, so the injection passes through the sense mirror and comparator. `MTEST` is sized at 56 times the 1/20 reference copy, a nominal 2.8 × `I_set` at `SENSE`. |
 | Reference current servo | `MR`, `MR2`, `MNR`, `MPRU`, `OTA_R` | 0002 | `OTA_R` holds the `R_SET` pin at `V_ref`, so the pin current is `V_ref / R_set`. `MR2`/`MNR` feed a 1/20 copy to the NMOS mirror that ratios the hysteresis and test currents. |
 | 1.0 V reference | `MB1`-`MB3`, `DB1`, `DB2`, `RBA`, `RBB`, `RPTAT`, `RREF`, `OTA_BG`, `MPSU`, `MNSUD`, `MNSU` | 0002, 0004 | Current-mode bandgap: `OTA_BG` equalises the two `P+/Nwell` diode branches (1 and 16 units), giving a CTAT current in `RBA`/`RBB` and a PTAT current in `RPTAT`; their sum in `RREF` is `V_ref`. `MPSU`/`MNSUD`/`MNSU` start it and are cut off by `V_ref` once it runs. `MBB`/`MNB` and `MBP`/`MNBP` provide the NMOS (`NB`) and PMOS (`GBP`) bias copies the other blocks use. |
 | Timing current | `RPINT`, `RNINT`, `MPI`, `MTC`, `MTIU`, `OTA_I` | 0004, 0007 | `OTA_I` holds the top of `R_int` at `V_ref`, so `MPI` carries `V_ref / R_int` = 1 µA; `MTC` mirrors it into `CSET`. `R_int` is the record's compensated series pair: 585 kΩ `ppolyf_u_1k_6p0` + 408 kΩ `pplus_u`, the p+ well at VDD (record 0007's conditional exception). |
@@ -134,31 +147,23 @@ The design is expected to iterate against those records, and a miss found by
 a bench is recorded and handled through its row's fallback path, never by
 editing the spec.
 
-Single-point checks on the capture host (one `ngspice -b` each: the typical
-sections, 27 °C, 5 V, `R_set` 100 kΩ / 10 kΩ / 1 kΩ, `C_total` 100 pF, the
-record 0004 fixture at `FLAG`) were used only to bring the capture up. They
-are not a grid, not a record, and not a claim. What they showed, so the next
-iteration starts from it:
+A nominal TEST bring-up used ngspice with the pinned typical sections,
+27 °C, 5 V, `C_total` 100 pF and the record 0004 output fixture. The deck
+initialized the flag latch to reset, used Gear integration, and measured
+the mean current through a zero-volt source in series with the TEST switch
+during the fifth through ninth microseconds after the TEST edge. At
+`R_set` 100 kΩ, 10 kΩ and 1 kΩ, the branch drew 32.16 µA, 286.68 µA and
+2.754 mA. Those currents are 3.22×, 2.87× and 2.75× the respective
+programmed values (`1.0 V / R_set`). At those same points, `FLAG` crossed
+0.3 × VDD about 20–32 ns after the TEST midpoint and stayed low about 107 µs.
+Startup and full record 0005 grading remain open. At 1 mA, the
+uninitialized DC operating point can leave the latch in an asserted state.
 
-- every bias loop settles from a zero state and holds, and the supply current
-  at the three settings is inside the record 0008 budget at the typical point,
-  with the least margin at the 1 mA setting, where the reference branch itself
-  draws the programmed milliamp;
-- `SENSE` stays inside `0 < V(SENSE) <= VDD` while the photocurrent is
-  regulated, and the DC rising trip is within a few percent of `I_set` at
-  each setting, with the falling trip between 0.54 and 0.6 `I_set`;
-- `TEST` asserts the flag in tens of nanoseconds and the stretched width with
-  100 pF is within 5 percent of 100 µs at the typical point and inside
-  ± 30 percent at the two extreme points tried (cold/slow/low rail and
-  hot/fast/high rail), the cold/slow point being the close one exactly where
-  record 0004 puts the timing-resistance spread;
-- **a rectangular photocurrent pulse of 20 ns width at 1.5 times the setting
-  is not captured at any setting; 200 ns and 1 µs pulses are.** The limiting
-  element is the auxiliary amplifier's output node, which carries the gate
-  capacitance of `MPIN` and `MPSEN` and moves at the amplifier's slew rate.
-  Record 0003 requires capture down to a 5 ns decay time constant; this
-  capture does not meet that, and row 3 is unverified until an input stage
-  does. That is the first design iteration for `tb_response`.
+In the initial capture, a 20 ns rectangular photocurrent pulse at 1.5 times
+the setting failed to assert `FLAG` at the settings tried. The auxiliary
+amplifier's output node carries the gate capacitance of `MPIN` and `MPSEN`
+and moves at the amplifier's slew rate. `tb_response` still needs to
+exercise the record 0003 endpoint of a 5 ns decay time constant.
 
 Other known gaps, each an item for its own record's bench: the regulated
 input regulates at one `|V_GS|` below VDD, so the junction sees about 1.3 V
@@ -170,10 +175,9 @@ qualification record 0007 requires has not been done; the MIM capacitors are
 about 0.02 mm² of the record 0009 area budget before layout; and the
 `TEST` pin has no internal pull-down.
 
-The derived netlist was cross-checked once against xschem's own netlist of
-the same sheet (`klt netlist`, xschem 3.4.7, on the capture host): the 86
-devices agree one for one on model, pin order, nets and `w`/`l`/`m`. That is
-a check of the derivation, not of the design.
+The native xschem 3.4.7 regression compares all 73 MOS instances, including
+the model, pin order, nets and every effective MOS parameter. It also
+exports a fixture with instance overrides, rotation and mirroring.
 
 ## Editing the schematic
 

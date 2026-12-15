@@ -255,14 +255,14 @@ C {devices/lab_pin.sym} 1580 1610 1 1 {name=l16_S lab=GND}
 N 1580 1540 1620 1540 {lab=GND}
 C {devices/lab_pin.sym} 1620 1540 0 0 {name=l16_B lab=GND}
 
-T {== Built-in test: TEST injects 2.2 x (I_set / 5) into the comparator input (record 0005) ==} 0 1760 0 0 0.4 0.4 {}
+T {== Built-in test: TEST draws a nominal 2.8 x I_set from SENSE (record 0005) ==} 0 1760 0 0 0.4 0.4 {}
 C {symbols/nfet_06v0.sym} 0 1980 0 0 {name=MTSW
 model=nfet_06v0
 W=40u
 L=1u
 }
-N 20 1950 20 1910 {lab=CMPN}
-C {devices/lab_pin.sym} 20 1910 1 0 {name=l17_D lab=CMPN}
+N 20 1950 20 1910 {lab=SENSE}
+C {devices/lab_pin.sym} 20 1910 1 0 {name=l17_D lab=SENSE}
 N -20 1980 -60 1980 {lab=TEST}
 C {devices/lab_pin.sym} -60 1980 0 1 {name=l17_G lab=TEST}
 N 20 2010 20 2050 {lab=CMT}
@@ -272,9 +272,9 @@ C {devices/lab_pin.sym} 60 1980 0 0 {name=l17_B lab=GND}
 
 C {symbols/nfet_06v0.sym} 260 1980 0 0 {name=MTEST
 model=nfet_06v0
-W=22u
+W=70u
 L=3u
-m=4
+m=8
 }
 N 280 1950 280 1910 {lab=CMT}
 C {devices/lab_pin.sym} 280 1910 1 0 {name=l18_D lab=CMT}

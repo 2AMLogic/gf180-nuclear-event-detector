@@ -1,12 +1,16 @@
 """Regressions of design/derive_netlist.py: the schematic-to-SPICE derivation.
 
 Run from the repository root with ``python3 -m unittest discover -s design/tests -v``.
-Standard library only; no xschem and no PDK are needed (the one test that can
-use them skips when they are absent).
+Standard library only. Native export tests skip when xschem or the pinned
+PDK is unavailable.
 """
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -43,6 +47,42 @@ def _run(*args: str) -> subprocess.CompletedProcess:
     )
 
 
+def _oriented_mos_fixture() -> str:
+    # Coordinates confirmed by xschem 3.4.7, including flip before rotation.
+    rotated = NFET.replace("0 0 0 0", "1000 0 1 0")
+    mirrored = NFET.replace("0 0 0 0", "1300 0 1 1").replace("name=M1", "name=M2")
+    mirrored = mirrored.replace(
+        "m=2\n", "m=2\nnf=3\nad=4p\nsb=0.3u\n" + r"""ps=\"'2 * W/nf'\"""" + "\n"
+    )
+    return (
+        HEADER + PINS + rotated
+        + _label(1030, 20, "VDD") + _label(1000, -20, "VDD")
+        + _label(970, 20, "OUT") + _label(1000, 20, "OUT")
+        + mirrored
+        + _label(1330, -20, "VDD") + _label(1300, 20, "VDD")
+        + _label(1270, -20, "OUT") + _label(1300, -20, "OUT")
+    )
+
+
+def _mos_cards(spice: str, *, bind_native: bool = False) -> dict:
+    """Read MOS cards, optionally substituting native template dimensions."""
+    cards = {}
+    spice = re.sub(r"\n\+\s*", " ", spice)
+    for match in re.finditer(r"^(X\S+)\s+(.+? (?:n|p)fet_06v0)\s+(.+)$", spice, re.MULTILINE):
+        name, connection, properties = match.groups()
+        params = {
+            key.lower(): value.strip("'")
+            for key, value in re.findall(r"(\w+)=('[^']*'|\S+)", properties)
+        }
+        if bind_native:
+            params = {
+                key: re.sub(r"\b(W|L|nf|m)\b", lambda token: params[token[0].lower()], value)
+                for key, value in params.items()
+            }
+        cards[name] = (connection, params)
+    return cards
+
+
 class DeriveNetlistTests(unittest.TestCase):
     def test_committed_netlist_is_current(self) -> None:
         proc = _run("--check")
@@ -53,7 +93,7 @@ class DeriveNetlistTests(unittest.TestCase):
         first = derive_netlist.derive(text, "gf180_nuclear_event_detector")
         second = derive_netlist.derive(text, "gf180_nuclear_event_detector")
         self.assertEqual(first, second)
-        self.assertEqual(first, NETLIST.read_text(encoding="utf-8"))
+        self.assertEqual(first.encode("utf-8"), NETLIST.read_bytes())
 
     def test_subcircuit_header_documents_the_pin_order_the_readme_states(self) -> None:
         netlist = NETLIST.read_text(encoding="utf-8")
@@ -89,10 +129,10 @@ class DeriveNetlistTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             sch = Path(tmp) / SCHEMATIC.name
             spc = Path(tmp) / NETLIST.name
-            sch.write_text(SCHEMATIC.read_text(encoding="utf-8"), encoding="utf-8")
-            spc.write_text(NETLIST.read_text(encoding="utf-8"), encoding="utf-8")
+            sch.write_bytes(SCHEMATIC.read_bytes())
+            spc.write_bytes(NETLIST.read_bytes())
             self.assertEqual(_run("--schematic", str(sch), "--output", str(spc), "--check").returncode, 0)
-            edited = sch.read_text(encoding="utf-8").replace("name=MFLAG\n", "name=MFLAG\n")
+            edited = sch.read_text(encoding="utf-8")
             self.assertEqual(edited.count("W=20u\nL=1u\nm=2"), 1)
             sch.write_text(edited.replace("W=20u\nL=1u\nm=2", "W=10u\nL=1u\nm=2"), encoding="utf-8")
             stale = _run("--schematic", str(sch), "--output", str(spc), "--check")
@@ -101,6 +141,27 @@ class DeriveNetlistTests(unittest.TestCase):
             self.assertEqual(_run("--schematic", str(sch), "--output", str(spc)).returncode, 0)
             self.assertEqual(_run("--schematic", str(sch), "--output", str(spc), "--check").returncode, 0)
             self.assertIn("w=10u l=1u nf=1 m=2", spc.read_text(encoding="utf-8"))
+
+    def test_crlf_netlist_is_stale_and_regenerates_as_lf_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spc = Path(tmp) / NETLIST.name
+            spc.write_bytes(NETLIST.read_bytes().replace(b"\n", b"\r\n"))
+            stale = _run("--output", str(spc), "--check")
+            self.assertEqual(stale.returncode, 1, stale.stdout + stale.stderr)
+            self.assertIn("STALE", stale.stderr)
+            written = _run("--output", str(spc))
+            self.assertEqual(written.returncode, 0, written.stdout + written.stderr)
+            self.assertEqual(spc.read_bytes(), NETLIST.read_bytes())
+
+    def test_spice_ignore_prevents_a_false_freshness_match(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sch = Path(tmp) / SCHEMATIC.name
+            original = SCHEMATIC.read_text(encoding="utf-8")
+            self.assertEqual(original.count("name=MFLAG\n"), 1)
+            sch.write_text(original.replace("name=MFLAG\n", "name=MFLAG\nspice_ignore=true\n"))
+            result = _run("--schematic", str(sch), "--check")
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("unsupported property 'spice_ignore'", result.stderr)
 
     def test_missing_netlist_counts_as_stale(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -157,32 +218,38 @@ class DeriveNetlistTests(unittest.TestCase):
         self.assertIn("XM1 VDD VDD OUT VDD nfet_06v0 w=10u l=1u nf=1 m=2", derive_netlist.derive(text, "t"))
 
     def test_rotated_and_flipped_instances_follow_xschem_s_convention(self) -> None:
-        # xschem: flip mirrors x first, then rot=1 turns a quarter turn into (y, -x).
-        self.assertEqual(derive_netlist.xform(20, 30, 0, 0), (20, 30))
+        netlist = derive_netlist.derive(_oriented_mos_fixture(), "t")
+        self.assertIn("XM1 VDD VDD OUT OUT nfet_06v0 w=10u l=1u nf=1 m=2", netlist)
+        self.assertIn("XM2 VDD VDD OUT OUT nfet_06v0 w=10u l=1u nf=3 m=2", netlist)
         self.assertEqual(derive_netlist.xform(20, 30, 0, 1), (-20, 30))
-        self.assertEqual(derive_netlist.xform(20, 30, 1, 0), (30, -20))
-        self.assertEqual(derive_netlist.xform(20, 30, 1, 1), (30, 20))
-        labels = HEADER + PINS
-        # nfet_06v0 pins: D (20,-30), G (-20,0), S (20,30), B (20,0)
-        # quarter turn (rot 1): D (-30,-20), G (0,20), S (30,-20), B (0,-20) about the origin
-        rotated = NFET.replace("0 0 0 0", "1000 0 1 0")
-        quarter = (
-            labels + rotated
-            + _label(970, -20, "VDD") + _label(1000, 20, "VDD")
-            + _label(1030, -20, "OUT") + _label(1000, -20, "VDD")
-        )
-        # mirror (flip 1): D (-20,-30), G (20,0), S (-20,30), B (-20,0)
-        mirrored = NFET.replace("0 0 0 0", "1000 0 0 1")
-        flip = (
-            labels + mirrored
-            + _label(980, -30, "VDD") + _label(1020, 0, "VDD")
-            + _label(980, 30, "OUT") + _label(980, 0, "VDD")
-        )
-        expected = "XM1 VDD VDD OUT VDD nfet_06v0 w=10u l=1u nf=1 m=2"
-        self.assertIn(expected, derive_netlist.derive(quarter, "t"))
-        self.assertIn(expected, derive_netlist.derive(flip, "t"))
-        with self.assertRaisesRegex(derive_netlist.DeriveError, "unnamed net"):
-            derive_netlist.derive(HEADER + PINS_VDD + rotated + _label(970, -20, "VDD"), "t")
+        self.assertEqual(derive_netlist.xform(20, 30, 2, 0), (-20, -30))
+        self.assertEqual(derive_netlist.xform(20, 30, 3, 0), (30, -20))
+
+    def test_mos_geometry_uses_per_instance_dimensions_and_overrides(self) -> None:
+        cards = _mos_cards(derive_netlist.derive(_oriented_mos_fixture(), "t"))
+        defaults = cards["XM1"][1]
+        self.assertEqual(defaults["ad"], "int((1+1)/2) * 10u/1 * 0.18u")
+        self.assertEqual(defaults["nrd"], "0.18u / 10u")
+        overrides = cards["XM2"][1]
+        self.assertEqual(overrides["ad"], "4p")
+        self.assertEqual(overrides["as"], "int((3+2)/2) * 10u/3 * 0.18u")
+        self.assertEqual(overrides["ps"], "2 * 10u/3")
+        self.assertEqual(overrides["sb"], "0.3u")
+
+    def test_test_current_is_sized_against_the_programmed_current_at_sense(self) -> None:
+        cards = _mos_cards(NETLIST.read_text(encoding="utf-8"))
+        self.assertEqual(cards["XMTSW"][0], "SENSE TEST CMT GND nfet_06v0")
+        self.assertEqual(cards["XMTEST"][0], "CMT IREFP GND GND nfet_06v0")
+        self.assertEqual(cards["XMNR"][0], "IREFP IREFP GND GND nfet_06v0")
+        self.assertEqual(cards["XMR2"][0], "IREFP PGR VDD VDD pfet_06v0")
+        self.assertEqual(cards["XMR"][0], "R_SET PGR VDD VDD pfet_06v0")
+
+        def strength(name: str) -> float:
+            params = cards[name][1]
+            return _to_metres(params["w"]) * float(params["m"]) / _to_metres(params["l"])
+
+        mirror_ratio = strength("XMR2") / strength("XMR") * strength("XMTEST") / strength("XMNR")
+        self.assertGreaterEqual(mirror_ratio, 2.1)
 
     def test_section_text_becomes_a_comment_at_its_position(self) -> None:
         text = HEADER + PINS + "T {== Sensing ==} 0 500 0 0 0.4 0.4 {}\n" + NFET + _label(20, -30, "VDD") + _label(-20, 0, "VDD") + _label(20, 30, "OUT") + _label(20, 0, "VDD") + "T {plain note} 0 600 0 0 0.4 0.4 {}\n"
@@ -190,13 +257,56 @@ class DeriveNetlistTests(unittest.TestCase):
         self.assertIn("* --- Sensing ---\nXM1", out)
         self.assertNotIn("plain note", out)
 
-    def test_symbol_table_matches_the_pinned_pdk_when_present(self) -> None:
-        pdk = Path.home() / ".ciel" / "gf180mcuD" / "libs.tech" / "xschem"
-        libraries = [Path.home() / ".local" / "opt" / "xschem-3.4.7" / "share" / "xschem" / "xschem_library"]
-        dirs = [d for d in [pdk, *libraries] if d.is_dir()]
-        if not pdk.is_dir() or not libraries[0].is_dir():
-            self.skipTest("xschem library or pinned PDK symbols not installed")
-        self.assertEqual(derive_netlist.verify_symbols(dirs), [])
+class NativeXschemTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.xschem = shutil.which(os.environ.get("XSCHEM_BINARY", "xschem"))
+        pdk = Path(os.environ.get("GF180_PDK_PATH", Path.home() / ".ciel" / "gf180mcuD"))
+        self.symbols = pdk / "libs.tech" / "xschem"
+        version = json.loads((REPO_ROOT / "sim" / "toolchain.json").read_text())["pdk_version"]
+        sources = pdk / "SOURCES"
+        if not self.symbols.is_dir() or not sources.is_file() or not sources.read_text().startswith(version + "\n"):
+            self.skipTest("pinned gf180mcuD symbols not installed")
+        share_dirs = (
+            Path(os.environ["XSCHEM_SHAREDIR"]) if os.environ.get("XSCHEM_SHAREDIR") else
+            Path("/usr/local/share/xschem"),
+            Path("/usr/share/xschem"),
+            Path("/opt/eda/xschem-3.4.7/share/xschem"),
+            Path.home() / ".local/opt/xschem-3.4.7/share/xschem",
+        )
+        self.library = next(
+            (path / "xschem_library" for path in share_dirs if (path / "xschem_library/devices").is_dir()),
+            None,
+        )
+        if not self.xschem or self.library is None:
+            self.skipTest("xschem executable or device library not installed")
+
+    def _export(self, schematic: Path, tmp: Path) -> str:
+        rcfile = tmp / "xschemrc"
+        rcfile.write_text(f"set XSCHEM_LIBRARY_PATH {{{self.symbols}:{self.library}}}\n")
+        proc = subprocess.run(
+            [self.xschem, "-n", "-s", "-q", "-x", "-r", "--rcfile", str(rcfile),
+             "-o", str(tmp), str(schematic)],
+            cwd=tmp, capture_output=True, text=True, timeout=20,
+        )
+        output = tmp / f"{schematic.stem}.spice"
+        self.assertTrue(output.is_file(), proc.stdout + proc.stderr)
+        return output.read_text(encoding="utf-8")
+
+    def test_symbol_table_matches_the_pinned_pdk(self) -> None:
+        self.assertEqual(derive_netlist.verify_symbols([self.symbols, self.library]), [])
+
+    def test_mos_cards_match_native_xschem(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            native = _mos_cards(self._export(SCHEMATIC, tmp), bind_native=True)
+            self.assertIn("XMPIN", native)
+            self.assertEqual(_mos_cards(NETLIST.read_text(encoding="utf-8")), native)
+
+            fixture = tmp / "oriented.sch"
+            fixture.write_text(_oriented_mos_fixture(), encoding="utf-8")
+            native = _mos_cards(self._export(fixture, tmp), bind_native=True)
+            self.assertEqual(set(native), {"XM1", "XM2"})
+            self.assertEqual(_mos_cards(derive_netlist.derive(_oriented_mos_fixture(), "t")), native)
 
 
 def _to_metres(suffix_value: str) -> float:

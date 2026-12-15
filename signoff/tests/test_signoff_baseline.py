@@ -290,11 +290,11 @@ class SignoffBaselineTests(unittest.TestCase):
         inventory = json.loads(ITEM1_INVENTORY_PATH.read_text(encoding="utf-8"))
         argv = inventory["derived"][0]["check"]["argv"]
         fresh = subprocess.run(
-            [*argv, "--stdout"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+            [*argv, "--stdout"], cwd=REPO_ROOT, capture_output=True, check=False
         )
         self.assertEqual(fresh.returncode, 0, fresh.stderr)
         self.assertEqual(
-            fresh.stdout, NETLIST_PATH.read_text(encoding="utf-8"),
+            fresh.stdout, NETLIST_PATH.read_bytes(),
             "a derivation printed from the schematic must be the committed bytes",
         )
         check = subprocess.run(argv, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
@@ -306,8 +306,8 @@ class SignoffBaselineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             sch = Path(tmp) / SCHEMATIC_PATH.name
             spc = Path(tmp) / NETLIST_PATH.name
-            sch.write_text(SCHEMATIC_PATH.read_text(encoding="utf-8"), encoding="utf-8")
-            spc.write_text(NETLIST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+            sch.write_bytes(SCHEMATIC_PATH.read_bytes())
+            spc.write_bytes(NETLIST_PATH.read_bytes())
             base = [
                 sys.executable,
                 str(DESIGN_DIR / "derive_netlist.py"),
@@ -326,7 +326,7 @@ class SignoffBaselineTests(unittest.TestCase):
             self.assertEqual(subprocess.run(base, capture_output=True).returncode, 0)
             self.assertEqual(subprocess.run([*base, "--check"], capture_output=True).returncode, 0)
             self.assertIn("w=5u l=2u", spc.read_text(encoding="utf-8"))
-            spc.write_text(spc.read_text(encoding="utf-8") + "* hand edit\n", encoding="utf-8")
+            spc.write_bytes(spc.read_bytes() + b"* hand edit\n")
             self.assertEqual(subprocess.run([*base, "--check"], capture_output=True).returncode, 1)
 
     def test_item_1_design_stays_in_the_ratified_device_domain(self) -> None:
