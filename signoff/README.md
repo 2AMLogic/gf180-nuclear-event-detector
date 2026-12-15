@@ -1,12 +1,16 @@
 # signoff — T1 evidence baseline
 
-This directory holds the machine-graded T1 evidence manifest and baseline report
-for `gf180-nuclear-event-detector` (`kind: "analog"`), graded against the
-klayout-tools `docs/design-evidence-tiers.md` T1 checklist.
+This directory holds the machine-graded T1 evidence manifest and report for
+`gf180-nuclear-event-detector` (`kind: "analog"`), graded against the
+klayout-tools `docs/design-evidence-tiers.md` T1 checklist, together with the
+repository-owned checks and the item 10 attestation that keep the evidence
+honest between gradings.
 
-This baseline advances the evidence tracking work under issue #3. **Issue #3
-remains open** for the separate tier award once real design, layout, simulation,
-and hygiene evidence exist; tier awards are separate from this report.
+The committed report grades **T1 item 10 (Repo hygiene) `met`** and the other
+ten T1 items `unmet` (`no_evidence`), so `tier` stays `null`. This advances
+the evidence tracking work under issue #3. **Issue #3 remains open** for the
+separate tier award once real design, layout, simulation, and statistical
+evidence exist; tier awards are separate from this report.
 
 Existing specification files (`spec/`), simulation pin files
 (`sim/toolchain.json`, `sim/pdk.json`), the placeholder layout pin file
@@ -17,15 +21,20 @@ Existing specification files (`spec/`), simulation pin files
 
 | Path | Purpose |
 | --- | --- |
-| `signoff/block-manifest.json` | Analog block manifest declaring `block: "gf180-nuclear-event-detector"`, `kind: "analog"`, and `evidence: {}`. |
-| `signoff/signoff-report.json` | Committed initial JSON tier report emitted by `klt signoff --manifest`. |
-| `signoff/README.md` | Grader revision, baseline verdict, harness-vs-design classification, item 10 hygiene mapping, and regeneration/freshness instructions. |
-| `signoff/tests/test_signoff_baseline.py` | Unit tests verifying the baseline report, `--check` freshness match, stale-report drift detection, and non-crediting of harness checks. |
+| `signoff/block-manifest.json` | Analog block manifest declaring `block: "gf180-nuclear-event-detector"`, `kind: "analog"`, and `evidence: {"10": {"file", "content_hash"}}`: the item 10 attestation envelope, pinned by the `content_hash` of the inventory it attests. |
+| `signoff/signoff-report.json` | Committed JSON tier report emitted by `klt signoff --manifest`. |
+| `signoff/item-10-inventory.json` | `t1-attestation-inventory` for T1 item 10: the repo-owned hygiene files and the audit commands that keep the harness and evidence formats valid. |
+| `signoff/item-10-repo-hygiene.json` | Item 10 attestation envelope minted by `klt signoff --attest 10` over the inventory: `status: "pass"`, 11/11 checks. |
+| `signoff/check.py` | Repository-owned checks: `records` (append-only evidence) and `claims` (the automated text check decision record 0010 requires). Standard library only. |
+| `signoff/tests/test_signoff_baseline.py` | Unit tests verifying the manifest pin, the report's item 10 grade and anchored citation, the inventory's scope, `--check` freshness for the report and the attestation, tamper and stale-report drift detection, and non-crediting of harness checks. |
+| `signoff/tests/test_checks.py` | Unit tests for both checks: clean and seeded-failure cases in scratch Git repositories for tracked text outside the documentation directories, a commit message, PR metadata, and appended, modified, deleted and renamed records; plus the committed tree's own clean pass. |
+| `signoff/README.md` | This file: grader revision, recorded verdict, harness-vs-design classification, the item 10 mapping and attestation contract, the checks, and regeneration/freshness instructions. |
 
-## Grader revision and recorded baseline run
+## Grader revision and recorded grading run
 
 The committed `signoff/signoff-report.json` was generated from a clean checkout
-root with the installed fleet `klt` at the exact revision below:
+root with the pinned `klt` at the exact revision below (see *Pinning the exact
+grader revision*):
 
 - **Version**: `0.10.4.dev10+g057f6f37ade3`
 - **Git commit**: `057f6f37ade3a54006514ee587d6784f6e797fa8`
@@ -36,19 +45,20 @@ root with the installed fleet `klt` at the exact revision below:
 Command run from the repository root:
 
 ```bash
-klt signoff --manifest signoff/block-manifest.json --format json -o signoff/signoff-report.json
+klt signoff --manifest signoff/block-manifest.json \
+  --require-grading-ruleset sha256:f00a0f846d9ae8c86436ccf8558657d17b60bccd36fcfb673d68c979de260f30 \
+  --format json -o signoff/signoff-report.json
 ```
 
-(Running `klt signoff --manifest signoff/block-manifest.json --format json`
-emits the identical JSON on stdout; `-o` writes the file atomically on exit `0`
-or `3`.)
+(Running the same command without `-o` emits the identical JSON on stdout; `-o`
+writes the file atomically on exit `0` or `3`.)
 
 - **Exit status**: **`3`** (`tier: null` — valid report rendered with unmet T1
   items; exit `1` is a real error and exit `2` is a usage error).
-- **Summary counts**: `t1_item_count: 11`, `t1_met_count: 0`,
-  `unmet_reason_counts: {"no_evidence": 11}`.
+- **Summary counts**: `t1_item_count: 11`, `t1_met_count: 1`,
+  `unmet_reason_counts: {"no_evidence": 10}`.
 
-### Current unmet items and reasons
+### Current item status
 
 | Tier | Item | Title | Status | Reason | Current repository state |
 | --- | --- | --- | --- | --- | --- |
@@ -61,7 +71,7 @@ or `3`.)
 | T1 | 7 | Post-layout verification | `unmet` | `no_evidence` | No layout or `klt pex` report exists. |
 | T1 | 8 | Characterization report | `unmet` | `no_evidence` | No per-spec-row characterization report or envelope exists. |
 | T1 | 9 | Testbenches shipped | `unmet` | `no_evidence` | No design testbenches or `--attest 9` inventory/envelope exist; `sim/smoke*` are harness checks and `sim/probes/` are spec-decision inputs. |
-| T1 | 10 | Repo hygiene | `unmet` | `no_evidence` | Existing docs and CI have open hygiene gaps (mapped below) and no accepted `--attest 10` inventory/envelope exists. |
+| T1 | 10 | Repo hygiene | **`met`** | — | Cites `signoff/item-10-repo-hygiene.json`, a passing artifact-anchored attestation over `signoff/item-10-inventory.json` (`input_verified: true`). |
 | T1 | 11 | Power delivery (structural) | `unmet` | `no_evidence` | No layout, `klt erc` report, or `klt lvs` report exists. |
 | T2 | — | T2 — signoff-validated | `unmet` | `tier_not_supported` | Out of scope for open-source T1 grading. |
 | T3 | — | T3 — silicon-validated | `unmet` | `tier_not_supported` | Out of scope for open-source T1 grading. |
@@ -80,6 +90,7 @@ for design verification:
 | `sim/smoke-5v/` (`testbench/`, `records/`, `corners/`, `netlist-snapshots/`) | **Harness coverage** | No | Neutral 5 V `nfet_06v0` + `diode_nd2ps_06v0` + `npolyf_u` bench (`HARNESS CHECK, NOT A BLOCK CLAIM`). Proves 6 V-domain resolution and non-MOS corner switching only. |
 | `sim/smoke.sh` | **Harness coverage** | No | One-command harness acceptance script (unit tests, sabotaged-corner selftests, recorded smoke runs for `sim/smoke` and `sim/smoke-5v`). |
 | `.github/workflows/smoke.yml`, `sim/ci_pin_check.py`, `sim/ci_pdk_check.py` | **Harness coverage** | No | Smoke CI workflow verifying pins, `sim/tests`, PDK cache revision, `./sim/smoke.sh`, and clean tracked tree. |
+| `.github/workflows/signoff.yml`, `signoff/check.py`, `signoff/tests/` | **Hygiene coverage** | No | Signoff CI workflow and the repository-owned checks: report and attestation freshness, append-only records, the decision record 0010 text check, and their tests. Backs T1 item 10 only; grants no circuit, layout or verification credit. |
 | `sim/probes/` (`gm_cj.sh`, `headroom_vgs.sh`, `rint_series.sh`) | **Spec-decision inputs** | No | Single-operating-point `ngspice -b` probes backing quantitative arguments in `spec/decisions/0001`, `0002`, `0003`, `0004`, and `0006`. Neither design testbenches nor PVT grid runs. |
 | `spec/target-spec.md`, `spec/decisions/0001`–`0011` | **Ratified specification** | No | Binding electrical targets and verification methods (ratified via issue #1 / PR #6 and updated by PR #50). Defines what future design evidence must pass. |
 | `design/README.md`, `layout/README.md`, `layout/toolchain.json`, `measurements/README.md` | **Empty placeholders** | No | No schematics, netlists, GDS/OASIS streams, or layout/silicon measurements exist yet; `layout/toolchain.json` still has `<!-- FILL: ... -->` placeholders. |
@@ -93,19 +104,20 @@ and `t1_met_count: 0`.
 
 ### Unexpected failures and reproducers
 
-No unexpected failures occurred during baseline verification on the clean
-checkout:
+No unexpected failures occurred during verification on the clean checkout:
 
 - `python3 -m unittest discover -s sim/tests -v` — exit `0` (47/47 tests passed).
 - `python3 -m sim.ci_pin_check` — exit `0`.
-- `klt signoff --manifest signoff/block-manifest.json --format json` — exit `3` (expected: 0/11 T1 items met, all `no_evidence`).
+- `python3 signoff/check.py records` and `python3 signoff/check.py claims` — exit `0`.
+- `klt signoff --attest 10 --inventory signoff/item-10-inventory.json --check signoff/item-10-repo-hygiene.json` — exit `0` (`status: "match"`, `fresh_status: "pass"`).
+- `klt signoff --manifest signoff/block-manifest.json --format json` — exit `3` (expected: 1/11 T1 items met, the rest `no_evidence`).
 - `klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json --format json` — exit `0` (`status: "match"`).
-- `python3 -m unittest discover -s signoff/tests -v` — exit `0` (6/6 tests passed).
+- `python3 -m unittest discover -s signoff/tests -v` — exit `0` (all tests passed: 29 in `test_checks.py`, 10 in `test_signoff_baseline.py`).
 
 Any future failing or missing check remains unmet and must be recorded here
 with its exact command and observed failure output.
 
-## Item 10 (Repo hygiene) checklist mapping and gaps
+## Item 10 (Repo hygiene) checklist mapping
 
 `docs/design-evidence-tiers.md` defines T1 item 10 (**Repo hygiene**) as:
 
@@ -119,31 +131,142 @@ produced by `klt signoff --attest 10 --inventory <inventory>` over repo-owned
 hygiene files (excluding resync-managed paths such as `.loom/`, `.claude/`,
 `.gitignore`, and `CLAUDE.md`).
 
-| Item 10 requirement | Existing repository documentation / check | Status | Gap to close before attesting item 10 |
-| --- | --- | --- | --- |
-| README states what the block is | `README.md` (electrical scope, laboratory detector description, general-purpose science instrument notice) | Covered | None for block description. Note: `README.md` currently also embeds a mutable `## Status` block (`Design stage: spec`), which churns as design stages advance and would invalidate a raw-byte content-hashed item-10 attestation unless separated or attested with `attest: "presence"`. |
-| README carries the spec table | `README.md` (`Target specification (RATIFIED 2026-11-19)`, synced with `spec/target-spec.md`) | Covered | Keep synced with any future ratified decision record. |
-| README states how to reproduce every result | `sim/README.md` documents `./sim/smoke.sh`; `signoff/README.md` documents `klt signoff`; **root `README.md` has no reproduction section** | **Gap** | Add reproduction instructions (or direct links and commands for harness smoke, tests, and signoff freshness checks) to root `README.md`. |
-| License | `LICENSE` (Apache License 2.0, linked from `README.md`) | Covered | None. |
-| CI keeps the harness valid | `.github/workflows/smoke.yml` (`sim.ci_pin_check`, `unittest discover -s sim/tests`, `sim.ci_pdk_check`, `./sim/smoke.sh`, clean tracked-tree check) | Covered (sim harness) | `package.json` scripts (`check:ci`, `check:all`, `test`, `lint`) are still no-op placeholders; `layout/toolchain.json` still has placeholder `<!-- FILL: ... -->` fields and no layout CI exists yet. |
-| CI keeps evidence formats valid | None yet for signoff / evidence formats | **Gap** | Add a CI workflow running `klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json`, an append-only evidence immutability check, and the automated text check required by `spec/decisions/0010-claims.md`. |
-| Grader-accepted item 10 inventory and attestation | None committed | **Gap** | After closing the README and CI gaps above, author a repo-owned `t1-attestation-inventory` (`t1_item: 10`), mint a passing envelope via `klt signoff --attest 10`, pin its `content_hash` in `signoff/block-manifest.json`, and re-grade. |
+| Item 10 requirement | Where it is met | Status |
+| --- | --- | --- |
+| README states what the block is | `README.md` (electrical scope, laboratory detector description, general-purpose science instrument notice). The mutable design-stage summary lives in `STATUS.md`, linked from the README's `## Status` heading, so the README changes only when the owner means to change the evidence. | Covered |
+| README carries the spec table | `README.md` (`Target specification (RATIFIED 2026-11-19, see issue #1)`), synced with the ratified `spec/target-spec.md`. | Covered; keep synced with any future ratified decision record. |
+| README states how to reproduce every result | `README.md` § *Reproducing results*: the harness unit tests, `./sim/smoke.sh`, the signoff tests, `klt signoff --manifest … --check …`, and `signoff/check.py`, with the link to the pinned grader installation below. | Covered |
+| License | `LICENSE` (Apache License 2.0, linked from `README.md`). | Covered |
+| CI keeps the harness valid | `.github/workflows/smoke.yml` (`sim.ci_pin_check`, `unittest discover -s sim/tests`, `sim.ci_pdk_check`, `./sim/smoke.sh`, clean tracked-tree check); `package.json`'s `test`, `lint`, `check:ci` and `check:all` scripts run the checks and tests instead of the placeholders they replaced. | Covered. Layout CI does not exist yet and lands with the layout. |
+| CI keeps evidence formats valid | `.github/workflows/signoff.yml`: the signoff tests, `klt signoff --manifest … --check …` (report freshness), `klt signoff --attest 10 … --check …` (attestation freshness), `signoff/check.py records` (append-only evidence) and `signoff/check.py claims` (the automated text check required by `spec/decisions/0010-claims.md`). | Covered |
+| Grader-accepted item 10 inventory and attestation | `signoff/item-10-inventory.json` (`kind: "t1-attestation-inventory"`, `t1_item: 10`), `signoff/item-10-repo-hygiene.json` (minted by `klt signoff --attest 10`), pinned in `signoff/block-manifest.json` and graded `met`. | Covered |
 
-Because root `README.md` still lacks reproduction instructions, CI does not yet
-validate signoff/evidence formats, and no accepted item-10 inventory/attestation
-exists, **item 10 is intentionally left unmet (`no_evidence`)** rather than
-claiming partial hygiene credit.
+### The item 10 attestation contract
+
+**Inventory.** `signoff/item-10-inventory.json` binds, by raw-byte `sha256`,
+the durable hygiene evidence: `README.md`, `LICENSE`, the ratified spec table
+`spec/target-spec.md`, the npm script wiring `package.json`, and the
+repository-owned check script `signoff/check.py`. The two CI workflows are
+bound by their canonical YAML parse (`attest: "yaml"`), so a comment or
+reformatting edit is not drift while a removed step or changed command is.
+Resync-managed files (`.loom/`, `.claude/`, `.agents/`, `.gitignore`,
+`AGENTS.md`, `CLAUDE.md`) and the living `STATUS.md` are deliberately absent:
+they are tooling or a status surface, not hygiene evidence, and listing them
+would turn every resync or stage change into a stale attestation.
+
+**Audit commands.** The inventory's `checks` run under `--attest` at mint time
+and again under `--attest --check`, from any checkout, with Git and Python
+only: the harness unit tests (`sim/tests`), the check script's own tests
+(`signoff/tests/test_checks.py`), `python3 signoff/check.py records` and
+`python3 signoff/check.py claims`. **The signoff re-grade is deliberately not
+an audit command**: the report grades the attestation, so auditing the report
+while minting the envelope it cites would be circular (the grader documents
+this cycle and its `takes_candidate` escape hatch under "Item 10 ordering").
+`.github/workflows/signoff.yml` runs both freshness checks instead, one after
+the other.
+
+**What invalidates it.** Any byte change to an inventoried file, to the
+inventory, or any failing audit command leaves the committed envelope stale:
+`klt signoff --attest 10 … --check …` exits `3`, the report's item 10 grades
+`unmet` / `stale_evidence`, and `klt signoff --manifest … --check …` exits `3`
+until the report is regenerated. The envelope's `manifest_entry.content_hash`
+in `signoff/block-manifest.json` is the `sha256` of the inventory file itself,
+so it moves only when the inventory changes.
+
+**Re-attesting is the repo owner's sign-off action.** An agent must not
+regenerate the envelope to clear a red check. A PR whose declared subject *is*
+a deliberate hygiene-evidence edit may carry the re-attested envelope, provided
+the owner reviews and approves it and the PR body names the hygiene files that
+changed. The sequence, from the root of a clean checkout with the pinned `klt`
+first on `PATH`:
+
+```bash
+klt signoff --attest 10 --inventory signoff/item-10-inventory.json \
+  -o signoff/item-10-repo-hygiene.json --format json
+```
+
+`-o` writes only a passing envelope, and only when its bytes changed; a
+failing audit writes nothing (exit `3`). If the inventory changed, paste the
+printed `manifest_entry` (`{"file", "content_hash"}`) into
+`signoff/block-manifest.json`, then regenerate the report (below). It has
+converged when
+`klt signoff --attest 10 --inventory signoff/item-10-inventory.json --check signoff/item-10-repo-hygiene.json`
+and `klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json`
+both exit `0`.
+
+## Repository-owned checks (`signoff/check.py`)
+
+Two PDK-free checks, standard library only. `npm run lint` runs both;
+`.github/workflows/signoff.yml` runs each as its own step; the item 10
+inventory runs both as audit commands. Exit `0` pass, `1` violation, `2` the
+comparison cannot be determined.
+
+**`records` — append-only evidence.** Every tracked path with a `records/`
+directory component at any depth (`sim/smoke/records/`,
+`sim/smoke-5v/records/`, and whatever lands under `measurements/` or `design/`
+later) is immutable once committed. The check compares the PR base tree with
+the proposed tree: appended record files are accepted; a record present at the
+base that is modified, deleted, mode-changed, type-changed, or moved or renamed
+(a deletion of the original) is rejected. A correction is a new record. Edits
+outside a `records/` directory are free.
+
+**`claims` — decision record 0010's automated text check.** Three inputs, the
+full scope of target-spec row 10: every tracked file in the working tree (the
+`git grep` scope — binary files and symlinks are skipped, untracked files are
+not part of a change until added), every commit message in the change's
+revision range, and the pull-request title and body. A violation is either a
+prohibited *figure* (a number followed by an ionizing-exposure unit of the
+rad, gray or sievert family, with its optional silicon qualifier, or by
+coulomb per kilogram) or a prohibited *citation* (a military specification
+designation). A sentence that only states the prohibition carries neither and
+passes — the decision record's own distinction, kept mechanical. The check
+prints the command it ran, the revisions scanned and the result, and lists
+every hit as `location: kind 'match' | line`.
+
+**Comparison revisions.** In CI (`GITHUB_ACTIONS` or `CI` set) the event
+decides and nothing is skipped; the workflow passes the values as environment
+variables, never interpolated into a script:
+
+| Event | Revisions | PR metadata |
+| --- | --- | --- |
+| `pull_request` (opened, synchronize, reopened, edited) | merge-base(base SHA, head SHA) .. head SHA; the synthetic merge commit `HEAD` is never used | the event payload's `pull_request.title` and `.body`, falling back to `SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` |
+| `push` to `main` | the event's `before` .. `after` | not applicable |
+| anything else, or a missing, all-zero or unfetchable SHA | exit `2` | a missing title on a pull request is exit `2` |
+
+The environment variables are `SIGNOFF_EVENT`, `SIGNOFF_PR_BASE_SHA`,
+`SIGNOFF_PR_HEAD_SHA`, `SIGNOFF_PUSH_BEFORE`, `SIGNOFF_PUSH_AFTER`,
+`SIGNOFF_PR_TITLE` and `SIGNOFF_PR_BODY`.
+
+**Local use.** With no flags both checks compare
+merge-base(origin/main, HEAD) .. HEAD. `records` prints a visible
+`SKIP (local-only)` line and exits `0` when that is not determinable (no
+`origin/main`, `HEAD` on it, or no shared history); `claims` then scans the tree
+only and says so. Supply the revisions and PR metadata explicitly when they
+are available:
+
+```bash
+python3 signoff/check.py records --base origin/main --merge-base
+python3 signoff/check.py claims  --base origin/main --merge-base \
+  --pr-title-file pr-title.txt --pr-body-file pr-body.txt
+```
+
+`--base REV` alone compares `REV` with `HEAD` directly (`records` compares the
+two trees as given, so prefer `--merge-base` on a branch that is behind main);
+`--head REV` names the other end; `SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` are
+the environment alternative to the two files. On a push there is no PR
+metadata to scan.
 
 ## Regeneration and freshness verification
 
 ### Pinning the exact grader revision
 
-Every command below (regeneration, freshness check, and the test suite) must
-run the pinned grader at commit `057f6f37ade3a54006514ee587d6784f6e797fa8`
-(`0.10.4.dev10+g057f6f37ade3`); a different `klt` on `PATH` can reject
-`--require-grading-ruleset` or grade differently. Provision the exact commit in
-a throwaway virtual environment without modifying host-wide tools, then put
-that environment first on `PATH` for the rest of the shell session:
+Every command below (minting, regeneration, freshness checks, and the test
+suite) must run the pinned grader at commit
+`057f6f37ade3a54006514ee587d6784f6e797fa8` (`0.10.4.dev10+g057f6f37ade3`); a
+different `klt` on `PATH` can reject `--require-grading-ruleset` or grade
+differently. Provision the exact commit in a throwaway virtual environment
+without modifying host-wide tools, then put that environment first on `PATH`
+for the rest of the shell session:
 
 ```bash
 KLT_COMMIT=057f6f37ade3a54006514ee587d6784f6e797fa8
@@ -156,7 +279,35 @@ klt version --format json   # must report git_commit 057f6f37ade3a54006514ee587d
 ```
 
 With the pinned `klt` first on `PATH`, `--require-grading-ruleset` guarantees
-the same grading ruleset is running.
+the same grading ruleset is running. `.github/workflows/signoff.yml` installs
+the same commit and is the second place the pin is recorded; move both
+together.
+
+### Minting the item 10 attestation
+
+Only for a deliberate hygiene-evidence edit, under the owner's review (see
+*Re-attesting is the repo owner's sign-off action* above):
+
+```bash
+klt signoff --attest 10 --inventory signoff/item-10-inventory.json \
+  -o signoff/item-10-repo-hygiene.json --format json
+```
+
+Expected exit status: `0` (`status: "pass"`; the envelope is written when its
+bytes changed), `3` an audit command failed (nothing written), `1` a malformed
+inventory or a flag conflict.
+
+### Checking attestation freshness
+
+```bash
+klt signoff --attest 10 --inventory signoff/item-10-inventory.json \
+  --check signoff/item-10-repo-hygiene.json --format json
+```
+
+Expected exit status: `0` with `"status": "match"` and `"fresh_status": "pass"`.
+A stale or tampered envelope, an edited inventoried file, or an audit command
+that no longer passes exits `3` (`"status": "drifted"`, or a faithfully
+reproduced `"fresh_status": "fail"`).
 
 ### Regenerating `signoff/signoff-report.json`
 
@@ -181,9 +332,11 @@ klt signoff --manifest signoff/block-manifest.json \
 ```
 
 Expected exit status: `0` with `"status": "match"`. A stale or tampered report
-exits `3` with `"status": "drifted"`.
+exits `3` with `"status": "drifted"`. Note the different exit semantics from
+regeneration: the same exit `3` means *unmet items* on regeneration and
+*drift* on a freshness check.
 
-### Running the baseline and stale-report tests
+### Running the signoff tests
 
 From the repository root (requires the pinned `klt` first on `PATH`, per the
 setup above):
@@ -194,4 +347,7 @@ python3 -m unittest discover -s signoff/tests -v
 
 These tests stay under `signoff/tests/` rather than `sim/tests/` so the
 existing `.github/workflows/smoke.yml` harness workflow (which does not install
-`klayout-tools`) remains untouched and green.
+`klayout-tools`) remains untouched and green. `signoff/tests/test_checks.py`
+needs no `klt`; it is the one signoff test module the item 10 inventory runs as
+an audit command, because the baseline tests grade the report that grades the
+attestation.

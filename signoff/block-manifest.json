@@ -1,5 +1,10 @@
 {
   "block": "gf180-nuclear-event-detector",
   "kind": "analog",
-  "evidence": {}
+  "evidence": {
+    "10": {
+      "file": "signoff/item-10-repo-hygiene.json",
+      "content_hash": "sha256:f7c1d91de09d251e25faf3a7b08e31cc2ff4cecc1dc1cd0e0f6995f6ffff5528"
+    }
+  }
 }

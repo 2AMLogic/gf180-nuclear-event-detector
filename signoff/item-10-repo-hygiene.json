@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 10,
+  "summary": "T1 item 10 (Repo hygiene): 11/11 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/item-10-inventory.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 11,
+    "passed_count": 11,
+    "checks": [
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": ".github/workflows/signoff.yml",
+        "attest": "yaml",
+        "hash_algorithm": "sha256-canonical-yaml-v1",
+        "passed": true,
+        "content_hash": "sha256:c97974cf436ff227e691c82f53dece26d74297df387e141dffdf4f764dd91c5e",
+        "raw_content_hash": "sha256:3d80cd04cd07cd2be553968fd9a46a1f93175f42a6a5bd45fa7ac22b278bc162"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": ".github/workflows/smoke.yml",
+        "attest": "yaml",
+        "hash_algorithm": "sha256-canonical-yaml-v1",
+        "passed": true,
+        "content_hash": "sha256:1dd659c6d66359f64543ea88be3b92dd0f63b567497c229a69867dc27b2f650f",
+        "raw_content_hash": "sha256:8d512ff84b9bbdf7a48b0b377df87144c66b60e8aa82d06c514cb58dbbb872f0"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "LICENSE",
+        "passed": true,
+        "content_hash": "sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "README.md",
+        "passed": true,
+        "content_hash": "sha256:44388ce5df8aabcab862c24b9f543b85bf23460ed0fc68b48862696afe9cfd71"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "package.json",
+        "passed": true,
+        "content_hash": "sha256:25bad54f166676a340337ab0bdc75a48ee243c883cfbab5df06dff74de8afa35"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "signoff/check.py",
+        "passed": true,
+        "content_hash": "sha256:2c6413965377f59578307dc9396114cd69b9ad1d312ec72d1807545294895b58"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "spec/target-spec.md",
+        "passed": true,
+        "content_hash": "sha256:241f0644c042f3645a35cd406836a016e1cca78aa514caa754695bbdabc27e44"
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "harness-unit-tests",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "sim/tests"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "check-unit-tests",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "signoff/tests",
+          "-p",
+          "test_checks.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "records-append-only",
+        "argv": [
+          "python3",
+          "signoff/check.py",
+          "records"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "claims-dr-0010",
+        "argv": [
+          "python3",
+          "signoff/check.py",
+          "claims"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ],
+    "description": "Repo hygiene: the README (what the block is, its spec table, how to reproduce every result), the license, the ratified spec table, the harness and signoff CI workflows, the npm script wiring and the repository-owned check script, plus the PDK-free audit commands that keep the harness and evidence formats valid. The signoff re-grade is deliberately not an audit command: the report grades this attestation, so auditing it here would be circular. .github/workflows/signoff.yml runs both."
+  },
+  "provenance": {
+    "klt_version": "0.10.4.dev10+g057f6f37ade3",
+    "klt_git_commit": "057f6f37ade3a54006514ee587d6784f6e797fa8",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@057f6f37ade3a54006514ee587d6784f6e797fa8",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "signoff/item-10-inventory.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:f7c1d91de09d251e25faf3a7b08e31cc2ff4cecc1dc1cd0e0f6995f6ffff5528"
+    }
+  }
+}
