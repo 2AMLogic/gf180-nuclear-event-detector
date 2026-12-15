@@ -26,8 +26,8 @@ scope), every commit message in the change's revision range, and the pull
 request title and body. A violation is one of two things:
 
 * a prohibited *figure*: a number followed by an ionizing-exposure unit of the
-  rad, gray or sievert family, with its optional silicon qualifier, or by
-  coulomb per kilogram;
+  rad, gray, sievert, roentgen or rem family, with its optional silicon
+  qualifier, or by coulomb per kilogram;
 * a prohibited *citation*: a military specification designation.
 
 A sentence that only states the prohibition carries neither, and is not a
@@ -81,7 +81,9 @@ import shlex
 import stat
 import subprocess
 import sys
+from bisect import bisect_right
 from collections import namedtuple
+from itertools import groupby
 from pathlib import Path
 
 PROG = "signoff/check.py"
@@ -104,11 +106,14 @@ _POWER = (
     r"|\s*[×xX*·]\s*10(?:\s*\^\s*\{?\d+\}?|\s*[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?)?"
 )
 _EXPOSURE_UNIT = (
-    r"(?:[munµμkMGT]?(?:rads?|Gy|Sv)"
-    r"|(?:milli|micro|nano|kilo|mega|giga|tera)?(?:rad|gray|sievert)s?"
+    r"(?:[munµμkMGT]?(?:rads?|Gy|Sv|rems?)"
+    r"|(?:(?:milli|micro|nano|kilo|mega|giga|tera)-?)?(?:rad|gray|sievert|roentgen|röntgen|rem)s?"
+    r"|(?-i:[munµμkMGT]?R)(?!\w)"
     r"|C/kg|coulombs?\s+per\s+kilogram)(?:\s*\(\s*Si\s*\))?"
 )
-EXPOSURE_FIGURE_RE = re.compile(rf"{_NUMBER}{_POWER}\s*{_EXPOSURE_UNIT}(?![A-Za-z])", re.IGNORECASE)
+EXPOSURE_FIGURE_RE = re.compile(
+    rf"(?<!\w){_NUMBER}{_POWER}\s*{_EXPOSURE_UNIT}(?![A-Za-z])", re.IGNORECASE
+)
 MILITARY_SPEC_RE = re.compile(
     r"\bMIL[-\s]?(?:STD|PRF|DTL|SPECS?|HDBK)[-\s]?\d{1,6}[A-Z]*\b"
     r"|\bMIL-[A-Z]{1,4}-\d{1,6}[A-Z]*\b",
@@ -132,14 +137,26 @@ class BaselineError(Exception):
 def find_violations(text: str, locate) -> list[Hit]:
     """Every prohibited figure or designation in ``text``.
 
-    ``locate(lineno)`` names the line for the report (``path:line``,
+    Matches can span wrapped lines within a paragraph. ``locate(lineno)``
+    names the first line of a match for the report (``path:line``,
     ``commit <sha> (<subject>): line <n>``, ``pull-request title:<n>``).
     """
     hits: list[Hit] = []
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        for kind, pattern in RULES:
-            for match in pattern.finditer(line):
-                hits.append(Hit(locate(lineno), kind, match.group(0), line))
+    numbered_lines = enumerate(text.splitlines(), start=1)
+    for blank, group in groupby(numbered_lines, key=lambda row: not row[1].strip()):
+        if blank:
+            continue
+        line_numbers, lines = zip(*group)
+        paragraph = "\n".join(lines)
+        line_ends = [newline.start() for newline in re.finditer("\n", paragraph)]
+        matches = (
+            (match.start(), kind, match.group(0))
+            for kind, pattern in RULES
+            for match in pattern.finditer(paragraph)
+        )
+        for start, kind, matched in sorted(matches):
+            line_index = bisect_right(line_ends, start)
+            hits.append(Hit(locate(line_numbers[line_index]), kind, matched, lines[line_index]))
     return hits
 
 

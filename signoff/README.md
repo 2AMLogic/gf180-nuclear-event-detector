@@ -217,12 +217,13 @@ full scope of target-spec row 10: every tracked file in the working tree (the
 not part of a change until added), every commit message in the change's
 revision range, and the pull-request title and body. A violation is either a
 prohibited *figure* (a number followed by an ionizing-exposure unit of the
-rad, gray or sievert family, with its optional silicon qualifier, or by
-coulomb per kilogram) or a prohibited *citation* (a military specification
-designation). A sentence that only states the prohibition carries neither and
-passes — the decision record's own distinction, kept mechanical. The check
-prints the command it ran, the revisions scanned and the result, and lists
-every hit as `location: kind 'match' | line`.
+rad, gray, sievert, roentgen or rem family, with its optional silicon
+qualifier, or by coulomb per kilogram) or a prohibited *citation* (a military
+specification designation). A sentence that only states the prohibition
+carries neither and passes. The check matches across wrapped lines within a
+paragraph and reports the line where each hit starts as
+`location: kind 'match' | line`. It also prints the command, the revisions
+scanned and the result.
 
 **Comparison revisions.** In CI (`GITHUB_ACTIONS` or `CI` set) the event
 determines which inputs the checks require. Each push has its own workflow run.

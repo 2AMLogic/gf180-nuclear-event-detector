@@ -166,6 +166,20 @@ class ViolationPatternTests(unittest.TestCase):
             _figure("2", "sieverts"),
             _figure("2", "rads"),
             _figure("2", "milligrays"),
+            _figure("1", "roentgen"),
+            _figure("2", "roentgens"),
+            _figure("2", "röntgens"),
+            _figure("2", "milliroentgens"),
+            _figure("1", "R"),
+            _figure("2", "mR"),
+            _figure("2", "mR").replace(" ", ""),
+            _figure("1", "rem"),
+            _figure("2", "rems"),
+            _figure("1", "millirem"),
+            _figure("2", "millirems"),
+            _figure("2", "milli-rem"),
+            _figure("2", "mrem"),
+            _figure("2", "microrems"),
             _figure("1", "coulomb per kilogram"),
             _figure("2", "coulombs per kilogram"),
             _designation("STD", "883"),
@@ -191,10 +205,17 @@ class ViolationPatternTests(unittest.TestCase):
             "a 1 mil-diameter bond wire",
             "radiator R2 runs hot",
             "grade 1 devices from 0 to 70 C",
+            "After revision 2 remaining references to rem were removed.",
+            "Route pin 2 R1 first.",
+            'export WT12R="worktree"',
         ]
         for text in clean:
             with self.subTest(text=text):
                 self.assertEqual(check.find_violations(text, _locate("clean")), [])
+
+    def test_whitespace_only_line_separates_paragraphs(self) -> None:
+        text = "Read section 2\r\n \t\r\nRem is an exposure unit."
+        self.assertEqual(check.find_violations(text, _locate("clean")), [])
 
 
 class ClaimsCheckTests(ScratchRepoTestCase):
@@ -263,6 +284,27 @@ class ClaimsCheckTests(ScratchRepoTestCase):
 
         self.assertEqual(status, 1, out)
         self.assertIn("measurements/raw.txt:1: military specification designation", out)
+
+    def test_wrapped_claim_is_reported_at_its_first_line_in_each_source(self) -> None:
+        repo = self.claims_repo()
+        base = repo.head
+        path = "measurements/notes.md"
+        claim = "The reported reading was " + _figure("2\n", "grays") + ".\n"
+        repo.write(path, "Measurement notes\n\n" + claim)
+        subject = "docs: add measurement notes"
+        head = repo.commit(f"{subject}\n\n{claim}", path)
+        body_file = self.pr_file("body", CLEAN_PR_BODY + claim)
+
+        status, out, _err = self.claims(repo, base, head, "--pr-body-file", body_file)
+
+        self.assertEqual(status, 1, out)
+        self.assertIn("result:   FAIL (3)", out)
+        for location in (
+            f"{path}:3",
+            f"commit {head[:12]} ({subject}): line 3",
+            "pull-request body:2",
+        ):
+            self.assertIn(f"{location}: ionizing-exposure figure", out)
 
     def test_commit_message_in_range_is_scanned(self) -> None:
         repo = self.claims_repo()
