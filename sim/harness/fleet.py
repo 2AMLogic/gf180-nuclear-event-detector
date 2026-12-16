@@ -56,9 +56,11 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import toolchain
 from .corners import PvtPoint
 from .pdk import Pdk
 from .runner import PointResult, absolute_path, classify_output, compose_deck
@@ -184,7 +186,8 @@ def _engine_version_line(report: dict) -> str:
         match = _ENGINE_RE.search(line)
         if match:
             return f"ngspice-{match.group(1)} : {match.group(2).strip()}"
-    version = (report.get("environment") or {}).get("engine_version")
+    environment = report.get("environment") or {}
+    version = environment.get("engine_version") if environment.get("engine_host") == "worker" else None
     return f"ngspice-{version}" if version else "unknown"
 
 
@@ -196,7 +199,8 @@ def _worker_pdk(report: dict) -> dict:
     return _remote(report).get("worker_environment", {}).get("pdk") or {}
 
 
-def check_provenance(report: dict, pdk: Pdk) -> dict:
+def check_provenance(report: dict, pdk: Pdk, *, allow_drift: bool = False,
+                     pins: dict | None = None) -> dict:
     """The run's fleet provenance, after establishing what the worker ran.
 
     Raises :class:`FleetError` (``provenance``) unless the report carries a
@@ -232,6 +236,11 @@ def check_provenance(report: dict, pdk: Pdk) -> dict:
             "provenance",
             "the fleet run is not evidence of the pinned toolchain: " + "; ".join(problems),
         )
+    engine = _engine_version_line(report)
+    pins = toolchain.load_pins() if pins is None else pins
+    drifts = toolchain.check(stamp, engine, sys.version.split()[0], pins)
+    if drifts and not allow_drift:
+        raise FleetError("toolchain_drift", "; ".join(map(str, drifts)))
     environment = report.get("environment") or {}
     return {
         "runner": "klt sim deck list, backend batch",
@@ -243,7 +252,8 @@ def check_provenance(report: dict, pdk: Pdk) -> dict:
         "max_workers": environment.get("max_workers"),
         "klt_version": environment.get("klt_version"),
         "runner_klt_version": remote.get("runner_klt_version"),
-        "engine_version": _engine_version_line(report),
+        "engine_version": engine,
+        "toolchain": toolchain.summary(drifts, pins, allowed=allow_drift),
         "worker_pdk_variant": worker.get("variant"),
         "worker_pdk_root": worker.get("root"),
         "worker_pdk_stamp_sha256": worker.get("stamp_sha256"),
@@ -288,6 +298,7 @@ def run_grid_fleet(
     deck_prefix: str = "",
     extra_subckts=None,
     klt: str = KLT,
+    allow_drift: bool = False,
 ) -> FleetRun:
     """Run every PVT point as one ``klt sim`` deck-list job on the batch fleet.
 
@@ -375,7 +386,7 @@ def run_grid_fleet(
     if report.get("mode") != "decks":
         raise FleetError("no_report", f"not a deck-list report: {report.get('mode')!r}")
 
-    provenance = check_provenance(report, pdk)
+    provenance = check_provenance(report, pdk, allow_drift=allow_drift)
     provenance["capacity_wait_s"] = capacity_wait_s
 
     units = {unit.get("id"): unit for unit in report.get("units", [])}
@@ -398,7 +409,10 @@ def run_grid_fleet(
                 )
             )
             continue
-        if unit.get("deck_sha256") and unit["deck_sha256"] != _sha256(deck_text.encode("utf-8")):
+        digest = unit.get("deck_sha256")
+        if unit.get("status") == "pass" and not digest:
+            raise FleetError("deck", f"unit {point.corner_id}: missing deck_sha256")
+        if digest and digest != _sha256(deck_text.encode("utf-8")):
             raise FleetError(
                 "deck",
                 f"unit {point.corner_id}: the worker ran deck sha256 "
