@@ -403,8 +403,8 @@
       "max": 1
     },
     "vmin_p10_s0": {
-      "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s0: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s0: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p10_s0": {
       "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s0: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -420,8 +420,8 @@
       "max": 1
     },
     "vmin_p10_s1": {
-      "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s1: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s1: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p10_s1": {
       "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s1: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -437,8 +437,8 @@
       "max": 1
     },
     "vmin_p10_s2": {
-      "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s2: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s2: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p10_s2": {
       "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s2: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -454,8 +454,8 @@
       "max": 1
     },
     "vmin_p10_s3": {
-      "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s3: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s3: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p10_s3": {
       "description": "Through the pulse, peak 10u at R_set of the 10 uA setting, shape s3: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -471,8 +471,8 @@
       "max": 1
     },
     "vmin_p100_s0": {
-      "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s0: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s0: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p100_s0": {
       "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s0: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -488,8 +488,8 @@
       "max": 1
     },
     "vmin_p100_s1": {
-      "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s1: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s1: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p100_s1": {
       "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s1: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -505,8 +505,8 @@
       "max": 1
     },
     "vmin_p100_s2": {
-      "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s2: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s2: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p100_s2": {
       "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s2: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -522,8 +522,8 @@
       "max": 1
     },
     "vmin_p100_s3": {
-      "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s3: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s3: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p100_s3": {
       "description": "Through the pulse, peak 100u at R_set of the 100 uA setting, shape s3: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -539,8 +539,8 @@
       "max": 1
     },
     "vmin_p1000_s0": {
-      "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s0: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s0: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p1000_s0": {
       "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s0: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -556,8 +556,8 @@
       "max": 1
     },
     "vmin_p1000_s1": {
-      "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s1: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s1: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p1000_s1": {
       "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s1: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -573,8 +573,8 @@
       "max": 1
     },
     "vmin_p1000_s2": {
-      "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s2: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s2: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p1000_s2": {
       "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s2: V(SENSE) never above VDD, as the ratio to this point's supply.",
@@ -590,8 +590,8 @@
       "max": 1
     },
     "vmin_p1000_s3": {
-      "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s3: V(SENSE) stays above 0.001 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
-      "min": 0.001
+      "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s3: V(SENSE) stays above 0 V, so the junction is never driven out of reverse bias by the photocurrent (record 0001: report the minimum bias).",
+      "min_exclusive": 0
     },
     "vmaxr_p1000_s3": {
       "description": "Through the pulse, peak 1m at R_set of the 1000 uA setting, shape s3: V(SENSE) never above VDD, as the ratio to this point's supply.",

@@ -99,8 +99,8 @@ class FleetError(RuntimeError):
     ``code`` is ``batch_no_capacity`` (transient: the launch was refused and
     nothing was computed), ``no_report`` (klt exited without a report),
     ``deck`` (a composed deck could not be made portable, or the worker ran
-    another deck), ``units`` (the unit list does not match the submitted grid)
-    or ``provenance`` (the worker's PDK could not be
+    another deck), ``units`` (the unit list or collected files do not match
+    the submitted grid) or ``provenance`` (the worker's PDK could not be
     established). ``envelope`` is klt's parsed exit-1 error document when
     there is one.
     """
@@ -263,15 +263,35 @@ def check_provenance(report: dict, pdk: Pdk, *, allow_drift: bool = False,
     }
 
 
+def _unit_file(outdir: Path, unit_id: str, filename: str) -> Path:
+    """Locate a klt artifact under its submitted unit, rejecting redirected paths."""
+    try:
+        expected = outdir.parent.resolve() / outdir.name / unit_id / filename
+        resolved = expected.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise FleetError("units", f"unit {unit_id}: cannot resolve {filename}") from exc
+    if resolved != expected:
+        raise FleetError("units", f"unit {unit_id}: redirected {filename} in collection")
+    return expected
+
+
 def _unit_output(outdir: Path, unit: dict) -> str:
-    """The unit's captured streams, stdout then stderr, as one text."""
-    parts = []
+    """Read the validated unit's klt streams, stdout then stderr."""
+    unit_id = unit["id"]
+    paths = []
     for key in ("stdout", "stderr"):
         rel = unit.get(key)
-        path = outdir / rel if rel else None
-        if path is not None and path.is_file():
-            parts.append(path.read_bytes().decode("utf-8", errors="replace"))
-    return "\n".join(parts)
+        if rel is None and unit.get("status") != "pass":
+            continue
+        filename = f"{key}.bin"
+        if rel != f"{unit_id}/{filename}":
+            raise FleetError("units", f"unit {unit_id}: expected {key} at {unit_id}/{filename}")
+        path = _unit_file(outdir, unit_id, filename)
+        if path.is_file():
+            paths.append(path)
+        elif unit.get("status") == "pass":
+            raise FleetError("units", f"unit {unit_id}: missing collected {filename}")
+    return "\n".join(path.read_bytes().decode("utf-8", errors="replace") for path in paths)
 
 
 def _keep_unit_records(outdir: Path, kept: Path, ids: list[str]) -> None:
@@ -279,7 +299,7 @@ def _keep_unit_records(outdir: Path, kept: Path, ids: list[str]) -> None:
     rest of the collected trees (their streams are the points' logs, their
     deck the retained ``.spice``)."""
     for unit_id in ids:
-        record = outdir / unit_id / "unit.json"
+        record = _unit_file(outdir, unit_id, "unit.json")
         if record.is_file():
             kept.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(record, kept / f"{unit_id}.json")

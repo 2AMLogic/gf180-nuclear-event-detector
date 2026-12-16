@@ -45,6 +45,10 @@ def summarize(record: dict, results: list, tb) -> list[str]:
     ]
     grid_min_tq = None
     grid_min_v = None
+    missed_pulses = {
+        (failure["at"], failure["measurement"].partition("_")[2])
+        for failure in record["checks"]["failures"]
+    }
     for r in results:
         if r.status != "ok":
             lines.append(f"| `{r.point.corner_id}` | {r.status} | - | - | - | - | - | - |")
@@ -60,14 +64,7 @@ def summarize(record: dict, results: list, tb) -> list[str]:
             grid_min_tq = (tq[t_tq], t_tq, r.point.corner_id)
         if grid_min_v is None or vmin[t_v] < grid_min_v[0]:
             grid_min_v = (vmin[t_v], t_v, r.point.corner_id)
-        missing = [
-            tag for tag, *_ in inst
-            if tq[tag] < generate.TRANSFER_MIN
-            or vmin[tag] < generate.SENSE_MIN_V
-            or vmaxr[tag] > 1
-            or not 0 < m[f"vsenser_{tag}"] <= 1
-        ]
-        missing = list(dict.fromkeys(missing))
+        missing = [tag for tag, *_ in inst if (r.point.corner_id, tag) in missed_pulses]
         lines.append(
             f"| `{r.point.corner_id}` | {tq[t_tq]:.3f} | {t_tq} | {vmin[t_v]:.3f} | {t_v} | "
             f"{vmaxr[t_x]:.3f} | {t_x} | {', '.join(missing) or 'none'} |"
