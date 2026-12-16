@@ -32,6 +32,14 @@ this file:
               workspace or grid); --allow-toolchain-drift overrides drift
               with a printed warning but never malformed pins.
 
+Both ``run`` and ``selftest`` take ``--backend local|batch`` (default
+local, the generic core's one ``ngspice -b`` per point). ``batch`` runs the
+same composed decks as one ``klt sim`` deck-list job on the SPICE batch
+fleet (fleet.py, this repository's block extension) and judges the returned
+units by the same rule; the points' logs and decks land in the same places
+either way, and a record names the fleet job, the worker's engine and its
+PDK stamp.
+
 Scratch workspaces: every ``run`` / ``selftest`` invocation simulates in its
 own freshly created directory under the scratch parent -- ``--workdir`` when
 given (relative paths resolve against the caller's cwd), else
@@ -56,12 +64,15 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import difflib
+import hashlib
+import importlib.util
 import sys
 import tempfile
 from pathlib import Path
 
 from . import HARNESS_VERSION
 from . import toolchain as toolchain_mod
+from .fleet import FleetError, fleet_lines, run_grid_fleet
 from .corners import (
     Corner,
     CornerSelectionError,
@@ -262,6 +273,72 @@ def _toolchain_preflight(
     return ngspice, toolchain_mod.summary(drifts, pins, allowed=allow_drift)
 
 
+#: Exit code of ``run`` / ``selftest`` when the batch fleet refused the
+#: launch for capacity (``batch_no_capacity``): transient, nothing was
+#: computed, and the local grid is never fallen back to.
+EXIT_FLEET_CAPACITY = 4
+
+
+def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
+    """Run the grid on the selected backend.
+
+    Returns ``(results, FleetRun | None)``, or ``(None, FleetError)`` when
+    the fleet did not run it: ``FleetError.code`` says whether that is
+    transient (``batch_no_capacity``) or a failure to establish what ran.
+    """
+    if getattr(args, "backend", "local") != "batch":
+        local: dict = {"jobs": args.jobs}
+        if log_dir is not None:
+            local["log_dir"] = log_dir
+        if hasattr(args, "num_threads"):
+            local["num_threads"] = args.num_threads
+        return run_grid(tb, pdk, points, workdir, **local), None
+    try:
+        run = run_grid_fleet(
+            tb, pdk, points, workdir, log_dir=log_dir, deck_prefix=deck_prefix,
+            timeout_s=args.unit_timeout, capacity_wait_s=args.capacity_wait,
+            max_workers=args.max_workers,
+        )
+    except FleetError as exc:
+        return None, exc
+    p = run.provenance
+    print(f"fleet: job {p.get('job_id')} on {p.get('instance_type')}: worker "
+          f"{p.get('engine_version')}, worker PDK stamp {p.get('worker_pdk_stamp_text')}")
+    return run.results, run
+
+
+def _fleet_failure(exc: FleetError) -> int:
+    if exc.code == "batch_no_capacity":
+        print("error: the batch fleet refused the launch for capacity after the "
+              "wait budget (batch_no_capacity); nothing was simulated. Transient: "
+              "resubmit later, or raise --capacity-wait.", file=sys.stderr)
+        return EXIT_FLEET_CAPACITY
+    print(f"error: the grid did not run on the batch fleet ({exc.code}): {exc}",
+          file=sys.stderr)
+    return 1
+
+
+def _load_summarizer(tb):
+    """The experiment's optional ``summarize.py`` (block extension).
+
+    A per-experiment hook for evidence the generic record has no section
+    for: a ``summarize(record, results, tb) -> list[str]`` function whose
+    Markdown bullets are appended to the record's Evidence section, computed
+    from the very results the record's verdict was read from. Returns
+    ``(callable, sha256 of the module file)`` or ``(None, "")``.
+    """
+    path = tb.experiment_dir / "summarize.py"
+    if not path.is_file():
+        return None, ""
+    spec = importlib.util.spec_from_file_location(f"_summary_{tb.experiment}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    fn = getattr(module, "summarize", None)
+    if not callable(fn):
+        raise ValueError(f"{path}: defines no callable summarize(record, results, tb)")
+    return fn, hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     try:
         tb = load(args.experiment)
@@ -358,9 +435,11 @@ def _simulate_and_record(
     """Run the grid and, for a recorded run (``record_id`` set), write its
     snapshot and record. Returns the exit code, or ``None`` if a reserved
     record could not be written."""
-    results = run_grid(
-        tb, pdk, points, workdir, jobs=args.jobs, log_dir=log_dir, num_threads=args.num_threads
-    )
+    results, fleet = _execute(args, tb, pdk, points, workdir, log_dir=log_dir)
+    if results is None:
+        if log_dir is not None:
+            mark_incomplete(log_dir, f"fleet run did not happen: {fleet.code}")
+        return _fleet_failure(fleet)
 
     # One evaluation of the finished grid: the diagnostics printed below
     # and, on a recorded run, the record's verdict (build_record's
@@ -386,13 +465,33 @@ def _simulate_and_record(
         return 0 if ok else 1
 
     wall_seconds = (_dt.datetime.now(_dt.timezone.utc) - started).total_seconds()
+    # The engine that simulated the points: the worker's, on the fleet.
+    engine = fleet.provenance["engine_version"] if fleet is not None else ngspice
     record = build_record(
-        tb, pdk, points, results, ngspice, SIM_DIR.parent, record_id,
+        tb, pdk, points, results, engine, SIM_DIR.parent, record_id,
         started.isoformat(), wall_seconds, claim=args.claim or tb.claim,
         supersedes=args.supersedes or "", subset_reason=getattr(args, "subset_reason", ""),
         git=git, toolchain=tc_summary, evidence_dir=log_dir,
         analysis=analysis,
     )
+    if fleet is not None:
+        record["environment"]["fleet"] = dict(fleet.provenance)
+        record["_evidence_lines"] = [
+            *(record.get("_evidence_lines") or []), *fleet_lines(fleet, tb.experiment_dir),
+        ]
+    summarizer, summarizer_sha = _load_summarizer(tb)
+    if summarizer is not None:
+        try:
+            extra = summarizer(dict(record), list(results), tb)
+        except Exception as exc:  # a broken hook must not mint a half record
+            mark_incomplete(log_dir, f"summarize.py failed: {type(exc).__name__}: {exc}")
+            print(f"error: {tb.experiment_dir / 'summarize.py'}: {exc}", file=sys.stderr)
+            return None
+        record["_evidence_lines"] = [
+            *(record.get("_evidence_lines") or []),
+            f"- **Per-point summary**: `summarize.py` sha256 `{summarizer_sha}`",
+            *extra,
+        ]
     try:
         write_netlist_snapshot(tb, tb.experiment_dir, record_id)
         path = write_record(record, tb.experiment_dir)
@@ -528,8 +627,24 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         return 1
     if not _freeze_inputs(tb, workdir / FROZEN_DIRNAME):
         return 1
-    normal_results = run_grid(tb, pdk, normal_points, workdir / "normal", jobs=args.jobs)
-    sabotaged_results = run_grid(tb, pdk, sabotaged_points, workdir / "sabotaged", jobs=args.jobs)
+    # Locally each grid has its own scratch subdirectory. On the fleet both
+    # grids' decks sit beside the one frozen fragment this selftest froze
+    # into workdir/frozen, so there only the logs are split, by subdirectory
+    # and deck prefix.
+    def _grid(grid_points, name):
+        if getattr(args, "backend", "local") == "batch":
+            return _execute(
+                args, tb, pdk, grid_points, workdir, log_dir=workdir / name,
+                deck_prefix=f"{name}-",
+            )
+        return run_grid(tb, pdk, grid_points, workdir / name, jobs=args.jobs), None
+
+    normal_results, normal_failure = _grid(normal_points, "normal")
+    if normal_results is None:
+        return _fleet_failure(normal_failure)
+    sabotaged_results, sabotaged_failure = _grid(sabotaged_points, "sabotaged")
+    if sabotaged_results is None:
+        return _fleet_failure(sabotaged_failure)
 
     # One evaluation of each finished grid -- the same analyze_grid a
     # recorded run reads. The completeness check, the sensitivity verdict
@@ -652,6 +767,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--sabotage", action="store_true",
                         help="force every corner to typical (implies --no-write)")
     p_run.add_argument("--allow-toolchain-drift", action="store_true")
+    _backend_arguments(p_run)
     p_run.set_defaults(func=cmd_run)
 
     p_selftest = sub.add_parser("selftest", help="negative-control corner-switching self-test")
@@ -666,9 +782,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_selftest.add_argument("--allow-toolchain-drift", action="store_true",
                             help="proceed despite toolchain drift (printed as a warning; "
                                  "malformed pins still fail)")
+    _backend_arguments(p_selftest)
     p_selftest.set_defaults(func=cmd_selftest)
 
     return parser
+
+
+def _backend_arguments(sub: argparse.ArgumentParser) -> None:
+    """The executor selection shared by ``run`` and ``selftest``."""
+    sub.add_argument("--backend", choices=("local", "batch"), default="local",
+                     help="local: one ngspice -b per point here (default). batch: the "
+                          "same decks as one klt sim deck-list job on the SPICE batch "
+                          "fleet; a capacity refusal is transient and never falls back")
+    sub.add_argument("--unit-timeout", type=_int_at_least(1), default=300,
+                     help="batch only: per-point wall-clock budget on the worker (s)")
+    sub.add_argument("--capacity-wait", type=_int_at_least(0), default=600,
+                     help="batch only: how long a launch refused for fleet capacity is "
+                          "retried with backoff (s), the operator rule for every submit")
+    sub.add_argument("--max-workers", type=_int_at_least(1), default=None,
+                     help="batch only: worker-pool size to request; the worker clamps it "
+                          "to its own bound and the report records the pool that ran")
 
 
 def main(argv: list[str] | None = None) -> int:

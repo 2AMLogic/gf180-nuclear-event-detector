@@ -52,6 +52,15 @@ MOS measure moves would pass the selftest even if its diode or resistor
 sections were silently stuck at typical, which is exactly the failure the
 family bundles exist to rule out.
 
+**Added for this block — off-host execution (`fleet.py`, this repository).**
+`runner.py` is unchanged in behaviour: the judgement of one finished ngspice
+invocation moved into `runner.classify_output` so that a local subprocess
+and the fleet executor share one rule. `cli.py` gained `--backend
+local|batch` on `run` and `selftest` (`fleet.run_grid_fleet` composes the
+same decks, submits them as one `klt sim` deck-list job and checks the
+worker's PDK stamp against the pinned revision) and the per-experiment
+`summarize.py` hook. See `sim/README.md`, "Where the grid runs".
+
 **Modified for this PDK — the one sanctioned edit, grown to cover every
 family.** `corners.py` keeps the generic corner *names* `tt`/`ff`/`ss`/`fs`/
 `sf`, but each corner is now a bundle of one `.lib` section per device
