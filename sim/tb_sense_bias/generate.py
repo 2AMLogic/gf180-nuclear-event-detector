@@ -154,7 +154,7 @@ def checks() -> dict[str, dict]:
                 "(record 0001), as the ratio to this point's supply. The bias in volts "
                 "is vsense."
             ),
-            "min": 0,
+            "min_exclusive": 0,
             "max": 1,
         }
         out[f"vmin_{tag}"] = {

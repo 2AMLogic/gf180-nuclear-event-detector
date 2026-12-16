@@ -61,7 +61,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import toolchain
-from .corners import PvtPoint
+from .corners import PvtPoint, check_unique_artifact_ids
 from .pdk import Pdk
 from .runner import PointResult, absolute_path, classify_output, compose_deck
 from .testbench import Testbench
@@ -99,7 +99,8 @@ class FleetError(RuntimeError):
     ``code`` is ``batch_no_capacity`` (transient: the launch was refused and
     nothing was computed), ``no_report`` (klt exited without a report),
     ``deck`` (a composed deck could not be made portable, or the worker ran
-    another deck) or ``provenance`` (the worker's PDK could not be
+    another deck), ``units`` (the unit list does not match the submitted grid)
+    or ``provenance`` (the worker's PDK could not be
     established). ``envelope`` is klt's parsed exit-1 error document when
     there is one.
     """
@@ -273,17 +274,37 @@ def _unit_output(outdir: Path, unit: dict) -> str:
     return "\n".join(parts)
 
 
-def _keep_unit_records(outdir: Path, fleet_dir: Path, ids: list[str]) -> None:
-    """Keep each unit's completion record under ``fleet/units/`` and drop the
+def _keep_unit_records(outdir: Path, kept: Path, ids: list[str]) -> None:
+    """Keep each unit's completion record in this grid's directory and drop the
     rest of the collected trees (their streams are the points' logs, their
     deck the retained ``.spice``)."""
-    kept = fleet_dir / "units"
     for unit_id in ids:
         record = outdir / unit_id / "unit.json"
         if record.is_file():
             kept.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(record, kept / f"{unit_id}.json")
     shutil.rmtree(outdir, ignore_errors=True)
+
+
+def _reported_units(report: dict, expected: set[str]) -> dict[str, dict]:
+    """Match each submitted deck to exactly one reported unit before grading."""
+    rows = report.get("units")
+    if not isinstance(rows, list):
+        raise FleetError("units", "fleet report must contain a list of units")
+    units = {}
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+            raise FleetError("units", "fleet unit has no valid id")
+        unit_id = row["id"]
+        if unit_id not in expected:
+            raise FleetError("units", f"unexpected fleet unit id {unit_id!r}")
+        if unit_id in units:
+            raise FleetError("units", f"duplicate fleet unit id {unit_id!r}")
+        units[unit_id] = row
+    missing = expected.difference(units)
+    if missing:
+        raise FleetError("units", f"missing fleet units: {', '.join(sorted(missing))}")
+    return units
 
 
 def run_grid_fleet(
@@ -318,6 +339,7 @@ def run_grid_fleet(
     report, unusable provenance); a unit that ran and failed is a ``failed``
     point, as it is locally.
     """
+    check_unique_artifact_ids(points)
     workdir = absolute_path(workdir)
     log_dir = workdir if log_dir is None else absolute_path(log_dir)
     fragment = absolute_path(tb.include_path)
@@ -325,7 +347,7 @@ def run_grid_fleet(
     fragment_ref = fragment.relative_to(root).as_posix()
 
     fleet_dir = root / FLEET_DIRNAME
-    outdir = fleet_dir / COLLECT_DIRNAME
+    outdir = fleet_dir / f"{deck_prefix}{COLLECT_DIRNAME}"
     report_path = fleet_dir / f"{deck_prefix}report.json"
     transcript_path = fleet_dir / f"{deck_prefix}klt-stderr.txt"
     request_path = root / f"{deck_prefix}fleet-request.json"
@@ -389,7 +411,7 @@ def run_grid_fleet(
     provenance = check_provenance(report, pdk, allow_drift=allow_drift)
     provenance["capacity_wait_s"] = capacity_wait_s
 
-    units = {unit.get("id"): unit for unit in report.get("units", [])}
+    units = _reported_units(report, set(deck_texts))
     log_dir.mkdir(parents=True, exist_ok=True)
     results: list[PointResult] = []
     for point in points:
@@ -398,17 +420,7 @@ def run_grid_fleet(
         if kept_deck != root / f"{deck_prefix}{point.corner_id}.spice":
             kept_deck.write_text(deck_text)
         log_path = log_dir / f"{point.corner_id}.log"
-        unit = units.get(point.corner_id)
-        if unit is None:
-            log_path.write_text(transcript)
-            results.append(
-                PointResult(
-                    point=point, status="error", deck=kept_deck.name, log=log_path.name,
-                    deck_path=kept_deck, log_path=log_path,
-                    message="klt sim returned no unit for this deck",
-                )
-            )
-            continue
+        unit = units[point.corner_id]
         digest = unit.get("deck_sha256")
         if unit.get("status") == "pass" and not digest:
             raise FleetError("deck", f"unit {point.corner_id}: missing deck_sha256")
@@ -439,7 +451,7 @@ def run_grid_fleet(
         elif diagnostics and result.message:
             result.message += f"; klt sim: {diagnostics}"
         results.append(result)
-    _keep_unit_records(outdir, fleet_dir, [point.corner_id for point in points])
+    _keep_unit_records(outdir, fleet_dir / f"{deck_prefix}units", list(units))
     return FleetRun(
         results=results, report=report, report_path=report_path,
         transcript=transcript, provenance=provenance,

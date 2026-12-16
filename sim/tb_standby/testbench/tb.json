@@ -773,7 +773,7 @@
     },
     "vsenser_i10": {
       "description": "Sensing-junction reverse bias at R_set 100k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i13": {
@@ -790,7 +790,7 @@
     },
     "vsenser_i13": {
       "description": "Sensing-junction reverse bias at R_set 75k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i18": {
@@ -807,7 +807,7 @@
     },
     "vsenser_i18": {
       "description": "Sensing-junction reverse bias at R_set 56.2k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i19": {
@@ -824,7 +824,7 @@
     },
     "vsenser_i19": {
       "description": "Sensing-junction reverse bias at R_set 52.3k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i21": {
@@ -841,7 +841,7 @@
     },
     "vsenser_i21": {
       "description": "Sensing-junction reverse bias at R_set 48.7k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i22": {
@@ -858,7 +858,7 @@
     },
     "vsenser_i22": {
       "description": "Sensing-junction reverse bias at R_set 45.3k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i24": {
@@ -875,7 +875,7 @@
     },
     "vsenser_i24": {
       "description": "Sensing-junction reverse bias at R_set 42.2k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i32": {
@@ -892,7 +892,7 @@
     },
     "vsenser_i32": {
       "description": "Sensing-junction reverse bias at R_set 31.6k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i42": {
@@ -909,7 +909,7 @@
     },
     "vsenser_i42": {
       "description": "Sensing-junction reverse bias at R_set 23.7k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i56": {
@@ -926,7 +926,7 @@
     },
     "vsenser_i56": {
       "description": "Sensing-junction reverse bias at R_set 17.8k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i75": {
@@ -943,7 +943,7 @@
     },
     "vsenser_i75": {
       "description": "Sensing-junction reverse bias at R_set 13.3k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i100": {
@@ -960,7 +960,7 @@
     },
     "vsenser_i100": {
       "description": "Sensing-junction reverse bias at R_set 10k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i133": {
@@ -977,7 +977,7 @@
     },
     "vsenser_i133": {
       "description": "Sensing-junction reverse bias at R_set 7.5k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i178": {
@@ -994,7 +994,7 @@
     },
     "vsenser_i178": {
       "description": "Sensing-junction reverse bias at R_set 5.62k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i237": {
@@ -1011,7 +1011,7 @@
     },
     "vsenser_i237": {
       "description": "Sensing-junction reverse bias at R_set 4.22k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i316": {
@@ -1028,7 +1028,7 @@
     },
     "vsenser_i316": {
       "description": "Sensing-junction reverse bias at R_set 3.16k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i422": {
@@ -1045,7 +1045,7 @@
     },
     "vsenser_i422": {
       "description": "Sensing-junction reverse bias at R_set 2.37k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i562": {
@@ -1062,7 +1062,7 @@
     },
     "vsenser_i562": {
       "description": "Sensing-junction reverse bias at R_set 1.78k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i752": {
@@ -1079,7 +1079,7 @@
     },
     "vsenser_i752": {
       "description": "Sensing-junction reverse bias at R_set 1.33k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i806": {
@@ -1096,7 +1096,7 @@
     },
     "vsenser_i806": {
       "description": "Sensing-junction reverse bias at R_set 1.24k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i870": {
@@ -1113,7 +1113,7 @@
     },
     "vsenser_i870": {
       "description": "Sensing-junction reverse bias at R_set 1.15k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i935": {
@@ -1130,7 +1130,7 @@
     },
     "vsenser_i935": {
       "description": "Sensing-junction reverse bias at R_set 1.07k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "settled_i1000": {
@@ -1147,7 +1147,7 @@
     },
     "vsenser_i1000": {
       "description": "Sensing-junction reverse bias at R_set 1k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "ivdd_i100": {

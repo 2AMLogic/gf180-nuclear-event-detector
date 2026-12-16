@@ -187,7 +187,7 @@ def checks() -> dict[str, dict]:
                 "at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail "
                 "extremes)."
             ),
-            "min": 0,
+            "min_exclusive": 0,
             "max": 1,
         }
     # The negative-control hook for the harness selftest (sim/smoke.sh step 2):
