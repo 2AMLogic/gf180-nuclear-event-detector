@@ -1,0 +1,388 @@
+{
+  "name": "tb_standby",
+  "description": "Standby current (target-spec row 7, record 0008) and the inactive state at both rail extremes (row 8, record 0007): one detector per programmed setting, 17 R_set values log-spaced from 100 kOhm to 1 kOhm (the active threshold range of record 0002, both endpoints and 15 interior settings), solved in one DC operating point per PVT grid point with no photocurrent, TEST at 0 V and FLAG released. Measures total inactive VDD current, the sensing junction's dark leakage and reverse bias, the FLAG level, and the signed margin to the active limit at every setting.",
+  "claim": "BLOCK CLAIM under verification (rows 7 and 8), graded by this record's status: at every setting in the active threshold range and every point of the default grid, total inactive VDD current including sensing-junction dark leakage is at most 500 uA + (I_set - 10 uA); FLAG is released (at or above 0.7 x VDD) and the junction reverse-biased (0 < V(SENSE) <= VDD), at 4.5 V and 5.5 V alike. A pass covers the simulated operating point only: it is not silicon evidence, and the conditional pplus_u well-bias qualification record 0007 requires is not established by it.",
+  "netlist": "tb_standby.spice",
+  "netlist_provenance": "schematic (the derived detector subcircuit embedded verbatim by sim/tb_standby/generate.py with this bench's fixture; never taken through layout)",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "analyses": [
+    "op",
+    "let ileak0 = -@d.x0.dsense[id]",
+    "let ileak1 = -@d.x1.dsense[id]",
+    "let ileak2 = -@d.x2.dsense[id]",
+    "let ileak3 = -@d.x3.dsense[id]",
+    "let ileak4 = -@d.x4.dsense[id]",
+    "let ileak5 = -@d.x5.dsense[id]",
+    "let ileak6 = -@d.x6.dsense[id]",
+    "let ileak7 = -@d.x7.dsense[id]",
+    "let ileak8 = -@d.x8.dsense[id]",
+    "let ileak9 = -@d.x9.dsense[id]",
+    "let ileak10 = -@d.x10.dsense[id]",
+    "let ileak11 = -@d.x11.dsense[id]",
+    "let ileak12 = -@d.x12.dsense[id]",
+    "let ileak13 = -@d.x13.dsense[id]",
+    "let ileak14 = -@d.x14.dsense[id]",
+    "let ileak15 = -@d.x15.dsense[id]",
+    "let ileak16 = -@d.x16.dsense[id]",
+    "tran 0.5n 1u"
+  ],
+  "options": [
+    "method=gear"
+  ],
+  "measure": {
+    "ivdd_i10": "i(vv0)[length(i(vv0))-1]*1e6",
+    "ileak_i10": "op1.ileak0*1e6",
+    "vsense_i10": "v(sense0)[length(v(sense0))-1]",
+    "vsenser_i10": "v(sense0)[length(v(sense0))-1]/v(vdd0)[length(v(vdd0))-1]",
+    "vflagr_i10": "v(flag0)[length(v(flag0))-1]/v(vdd0)[length(v(vdd0))-1]",
+    "margin_i10": "500 + (10 - 10) - i(vv0)[length(i(vv0))-1]*1e6",
+    "ivdd_i13": "i(vv1)[length(i(vv1))-1]*1e6",
+    "ileak_i13": "op1.ileak1*1e6",
+    "vsense_i13": "v(sense1)[length(v(sense1))-1]",
+    "vsenser_i13": "v(sense1)[length(v(sense1))-1]/v(vdd1)[length(v(vdd1))-1]",
+    "vflagr_i13": "v(flag1)[length(v(flag1))-1]/v(vdd1)[length(v(vdd1))-1]",
+    "margin_i13": "500 + (13.3333 - 10) - i(vv1)[length(i(vv1))-1]*1e6",
+    "ivdd_i18": "i(vv2)[length(i(vv2))-1]*1e6",
+    "ileak_i18": "op1.ileak2*1e6",
+    "vsense_i18": "v(sense2)[length(v(sense2))-1]",
+    "vsenser_i18": "v(sense2)[length(v(sense2))-1]/v(vdd2)[length(v(vdd2))-1]",
+    "vflagr_i18": "v(flag2)[length(v(flag2))-1]/v(vdd2)[length(v(vdd2))-1]",
+    "margin_i18": "500 + (17.7936 - 10) - i(vv2)[length(i(vv2))-1]*1e6",
+    "ivdd_i24": "i(vv3)[length(i(vv3))-1]*1e6",
+    "ileak_i24": "op1.ileak3*1e6",
+    "vsense_i24": "v(sense3)[length(v(sense3))-1]",
+    "vsenser_i24": "v(sense3)[length(v(sense3))-1]/v(vdd3)[length(v(vdd3))-1]",
+    "vflagr_i24": "v(flag3)[length(v(flag3))-1]/v(vdd3)[length(v(vdd3))-1]",
+    "margin_i24": "500 + (23.6967 - 10) - i(vv3)[length(i(vv3))-1]*1e6",
+    "ivdd_i32": "i(vv4)[length(i(vv4))-1]*1e6",
+    "ileak_i32": "op1.ileak4*1e6",
+    "vsense_i32": "v(sense4)[length(v(sense4))-1]",
+    "vsenser_i32": "v(sense4)[length(v(sense4))-1]/v(vdd4)[length(v(vdd4))-1]",
+    "vflagr_i32": "v(flag4)[length(v(flag4))-1]/v(vdd4)[length(v(vdd4))-1]",
+    "margin_i32": "500 + (31.6456 - 10) - i(vv4)[length(i(vv4))-1]*1e6",
+    "ivdd_i42": "i(vv5)[length(i(vv5))-1]*1e6",
+    "ileak_i42": "op1.ileak5*1e6",
+    "vsense_i42": "v(sense5)[length(v(sense5))-1]",
+    "vsenser_i42": "v(sense5)[length(v(sense5))-1]/v(vdd5)[length(v(vdd5))-1]",
+    "vflagr_i42": "v(flag5)[length(v(flag5))-1]/v(vdd5)[length(v(vdd5))-1]",
+    "margin_i42": "500 + (42.1941 - 10) - i(vv5)[length(i(vv5))-1]*1e6",
+    "ivdd_i56": "i(vv6)[length(i(vv6))-1]*1e6",
+    "ileak_i56": "op1.ileak6*1e6",
+    "vsense_i56": "v(sense6)[length(v(sense6))-1]",
+    "vsenser_i56": "v(sense6)[length(v(sense6))-1]/v(vdd6)[length(v(vdd6))-1]",
+    "vflagr_i56": "v(flag6)[length(v(flag6))-1]/v(vdd6)[length(v(vdd6))-1]",
+    "margin_i56": "500 + (56.1798 - 10) - i(vv6)[length(i(vv6))-1]*1e6",
+    "ivdd_i75": "i(vv7)[length(i(vv7))-1]*1e6",
+    "ileak_i75": "op1.ileak7*1e6",
+    "vsense_i75": "v(sense7)[length(v(sense7))-1]",
+    "vsenser_i75": "v(sense7)[length(v(sense7))-1]/v(vdd7)[length(v(vdd7))-1]",
+    "vflagr_i75": "v(flag7)[length(v(flag7))-1]/v(vdd7)[length(v(vdd7))-1]",
+    "margin_i75": "500 + (75.188 - 10) - i(vv7)[length(i(vv7))-1]*1e6",
+    "ivdd_i100": "i(vv8)[length(i(vv8))-1]*1e6",
+    "ileak_i100": "op1.ileak8*1e6",
+    "vsense_i100": "v(sense8)[length(v(sense8))-1]",
+    "vsenser_i100": "v(sense8)[length(v(sense8))-1]/v(vdd8)[length(v(vdd8))-1]",
+    "vflagr_i100": "v(flag8)[length(v(flag8))-1]/v(vdd8)[length(v(vdd8))-1]",
+    "margin_i100": "500 + (100 - 10) - i(vv8)[length(i(vv8))-1]*1e6",
+    "ivdd_i133": "i(vv9)[length(i(vv9))-1]*1e6",
+    "ileak_i133": "op1.ileak9*1e6",
+    "vsense_i133": "v(sense9)[length(v(sense9))-1]",
+    "vsenser_i133": "v(sense9)[length(v(sense9))-1]/v(vdd9)[length(v(vdd9))-1]",
+    "vflagr_i133": "v(flag9)[length(v(flag9))-1]/v(vdd9)[length(v(vdd9))-1]",
+    "margin_i133": "500 + (133.333 - 10) - i(vv9)[length(i(vv9))-1]*1e6",
+    "ivdd_i178": "i(vv10)[length(i(vv10))-1]*1e6",
+    "ileak_i178": "op1.ileak10*1e6",
+    "vsense_i178": "v(sense10)[length(v(sense10))-1]",
+    "vsenser_i178": "v(sense10)[length(v(sense10))-1]/v(vdd10)[length(v(vdd10))-1]",
+    "vflagr_i178": "v(flag10)[length(v(flag10))-1]/v(vdd10)[length(v(vdd10))-1]",
+    "margin_i178": "500 + (177.936 - 10) - i(vv10)[length(i(vv10))-1]*1e6",
+    "ivdd_i237": "i(vv11)[length(i(vv11))-1]*1e6",
+    "ileak_i237": "op1.ileak11*1e6",
+    "vsense_i237": "v(sense11)[length(v(sense11))-1]",
+    "vsenser_i237": "v(sense11)[length(v(sense11))-1]/v(vdd11)[length(v(vdd11))-1]",
+    "vflagr_i237": "v(flag11)[length(v(flag11))-1]/v(vdd11)[length(v(vdd11))-1]",
+    "margin_i237": "500 + (236.967 - 10) - i(vv11)[length(i(vv11))-1]*1e6",
+    "ivdd_i316": "i(vv12)[length(i(vv12))-1]*1e6",
+    "ileak_i316": "op1.ileak12*1e6",
+    "vsense_i316": "v(sense12)[length(v(sense12))-1]",
+    "vsenser_i316": "v(sense12)[length(v(sense12))-1]/v(vdd12)[length(v(vdd12))-1]",
+    "vflagr_i316": "v(flag12)[length(v(flag12))-1]/v(vdd12)[length(v(vdd12))-1]",
+    "margin_i316": "500 + (316.456 - 10) - i(vv12)[length(i(vv12))-1]*1e6",
+    "ivdd_i422": "i(vv13)[length(i(vv13))-1]*1e6",
+    "ileak_i422": "op1.ileak13*1e6",
+    "vsense_i422": "v(sense13)[length(v(sense13))-1]",
+    "vsenser_i422": "v(sense13)[length(v(sense13))-1]/v(vdd13)[length(v(vdd13))-1]",
+    "vflagr_i422": "v(flag13)[length(v(flag13))-1]/v(vdd13)[length(v(vdd13))-1]",
+    "margin_i422": "500 + (421.941 - 10) - i(vv13)[length(i(vv13))-1]*1e6",
+    "ivdd_i562": "i(vv14)[length(i(vv14))-1]*1e6",
+    "ileak_i562": "op1.ileak14*1e6",
+    "vsense_i562": "v(sense14)[length(v(sense14))-1]",
+    "vsenser_i562": "v(sense14)[length(v(sense14))-1]/v(vdd14)[length(v(vdd14))-1]",
+    "vflagr_i562": "v(flag14)[length(v(flag14))-1]/v(vdd14)[length(v(vdd14))-1]",
+    "margin_i562": "500 + (561.798 - 10) - i(vv14)[length(i(vv14))-1]*1e6",
+    "ivdd_i752": "i(vv15)[length(i(vv15))-1]*1e6",
+    "ileak_i752": "op1.ileak15*1e6",
+    "vsense_i752": "v(sense15)[length(v(sense15))-1]",
+    "vsenser_i752": "v(sense15)[length(v(sense15))-1]/v(vdd15)[length(v(vdd15))-1]",
+    "vflagr_i752": "v(flag15)[length(v(flag15))-1]/v(vdd15)[length(v(vdd15))-1]",
+    "margin_i752": "500 + (751.88 - 10) - i(vv15)[length(i(vv15))-1]*1e6",
+    "ivdd_i1000": "i(vv16)[length(i(vv16))-1]*1e6",
+    "ileak_i1000": "op1.ileak16*1e6",
+    "vsense_i1000": "v(sense16)[length(v(sense16))-1]",
+    "vsenser_i1000": "v(sense16)[length(v(sense16))-1]/v(vdd16)[length(v(vdd16))-1]",
+    "vflagr_i1000": "v(flag16)[length(v(flag16))-1]/v(vdd16)[length(v(vdd16))-1]",
+    "margin_i1000": "500 + (1000 - 10) - i(vv16)[length(i(vv16))-1]*1e6"
+  },
+  "checks": {
+    "margin_i10": {
+      "description": "Record 0008 signed margin at R_set 100k (I_set 10 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i10": {
+      "description": "FLAG at R_set 100k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i10": {
+      "description": "Sensing-junction reverse bias at R_set 100k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i13": {
+      "description": "Record 0008 signed margin at R_set 75k (I_set 13.33 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i13": {
+      "description": "FLAG at R_set 75k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i13": {
+      "description": "Sensing-junction reverse bias at R_set 75k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i18": {
+      "description": "Record 0008 signed margin at R_set 56.2k (I_set 17.79 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i18": {
+      "description": "FLAG at R_set 56.2k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i18": {
+      "description": "Sensing-junction reverse bias at R_set 56.2k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i24": {
+      "description": "Record 0008 signed margin at R_set 42.2k (I_set 23.7 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i24": {
+      "description": "FLAG at R_set 42.2k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i24": {
+      "description": "Sensing-junction reverse bias at R_set 42.2k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i32": {
+      "description": "Record 0008 signed margin at R_set 31.6k (I_set 31.65 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i32": {
+      "description": "FLAG at R_set 31.6k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i32": {
+      "description": "Sensing-junction reverse bias at R_set 31.6k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i42": {
+      "description": "Record 0008 signed margin at R_set 23.7k (I_set 42.19 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i42": {
+      "description": "FLAG at R_set 23.7k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i42": {
+      "description": "Sensing-junction reverse bias at R_set 23.7k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i56": {
+      "description": "Record 0008 signed margin at R_set 17.8k (I_set 56.18 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i56": {
+      "description": "FLAG at R_set 17.8k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i56": {
+      "description": "Sensing-junction reverse bias at R_set 17.8k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i75": {
+      "description": "Record 0008 signed margin at R_set 13.3k (I_set 75.19 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i75": {
+      "description": "FLAG at R_set 13.3k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i75": {
+      "description": "Sensing-junction reverse bias at R_set 13.3k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i100": {
+      "description": "Record 0008 signed margin at R_set 10k (I_set 100 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i100": {
+      "description": "FLAG at R_set 10k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i100": {
+      "description": "Sensing-junction reverse bias at R_set 10k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i133": {
+      "description": "Record 0008 signed margin at R_set 7.5k (I_set 133.3 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i133": {
+      "description": "FLAG at R_set 7.5k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i133": {
+      "description": "Sensing-junction reverse bias at R_set 7.5k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i178": {
+      "description": "Record 0008 signed margin at R_set 5.62k (I_set 177.9 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i178": {
+      "description": "FLAG at R_set 5.62k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i178": {
+      "description": "Sensing-junction reverse bias at R_set 5.62k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i237": {
+      "description": "Record 0008 signed margin at R_set 4.22k (I_set 237 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i237": {
+      "description": "FLAG at R_set 4.22k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i237": {
+      "description": "Sensing-junction reverse bias at R_set 4.22k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i316": {
+      "description": "Record 0008 signed margin at R_set 3.16k (I_set 316.5 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i316": {
+      "description": "FLAG at R_set 3.16k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i316": {
+      "description": "Sensing-junction reverse bias at R_set 3.16k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i422": {
+      "description": "Record 0008 signed margin at R_set 2.37k (I_set 421.9 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i422": {
+      "description": "FLAG at R_set 2.37k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i422": {
+      "description": "Sensing-junction reverse bias at R_set 2.37k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i562": {
+      "description": "Record 0008 signed margin at R_set 1.78k (I_set 561.8 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i562": {
+      "description": "FLAG at R_set 1.78k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i562": {
+      "description": "Sensing-junction reverse bias at R_set 1.78k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i752": {
+      "description": "Record 0008 signed margin at R_set 1.33k (I_set 751.9 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i752": {
+      "description": "FLAG at R_set 1.33k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i752": {
+      "description": "Sensing-junction reverse bias at R_set 1.33k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "margin_i1000": {
+      "description": "Record 0008 signed margin at R_set 1k (I_set 1000 uA): 500 uA + (I_set - 10 uA) - I_VDD, with I_VDD the block's total supply current in the inactive state (no photocurrent, TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; the pull-up hangs on the supply side of it. The junction's dark leakage is inside I_VDD by construction and reported separately as ileak. A negative margin anywhere on the grid fails the active limit.",
+      "min": 0
+    },
+    "vflagr_i1000": {
+      "description": "FLAG at R_set 1k is released: at or above V_IH = 0.7 x VDD (record 0004) with the 10 kOhm pull-up, which is record 0008's condition for the inactive state being measured.",
+      "min": 0.7
+    },
+    "vsenser_i1000": {
+      "description": "Sensing-junction reverse bias at R_set 1k: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply so one bound holds at 4.5 V and 5.5 V alike (record 0007: the inactive state at both rail extremes).",
+      "min": 0,
+      "max": 1
+    },
+    "ivdd_i100": {
+      "description": "Negative-control floor on the 100 uA setting's supply current: the weakest (temperature, supply) slice must still move across the five process corners (the reference branch follows the resistor sheet and the MOS corners), and must collapse to zero when the selftest forces every family to typical.",
+      "min_spread_pct_by_axis": {
+        "process": 5
+      }
+    },
+    "vsense_i100": {
+      "description": "Quiescent sensing-junction reverse bias in volts (100 uA setting): one voltage at a grid point, the same for every setting to within the regulation error. Record 0007's inactive state at both rail extremes is read from its grid minimum and maximum. The process floor is the negative-control hook: the regulated bias sits one gate-source voltage below the rail and follows the MOS corners, and must collapse to zero when the selftest forces every family to typical.",
+      "min_spread_pct_by_axis": {
+        "process": 0.1
+      }
+    }
+  },
+  "evidence": {
+    "notes": [
+      "Setting axis: R_set nominal 100 kOhm to 1 kOhm, 17 values eight per decade; I_set is the nominal 1.0 V reference across the nominal resistor (record 0002), so the limit rises one-for-one with the setting (record 0008).",
+      "The margin is graded at the sampled settings only. Between neighbours it is bounded from the circuit's behaviour where the sampled supply current is monotone in the setting, and reported as unverified where it is not (summarize.py, this experiment's per-point table).",
+      "The one-shot latch has a metastable DC solution that a DC solver reaches as readily as either stable state (observed at two settings on the first bring-up), and .ic does not hold a node through an op. Each deck therefore solves twice: CSET held at VDD, which makes the block's own timer comparator demand reset, then CSET released to 0 V, the level the closed reset switch holds it at. The second solution is the inactive state a power-up leaves (design/README.md); the FLAG check confirms it.",
+      "ileak is the sensing junction's own current. With ngspice's default gmin the per-junction floor current (gmin x V, a few pA here) is indistinguishable from leakage at the cold slices; at 125 C the modelled leakage stands above it."
+    ]
+  }
+}
