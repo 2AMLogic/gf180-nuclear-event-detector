@@ -70,7 +70,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import HARNESS_VERSION
+from . import HARNESS_VERSION, selftest_summary
 from . import toolchain as toolchain_mod
 from .fleet import FleetError, fleet_lines, run_grid_fleet
 from .corners import (
@@ -236,7 +236,7 @@ def _supersedes_ok(tb, supersedes: str) -> bool:
 
 
 def _toolchain_preflight(
-    pdk, allow_drift: bool, warn_on_override: bool = False
+    pdk, allow_drift: bool, warn_on_override: bool = False, *, batch: bool = False
 ) -> "int | tuple[str, dict]":
     """Shared pin preflight for ``run`` and ``selftest``.
 
@@ -248,7 +248,7 @@ def _toolchain_preflight(
     commands with no saved Environment section to record it in).
     """
     try:
-        ngspice = ngspice_version()
+        ngspice = "worker pending" if batch else ngspice_version()
     except NgspiceMissing as exc:
         print(str(exc), file=sys.stderr)
         return 1
@@ -260,7 +260,10 @@ def _toolchain_preflight(
               "Fix sim/toolchain.json (or remove the bad key); nothing was simulated.",
               file=sys.stderr)
         return 1
-    drifts = toolchain_mod.check(pdk.version, ngspice, sys.version.split()[0], pins)
+    host_pins = dict(pins)
+    if batch:
+        host_pins.pop("ngspice_min_major", None)
+    drifts = toolchain_mod.check(pdk.version, ngspice, sys.version.split()[0], host_pins)
     if drifts and not allow_drift:
         print(toolchain_mod.format_drifts(drifts), file=sys.stderr)
         return 3
@@ -297,13 +300,15 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
         run = run_grid_fleet(
             tb, pdk, points, workdir, log_dir=log_dir, deck_prefix=deck_prefix,
             timeout_s=args.unit_timeout, capacity_wait_s=args.capacity_wait,
-            max_workers=args.max_workers,
+            max_workers=args.max_workers, allow_drift=args.allow_toolchain_drift,
         )
     except FleetError as exc:
         return None, exc
     p = run.provenance
     print(f"fleet: job {p.get('job_id')} on {p.get('instance_type')}: worker "
           f"{p.get('engine_version')}, worker PDK stamp {p.get('worker_pdk_stamp_text')}")
+    for drift in p["toolchain"]["drift"]:
+        print(f"warning: allowed worker toolchain drift: {drift}", file=sys.stderr)
     return run.results, run
 
 
@@ -315,7 +320,7 @@ def _fleet_failure(exc: FleetError) -> int:
         return EXIT_FLEET_CAPACITY
     print(f"error: the grid did not run on the batch fleet ({exc.code}): {exc}",
           file=sys.stderr)
-    return 1
+    return 3 if exc.code == "toolchain_drift" else 1
 
 
 def _load_summarizer(tb):
@@ -354,7 +359,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if pdk is None:
         return 1
 
-    pre = _toolchain_preflight(pdk, args.allow_toolchain_drift)
+    pre = _toolchain_preflight(pdk, args.allow_toolchain_drift, batch=args.backend == "batch")
     if isinstance(pre, int):
         return pre
     ngspice, tc_summary = pre
@@ -425,7 +430,6 @@ def cmd_run(args: argparse.Namespace) -> int:
     if rc is None:
         mark_incomplete(bundle, "record could not be written (see stderr of that run)")
         return 1
-    finalize_bundle(bundle)
     return rc
 
 
@@ -467,6 +471,8 @@ def _simulate_and_record(
     wall_seconds = (_dt.datetime.now(_dt.timezone.utc) - started).total_seconds()
     # The engine that simulated the points: the worker's, on the fleet.
     engine = fleet.provenance["engine_version"] if fleet is not None else ngspice
+    if fleet is not None:
+        tc_summary = fleet.provenance["toolchain"]
     record = build_record(
         tb, pdk, points, results, engine, SIM_DIR.parent, record_id,
         started.isoformat(), wall_seconds, claim=args.claim or tb.claim,
@@ -495,6 +501,8 @@ def _simulate_and_record(
     try:
         write_netlist_snapshot(tb, tb.experiment_dir, record_id)
         path = write_record(record, tb.experiment_dir)
+        if log_dir is not None:
+            finalize_bundle(log_dir)
     except RecordExists as exc:
         print(f"error: {exc}", file=sys.stderr)
         return None
@@ -609,7 +617,9 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         return 1
 
     # Same pin preflight as `run`, before any workspace or grid launch.
-    pre = _toolchain_preflight(pdk, args.allow_toolchain_drift, warn_on_override=True)
+    pre = _toolchain_preflight(
+        pdk, args.allow_toolchain_drift, warn_on_override=True, batch=args.backend == "batch"
+    )
     if isinstance(pre, int):
         return pre
 
@@ -639,12 +649,12 @@ def cmd_selftest(args: argparse.Namespace) -> int:
             )
         return run_grid(tb, pdk, grid_points, workdir / name, jobs=args.jobs), None
 
-    normal_results, normal_failure = _grid(normal_points, "normal")
+    normal_results, normal_fleet = _grid(normal_points, "normal")
     if normal_results is None:
-        return _fleet_failure(normal_failure)
-    sabotaged_results, sabotaged_failure = _grid(sabotaged_points, "sabotaged")
+        return _fleet_failure(normal_fleet)
+    sabotaged_results, sabotaged_fleet = _grid(sabotaged_points, "sabotaged")
     if sabotaged_results is None:
-        return _fleet_failure(sabotaged_failure)
+        return _fleet_failure(sabotaged_fleet)
 
     # One evaluation of each finished grid -- the same analyze_grid a
     # recorded run reads. The completeness check, the sensitivity verdict
@@ -711,6 +721,12 @@ def cmd_selftest(args: argparse.Namespace) -> int:
             print(f"FAIL: normal run misses its own process floor — "
                   f"{describe_failure(failure)}", file=sys.stderr)
             return 1
+        for name in floor_names:
+            stats = sabotaged_sensitivity[name]["process"]
+            if stats["undefined_slices"] or stats["max_pct"] is None:
+                print(f"FAIL: sabotaged process spread for {name} is undefined",
+                      file=sys.stderr)
+                return 1
         sabotaged_floors = _axis_floor_failures(sabotaged_analysis)
         unbroken = [
             name for name in floor_names
@@ -721,6 +737,11 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                   f"{', '.join(unbroken)} — that family's corner sections are "
                   f"not taking effect", file=sys.stderr)
             return 1
+    evidence = selftest_summary.render(
+        workdir, tb, normal_analysis, sabotaged_analysis,
+        (("Normal", normal_fleet), ("Sabotaged", sabotaged_fleet)),
+    )
+    (workdir / selftest_summary.FILENAME).write_text(evidence)
     print("ok: corner switching demonstrably changes the simulated result")
     return 0
 

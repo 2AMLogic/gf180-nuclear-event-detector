@@ -5,10 +5,9 @@
     python3 sim/tb_standby/generate.py --check    exit 0 if current, 1 if stale
 
 The bench embeds the derived detector subcircuit (sim/bench_common.py) once
-per programmed setting and solves one DC operating point per PVT grid point
-with every setting simulated side by side, so the setting axis costs no extra
-simulation. Inactive means record 0008's definition: no photocurrent, TEST
-at zero and FLAG released, with the one-shot latch started from its reset
+per programmed setting. Every PVT deck checks the inactive state of those
+instances side by side after a transient settling window. Record 0008 defines
+inactive as zero photocurrent, TEST at zero and FLAG released, with the one-shot latch started from its reset
 state (``.ic``) the way a power-up leaves it. The record 0004 output fixture
 hangs on FLAG.
 
@@ -35,11 +34,11 @@ ISET_MIN_UA = 10.0
 R_MAX_OHMS = 1e5      # 100 kOhm sets 10 uA
 R_MIN_OHMS = 1e3      # 1 kOhm sets 1 mA
 
-#: Both endpoints of the active range plus 15 interior settings, log-spaced
-#: eight points per decade: fine enough to sit next to every bias transition
-#: a setting can switch.
-SETTINGS = 17
-PER_DECADE = 8
+# The original 17-point sweep found its minimum at 1 kOhm on every PVT
+# point and a >1 mV SENSE shift between 56.2k and 42.2k on 18 points.
+# Bisect each of those intervals twice in log(R), retaining every old sample.
+COARSE_INTERVALS = 16
+REFINE_INTERVALS = {2, 15}
 
 #: Record 0004's output fixture: the pull-up on the supply side of the
 #: ammeter, so the measured supply current is the block's own.
@@ -66,8 +65,11 @@ def setting_table() -> list[tuple[str, float, float]]:
     """
     out = []
     decades = math.log10(R_MAX_OHMS / R_MIN_OHMS)
-    for k in range(SETTINGS):
-        text = _fmt_res(R_MAX_OHMS / 10 ** (k * decades / (SETTINGS - 1)))
+    positions = [float(k) for k in range(COARSE_INTERVALS + 1)]
+    for k in REFINE_INTERVALS:
+        positions.extend(k + step / 4 for step in (1, 2, 3))
+    for k in sorted(positions):
+        text = _fmt_res(R_MAX_OHMS / 10 ** (k * decades / COARSE_INTERVALS))
         rounded = float(text.rstrip("k")) * (1000.0 if text.endswith("k") else 1.0)
         out.append((text, rounded, 1.0 / rounded * 1e6))
     return out
@@ -79,72 +81,86 @@ def _tag(iset: float) -> str:
 
 
 def measures() -> dict[str, str]:
-    """Measurement name -> ngspice expression, per setting. Currents in uA.
-
-    ``margin`` is record 0008's signed margin, ``B + (I_set - I_set,min) -
-    I_VDD``, evaluated in the simulator so the manifest's ``min: 0`` is the
-    row's own "a negative margin fails".
-    """
+    """Read final samples and retain excursions over the settling window."""
     out: dict[str, str] = {}
-
-    def end(expr: str) -> str:  # the last time point of expr
-        return f"{expr}[length({expr})-1]"
-
     for i, (_text, _ohms, iset) in enumerate(setting_table()):
         t = _tag(iset)
-        out[f"ivdd_{t}"] = f"{end(f'i(vv{i})')}*1e6"
-        out[f"ileak_{t}"] = f"op1.ileak{i}*1e6"
-        out[f"vsense_{t}"] = end(f"v(sense{i})")
-        out[f"vsenser_{t}"] = f"{end(f'v(sense{i})')}/{end(f'v(vdd{i})')}"
-        out[f"vflagr_{t}"] = f"{end(f'v(flag{i})')}/{end(f'v(vdd{i})')}"
-        out[f"margin_{t}"] = (
-            f"{BUDGET_UA:g} + ({iset:.6g} - {ISET_MIN_UA:g}) - {end(f'i(vv{i})')}*1e6"
+        out[f"ivdd_{t}"] = f"ivddend{i}*1e6"
+        out[f"ileak_{t}"] = f"-leakend{i}*1e6"
+        out[f"vsense_{t}"] = f"senseend{i}"
+        out[f"vrset_{t}"] = f"rsetend{i}"
+        out[f"vsenser_{t}"] = f"senseend{i}/vddend{i}"
+        out[f"vflagr_{t}"] = f"flaglow{i}/vddend{i}"
+        out[f"ipp_ua_{t}"] = f"ipp{i}*1e6"
+        out[f"vpp_mv_{t}"] = f"vspan{i}*1e3"
+        out[f"settled_{t}"] = f"settled{i}"
+        out[f"margin_{t}"] = f"margin{i}"
+        out[f"budgetmiss_{t}"] = (
+            f"(settled{i} gt 0) and (flaglow{i} ge {VIH_RATIO}*vddend{i}) "
+            f"and (margin{i} lt 0)"
         )
     return out
 
 
-#: The transient that reaches the inactive state: its operating point starts
-#: with every CSET pin at VDD (the block's own timer comparator then demands
-#: reset, which a DC solver cannot refuse), the pin then steps to 0 V and the
-#: circuit relaxes into the inactive state, which is stable.
-T_HOLD = "20n"
-T_EDGE = "1n"
-T_FALL = "21n"
-T_STOP = "1u"
+# Start the DC solve at the low rail. Continue to the requested rail over
+# 200 us so the feedback loops track it before the settling window.
+START_RAIL = 4.5
+T_RAMP_END = "201u"
+T_STOP = "500u"
+WINDOW_START = "450u"
 
 
 def analyses() -> list[str]:
-    """One transient per deck whose settled end is the inactive state.
+    """Start the transient from its DC solution with the latch initialized low.
 
-    A one-shot latch has a metastable DC solution (both cross-coupled nodes
-    at one mid voltage) that a DC solver reaches as readily as either stable
-    state -- observed on the first bring-up at two settings, and again from
-    the reset state itself once the forced reset was released -- and neither
-    ``.ic`` nor ``.nodeset`` holds a node through an ``op`` on this ngspice.
-    So the deck does not end on a DC solve. ``tran`` first finds the
-    operating point with every CSET pin at VDD, where the block's own timer
-    comparator demands reset and the latch is held in it by a device that is
-    hard on; the pin then steps to 0 V, the level the closed reset switch
-    holds it at, and the circuit relaxes for a microsecond. Every current
-    and voltage is read at the last time point, where it has stopped moving;
-    the junction quantities are read from an ``op`` solved first, with the
-    pin still at VDD, where the sense node already sits at its inactive bias.
-    Gear integration (the manifest's ``options``) damps the ringing a stiff
-    loop at the top setting showed under trapezoidal integration on the
-    first bring-up.
+    CSET has only a capacitor to ground. The circuit establishes its own
+    inactive bias. Test peak-to-peak variation over the final 50 us, which
+    catches both continued relaxation and oscillation.
     """
-    return [
-        "op",
-        *(f"let ileak{i} = -@d.x{i}.dsense[id]" for i in range(SETTINGS)),
-        f"tran 0.5n {T_STOP}",
-    ]
+    lines = []
+    table = setting_table()
+    for i in range(len(table)):
+        lines.append(
+            f"save i(vv{i}) v(vdd{i}) v(sense{i}) v(rset{i}) v(flag{i}) "
+            f"v(x{i}.vref) v(cset{i}) @d.x{i}.dsense[id] @d.x{i}.dsense[capcur]"
+        )
+    lines.append(f"tran 0.5u {T_STOP}")
+    window = f"from={WINDOW_START} to={T_STOP}"
+    for i, (_text, _ohms, iset) in enumerate(table):
+        lines.append(f"let leak{i} = @d.x{i}.dsense[id] - @d.x{i}.dsense[capcur]")
+        for name, vector in (("ivdd", f"i(vv{i})"), ("sense", f"v(sense{i})"),
+                             ("rset", f"v(rset{i})"), ("vdd", f"v(vdd{i})"),
+                             ("leak", f"leak{i}")):
+            lines.append(f"let {name}end{i} = {vector}[length({vector})-1]")
+        lines.append(f"meas tran ipp{i} pp i(vv{i}) {window}")
+        spans = []
+        for node in (f"sense{i}", f"rset{i}", f"x{i}.vref", f"cset{i}", f"flag{i}"):
+            span = "span" + node.replace(".", "")
+            lines.append(f"meas tran {span} pp v({node}) {window}")
+            spans.append(span)
+        lines.append(f"let vspan{i} = {spans[0]}")
+        for span in spans[1:]:
+            lines.append(f"let vspan{i} = (vspan{i} gt {span}) ? vspan{i} : {span}")
+        lines.extend([
+            f"let settled{i} = (ipp{i} le 0.5u) and (vspan{i} le 1m)",
+            f"meas tran flaglow{i} min v(flag{i}) {window}",
+            f"let margin{i} = {BUDGET_UA:g} + ({iset:.6g} - {ISET_MIN_UA:g}) - ivddend{i}*1e6",
+        ])
+    return lines
 
 
 def checks() -> dict[str, dict]:
     out: dict[str, dict] = {}
     for text, _ohms, iset in setting_table():
         t = _tag(iset)
-        out[f"margin_{t}"] = {
+        out[f"settled_{t}"] = {
+            "description": (
+                f"Initialization at {text}: over the final 50 us I_VDD spans at most "
+                "0.5 uA and SENSE, R_SET, VREF, CSET and FLAG each span at most 1 mV."
+            ),
+            "min": 1,
+        }
+        out[f"budgetmiss_{t}"] = {
             "description": (
                 f"Record 0008 signed margin at R_set {text} (I_set {iset:.4g} uA): "
                 f"{BUDGET_UA:g} uA + (I_set - {ISET_MIN_UA:g} uA) - I_VDD, with I_VDD the "
@@ -152,9 +168,9 @@ def checks() -> dict[str, dict]:
                 "TEST at 0 V, FLAG released) through vv, the ammeter in the supply pin; "
                 "the pull-up hangs on the supply side of it. The junction's dark leakage "
                 "is inside I_VDD by construction and reported separately as ileak. A "
-                "negative margin anywhere on the grid fails the active limit."
+                "negative margin on a settled, released sample sets budgetmiss to 1."
             ),
-            "min": 0,
+            "max": 0,
         }
         out[f"vflagr_{t}"] = {
             "description": (
@@ -206,16 +222,13 @@ def checks() -> dict[str, dict]:
 def fragment(detector: str) -> str:
     lines = bc.header(
         BENCH,
-        "One detector per programmed setting (17 R_set values, 100 kOhm to 1 kOhm), "
+        f"One detector per programmed setting ({len(setting_table())} R_set values, 100 kOhm to 1 kOhm), "
         "all solved in one deck per PVT grid point. Inactive state (record 0008): no "
         "photocurrent, TEST at 0 V, FLAG released into the record 0004 fixture "
         "(10 kOhm to the supply, 10 pF at the pin). The one-shot latch is put into "
-        "its reset state through the block's own reset path: vc holds each CSET pin "
-        "at VDD for the first operating point (the timer comparator then demands "
-        "reset) and the manifest's analyses release it to 0 V -- the level the closed "
-        "reset switch holds the timing node at -- for the second, which is the state "
-        "measured; a DC solver alone reaches the latch's metastable point as readily "
-        "as a stable one. vv is the 0 V ammeter in each supply pin; the pull-up is on "
+        "its reset state by initial conditions on Q and QB. A 10 pF capacitor "
+        "on CSET lets the circuit find its own timer voltage. Measurements check "
+        "settling after releasing the initial conditions. vv is the supply ammeter with the pull-up on "
         "the supply side of it. The harness owns .include/.lib/.temp/.control/.end and "
         "the definitions of vdd_val/vdd_nom/temp_c; this fragment supplies only the "
         "circuit.",
@@ -227,23 +240,23 @@ def fragment(detector: str) -> str:
         lines += [
             "",
             f"* ---- setting {text}: R_set = {text}, nominal I_set = 1.0 V / R_set = {iset:.4g} uA ----",
-            f"vs{i} vsrc{i} 0 {{vdd_val}}",
+            f"vs{i} vsrc{i} 0 PWL(0 {START_RAIL} 1u {START_RAIL} {T_RAMP_END} {{vdd_val}})",
             f"vv{i} vsrc{i} vdd{i} 0",
             f"x{i} vdd{i} 0 sense{i} rset{i} test{i} cset{i} flag{i} {bc.SUBCKT}",
             f"rset{i} rset{i} 0 {text}",
             f"vtest{i} test{i} 0 0",
-            (f"vc{i} cset{i} 0 PWL(0 {{vdd_val}} {T_HOLD} {{vdd_val}} "
-             f"{T_FALL} 0 {T_STOP} 0)"),
+            f"ccset{i} cset{i} 0 10p",
             f"rpu{i} vsrc{i} flag{i} {PULLUP_OHMS}",
             f"cflag{i} flag{i} 0 {FLAG_LOAD}",
         ]
-        ics += [f"v(x{i}.q)=0", f"v(x{i}.qb)={{vdd_val}}"]
-    lines += ["", "* one-shot latch reset in every instance (Q low, FLAG released): the"]
-    lines += ["* start of the solve, beside the vc-driven reset the analyses perform"]
+        ics += [f"v(x{i}.q)=0", f"v(x{i}.qb)={START_RAIL}"]
+    lines += ["", "* Start with Q low and QB high, then let the latch and timer evolve."]
     for directive in (".ic ", ".nodeset "):
         lines.append(directive + " ".join(ics[:6]))
         for start in range(6, len(ics), 6):
             lines.append("+ " + " ".join(ics[start:start + 6]))
+    for i in range(len(setting_table())):
+        lines.append(f".nodeset v(rset{i})=1 v(x{i}.vref)=1 v(sense{i})={START_RAIL - 1:g}")
     lines.append("")
     return "\n".join(lines)
 
@@ -254,16 +267,16 @@ def manifest() -> dict:
         "description": (
             "Standby current (target-spec row 7, record 0008) and the inactive state at "
             "both rail extremes (row 8, record 0007): one detector per programmed "
-            "setting, 17 R_set values log-spaced from 100 kOhm to 1 kOhm (the active "
-            "threshold range of record 0002, both endpoints and 15 interior settings), "
-            "solved in one DC operating point per PVT grid point with no photocurrent, "
+            f"setting, {len(setting_table())} R_set values from 100 kOhm to 1 kOhm (the active "
+            "threshold range of record 0002, including locally refined settings), "
+            "initialized by a DC solve and verified over a settling window with no photocurrent, "
             "TEST at 0 V and FLAG released. Measures total inactive VDD current, the "
             "sensing junction's dark leakage and reverse bias, the FLAG level, and the "
             "signed margin to the active limit at every setting."
         ),
         "claim": (
             "BLOCK CLAIM under verification (rows 7 and 8), graded by this record's "
-            "status: at every setting in the active threshold range and every point of "
+            "status: at every sampled setting in the active threshold range and every point of "
             "the default grid, total inactive VDD current including sensing-junction "
             "dark leakage is at most 500 uA + (I_set - 10 uA); FLAG is released (at or "
             "above 0.7 x VDD) and the junction reverse-biased (0 < V(SENSE) <= VDD), at "
@@ -287,22 +300,21 @@ def manifest() -> dict:
         "checks": checks(),
         "evidence": {
             "notes": [
-                "Setting axis: R_set nominal 100 kOhm to 1 kOhm, 17 values eight per "
-                "decade; I_set is the nominal 1.0 V reference across the nominal "
-                "resistor (record 0002), so the limit rises one-for-one with the "
-                "setting (record 0008).",
-                "The margin is graded at the sampled settings only. Between neighbours "
-                "it is bounded from the circuit's behaviour where the sampled supply "
-                "current is monotone in the setting, and reported as unverified where "
-                "it is not (summarize.py, this experiment's per-point table).",
-                "The one-shot latch has a metastable DC solution that a DC solver reaches "
-                "as readily as either stable state (observed at two settings on the first "
-                "bring-up), and .ic does not hold a node through an op. Each deck therefore "
-                "solves twice: CSET held at VDD, which makes the block's own timer "
-                "comparator demand reset, then CSET released to 0 V, the level the closed "
-                "reset switch holds it at. The second solution is the inactive state a "
-                "power-up leaves (design/README.md); the FLAG check confirms it.",
-                "ileak is the sensing junction's own current. With ngspice's default "
+                "The 17 original settings are retained. Three logarithmic interior settings "
+                "refine each of the 56.2k to 42.2k and 1.33k to 1k intervals, around "
+                "the observed bias change and the smallest sampled margin, respectively.",
+                "Each open interval between measured settings remains unverified. "
+                "There is no established upper bound on its interior supply current.",
+                "With TEST inactive and zero photocurrent, the transient starts from a DC "
+                "solve at the 4.5 V rail with the latch initialized in reset. The supply "
+                "ramps to the requested point between 1 us and 201 us, then remains "
+                "constant to 500 us. A settled, released point "
+                "can be graded for budget. Raw endpoint margins from other samples "
+                "are diagnostic only. The final 50 us allow at most 1 mV peak-to-peak "
+                "node variation and 0.5 uA supply-current variation (0.1% of the "
+                "minimum budget). The FLAG minimum must also meet its release threshold.",
+                "ileak reports the sensing junction's conduction current after subtracting "
+                "its displacement current. With ngspice's default "
                 "gmin the per-junction floor current (gmin x V, a few pA here) is "
                 "indistinguishable from leakage at the cold slices; at 125 C the "
                 "modelled leakage stands above it.",

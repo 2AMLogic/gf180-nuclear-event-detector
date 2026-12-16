@@ -1,22 +1,4 @@
-"""Per-point standby-margin table appended to a tb_standby record.
-
-The experiment's ``summarize.py`` hook (sim/harness/cli.py,
-``_load_summarizer``): ``summarize(record, results, tb)`` returns the
-Markdown lines the harness appends to the record's Evidence section, computed
-from the same results the record's verdict was read from.
-
-For every grid point it shows the smallest sampled margin, the setting it
-occurs at, the measured supply current and the active limit there, and a
-bound on the margin between sampled settings. Record 0008 asks for the
-margin to be bounded between samples from the circuit's behaviour and for
-what cannot be resolved to be reported as unverified, so the bound relies on
-one stated property: where the sampled supply current does not decrease from
-one setting to the next, the current between them is taken as at most the
-upper sample's, and since the limit rises linearly with the setting, the
-margin anywhere in that interval is at least ``limit(lower) - I_VDD(upper)``.
-An interval whose samples show a decrease is not bounded this way and is
-counted as unverified. Electrical terms only (record 0010).
-"""
+"""Report standby margin only for settled, released samples (record 0008)."""
 
 from __future__ import annotations
 
@@ -30,69 +12,55 @@ generate = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(generate)
 
 
-def _limit(iset: float) -> float:
-    return generate.BUDGET_UA + (iset - generate.ISET_MIN_UA)
-
-
 def summarize(record: dict, results: list, tb) -> list[str]:
     table = generate.setting_table()
+    intervals = len(table) - 1
     lines = [
         "",
         "### Standby margin at every grid point (record 0008)",
         "",
-        "Minimum sampled margin with its setting, the measured supply current and the",
-        "active limit there; the interval bound is the smallest margin the sampling",
-        "resolution leaves possible between two neighbouring settings under the stated",
-        "monotonicity reading, and the last column counts the intervals it could not",
-        "bound (unverified). Currents in uA.",
+        "Each row gives the smallest margin among settled settings with FLAG released. "
+        "The initialization column lists excluded R_set values. Currents are in uA.",
         "",
-        "| Point | Min margin | at R_set | I_set | Limit | I_VDD | Interval bound | Unverified |",
+        "| Point | Min margin | R_set | I_set | Limit | I_VDD | Initialization or FLAG failure | "
+        "Unverified intervals |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    worst_point = None
-    worst_bound = None
-    unverified_total = 0
+    worst = None
     for r in results:
+        row = f"| `{r.point.corner_id}`"
         if r.status != "ok":
-            lines.append(f"| `{r.point.corner_id}` | {r.status} | - | - | - | - | - | - |")
+            lines.append(f"{row} | - | - | - | - | - | {r.status} | {intervals} |")
             continue
+        valid = []
+        excluded = []
         m = r.measurements
-        ivdd = [m[f"ivdd_{generate._tag(iset)}"] for _text, _ohms, iset in table]
-        margins = [m[f"margin_{generate._tag(iset)}"] for _text, _ohms, iset in table]
-        k = min(range(len(table)), key=lambda i: margins[i])
-        text, _ohms, iset = table[k]
-        if worst_point is None or margins[k] < worst_point[0]:
-            worst_point = (margins[k], r.point.corner_id, text)
-        bound = None
-        unverified = 0
-        for i in range(len(table) - 1):
-            if ivdd[i] <= ivdd[i + 1]:
-                b = _limit(table[i][2]) - ivdd[i + 1]
-                bound = b if bound is None else min(bound, b)
+        for text, _, iset in table:
+            tag = generate._tag(iset)
+            if not m[f"settled_{tag}"]:
+                excluded.append(f"{text} unsettled")
+            elif m[f"vflagr_{tag}"] < generate.VIH_RATIO:
+                excluded.append(f"{text} FLAG low")
             else:
-                unverified += 1
-        unverified_total += unverified
-        if bound is not None and (worst_bound is None or bound < worst_bound[0]):
-            worst_bound = (bound, r.point.corner_id)
-        lines.append(
-            f"| `{r.point.corner_id}` | {margins[k]:.1f} | {text} | {iset:.1f} | "
-            f"{_limit(iset):.1f} | {ivdd[k]:.1f} | "
-            + (f"{bound:.1f}" if bound is not None else "n/a")
-            + f" | {unverified} |"
-        )
-    lines.append("")
-    if worst_point is not None:
-        lines.append(
-            f"- **Worst sampled setting and grid point**: margin {worst_point[0]:.1f} uA at "
-            f"R_set {worst_point[2]} on `{worst_point[1]}`."
-        )
-    if worst_bound is not None:
-        lines.append(
-            f"- **Smallest interval bound on the grid**: {worst_bound[0]:.1f} uA on "
-            f"`{worst_bound[1]}`."
-        )
-    lines.append(
-        f"- **Unverified intervals**: {unverified_total} setting interval(s) across the grid "
-        "showed a non-monotone sampled current and carry no between-sample bound."
-    )
+                valid.append((m[f"margin_{tag}"], text, iset, m[f"ivdd_{tag}"]))
+        if valid:
+            margin, text, iset, ivdd = min(valid)
+            limit = generate.BUDGET_UA + iset - generate.ISET_MIN_UA
+            row += f" | {margin:.1f} | {text} | {iset:.1f} | {limit:.1f} | {ivdd:.1f}"
+            if worst is None or margin < worst[0]:
+                worst = (margin, text, r.point.corner_id)
+        else:
+            row += " | - | - | - | - | -"
+        lines.append(f"{row} | {', '.join(excluded) or 'none'} | {intervals} |")
+    if worst is not None:
+        lines.extend(["", f"Worst settled margin {worst[0]:.1f} uA at R_set {worst[1]} "
+                      f"on `{worst[2]}`."])
+    lines.extend([
+        "",
+        f"All {intervals} open intervals at each point are unverified "
+        f"({intervals * len(results)} in this grid). "
+        "Endpoint measurements do not bound an interior current peak. "
+        "The refined sweep retains the original samples and adds three interior "
+        "settings near the prior minimum and three near the observed bias change.",
+    ])
     return lines

@@ -74,8 +74,10 @@ Design testbenches follow the same `<slug>/testbench/tb.json` + fragment
 convention and are generated (next section):
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
-  current at 17 `R_set` settings across the active threshold range, with the
-  signed margin to the active limit at every setting.
+  current at 23 `R_set` settings. The bench checks settling over its final
+  50 µs and grades the budget at settled settings with FLAG released. It
+  refines the original sweep near the smallest margin and a bias transition.
+  Every interval between samples is unverified.
 - `tb_sense_bias/` — row 1 (record 0001): the junction's quiescent reverse
   bias and capacitance, and the modelled photocurrent pulse (three peaks of
   the threshold range, both ends of the rise and decay ranges) measured at
@@ -116,8 +118,8 @@ whole grid as one `klt sim` deck-list job on the SPICE batch fleet, then
 judges each returned unit by the same rule as a local point:
 
 ```bash
-python3 -m sim.harness.cli run sim/tb_standby --backend batch
-python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff
+python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
 ```
 
 Only the targets the worker must resolve itself are made portable -- the PDK
@@ -125,9 +127,10 @@ Only the targets the worker must resolve itself are made portable -- the PDK
 fragment's path becomes `frozen/<name>`; anything else is refused before
 upload, and the report's per-unit deck digest is checked against the retained
 deck. A record from a fleet run names the job, the instance, the worker's
-engine and its PDK stamp: the stamp must equal the revision the harness
-resolved locally (held to `sim/toolchain.json` by the pin preflight) and be
-the image stamp, or nothing is recorded. `klt sim`'s own `--require-pdk-match`
+engine and its PDK stamp. The stamp must cover the executed models and match
+the locally resolved PDK revision. Both batch commands check the worker's
+engine against the ngspice pin. An explicit drift override records the
+version discrepancy. `klt sim`'s own `--require-pdk-match`
 is not used, because a deck-list unit that includes a file of its own is
 reported not comparable under it. `--capacity-wait` (default 600 s) bounds a
 launch refused for capacity; a refusal is transient (exit 4) and never falls
@@ -142,11 +145,19 @@ From the repository root with the pinned ngspice and PDK (`sim/toolchain.json`,
 
 ```bash
 python3 sim/tb_standby/generate.py --check && python3 sim/tb_sense_bias/generate.py --check
-python3 -m sim.harness.cli selftest sim/tb_standby --backend batch
-python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff
-python3 -m sim.harness.cli run sim/tb_standby --backend batch
-python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch
+python3 -m sim.harness.cli selftest sim/tb_standby --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch --max-workers 8 --unit-timeout 1200
 ```
+
+The commands above use the eight workers, 1,200-second unit timeout and
+two-corner negative controls from the original runs. For a correction, append
+`--supersedes 20261216-014222-8d697b7` to each `run` command. A successful
+`selftest` saves `selftest-result.md` in the printed workspace. Use
+`python3 -m sim.harness.selftest_summary <workspace>` to print it for the
+new record's companion. Older workspaces without this validated result
+require a fresh selftest.
 
 `run` mints a new append-only record under `<bench>/records/` and exits with
 the record's verdict (0 for `pass` or `characterized`, 1 for `fail` or

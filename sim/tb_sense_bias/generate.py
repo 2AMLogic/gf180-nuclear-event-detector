@@ -41,7 +41,7 @@ SHAPES = (
     ("s3", "1n", "1u"),
 )
 
-#: Record 0004's output fixture, and the timing pin handled as in tb_standby.
+#: Record 0004's output fixture, and the active reset used before each pulse.
 PULLUP_OHMS = "10k"
 FLAG_LOAD = "10p"
 T_HOLD = "20n"
@@ -50,6 +50,7 @@ T_FALL = "21n"
 #: Onset of every photocurrent pulse, after the reset release has settled,
 #: and the end of the observation: onset plus three decay time constants of
 #: the slowest shape, by which 95 % of its charge has been delivered.
+T_BASELINE = "299.999n"  # 1 ps before onset; also a PWL breakpoint
 T_ONSET = "300n"
 T_WINDOW = "3u"
 T_STOP = "3.3u"   # T_ONSET + T_WINDOW
@@ -93,40 +94,49 @@ def analyses() -> list[str]:
         ]
     lines.append("save " + " ".join(saved))
     lines.append(f"tran 1n {T_STOP}")
-    lines += [
-        f"let q{i} = integ(i(vph{i}))" for i in range(len(instances()))
-    ]
-    lines += [
-        f"let qm{i} = integ(@m.x{i}.xmpin.m0[id] - @m.x{i}.xmpin.m0[id][0])"
-        for i in range(len(instances()))
-    ]
+    for i in range(len(instances())):
+        lines.extend(pulse_measurements(i))
     return lines
+
+
+def pulse_measurements(i: int) -> list[str]:
+    """Windowed extrema and integrals on the original adaptive time grid."""
+    window = f"from={T_ONSET} to={T_STOP}"
+    return [
+        f"let mirror{i} = @m.x{i}.xmpin.m0[id]",
+        f"meas tran baseline{i} find mirror{i} at={T_BASELINE}",
+        f"let excess{i} = mirror{i} - baseline{i}",
+        f"meas tran photopeak{i} max i(vph{i}) {window}",
+        f"meas tran mirrorpeak{i} max mirror{i} {window}",
+        f"meas tran qphoto{i} integ i(vph{i}) {window}",
+        f"meas tran qmirror{i} integ excess{i} {window}",
+        f"meas tran senselo{i} min v(sense{i}) {window}",
+        f"meas tran sensehi{i} max v(sense{i}) {window}",
+        f"meas tran cmpphi{i} max v(x{i}.cmpp) {window}",
+        f"meas tran cmpnlo{i} min v(x{i}.cmpn) {window}",
+        f"meas tran trighi{i} max v(x{i}.trig) {window}",
+        f"meas tran flaglo{i} min v(flag{i}) {window}",
+    ]
 
 
 def measures() -> dict[str, str]:
     out: dict[str, str] = {}
-
-    def end(expr: str) -> str:  # the last time point of expr
-        return f"{expr}[length({expr})-1]"
-
-    for i, (tag, _pt, _pk, _rs, _sg, _tr, _td) in enumerate(instances()):
-        mir = f"@m.x{i}.xmpin.m0[id]"
-        ph = f"i(vph{i})"
+    for i, (tag, *_) in enumerate(instances()):
         out[f"vsense_{tag}"] = f"op1.vs{i}"
         out[f"vsenser_{tag}"] = f"op1.vsr{i}"
         out[f"cj_{tag}"] = f"op1.cj{i}*1e12"
-        out[f"ipk_{tag}"] = f"vecmax({ph})*1e6"
-        out[f"impk_{tag}"] = f"vecmax({mir})*1e6"
-        out[f"tpk_{tag}"] = f"vecmax({mir})/vecmax({ph})"
-        out[f"qph_{tag}"] = f"{end(f'q{i}')}*1e15"
-        out[f"qmir_{tag}"] = f"{end(f'qm{i}')}*1e15"
-        out[f"tq_{tag}"] = f"{end(f'qm{i}')}/{end(f'q{i}')}"
-        out[f"vmin_{tag}"] = f"vecmin(v(sense{i}))"
-        out[f"vmaxr_{tag}"] = f"vecmax(v(sense{i}))/v(vdd{i})[0]"
-        out[f"cmpp_{tag}"] = f"vecmax(v(x{i}.cmpp))"
-        out[f"cmpn_{tag}"] = f"vecmin(v(x{i}.cmpn))"
-        out[f"trig_{tag}"] = f"vecmax(v(x{i}.trig))"
-        out[f"flagr_{tag}"] = f"vecmin(v(flag{i}))/v(vdd{i})[0]"
+        out[f"ipk_{tag}"] = f"photopeak{i}*1e6"
+        out[f"impk_{tag}"] = f"mirrorpeak{i}*1e6"
+        out[f"tpk_{tag}"] = f"mirrorpeak{i}/photopeak{i}"
+        out[f"qph_{tag}"] = f"qphoto{i}*1e15"
+        out[f"qmir_{tag}"] = f"qmirror{i}*1e15"
+        out[f"tq_{tag}"] = f"qmirror{i}/qphoto{i}"
+        out[f"vmin_{tag}"] = f"senselo{i}"
+        out[f"vmaxr_{tag}"] = f"sensehi{i}/v(vdd{i})[0]"
+        out[f"cmpp_{tag}"] = f"cmpphi{i}"
+        out[f"cmpn_{tag}"] = f"cmpnlo{i}"
+        out[f"trig_{tag}"] = f"trighi{i}"
+        out[f"flagr_{tag}"] = f"flaglo{i}/v(vdd{i})[0]"
     return out
 
 
@@ -213,7 +223,7 @@ def fragment(detector: str) -> str:
         "after onset, scaled to the requested peak; vph is the 0 V ammeter in that "
         "path. vc puts the one-shot latch into reset through the block's own timer "
         "comparator for the operating point and the first 20 ns, then releases the "
-        "timing pin (see tb_standby). FLAG carries the record 0004 fixture. The harness "
+        "timing pin. FLAG carries the record 0004 fixture. The harness "
         "owns .include/.lib/.temp/.control/.end and the definitions of "
         "vdd_val/vdd_nom/temp_c; this fragment supplies only the circuit.",
         detector,
@@ -235,7 +245,7 @@ def fragment(detector: str) -> str:
             f"bph{i} ph{i} 0 I='time<t0 ? 0 : ipk{i}/kk{i}*(exp(-(time-t0)/td{i})-exp(-(time-t0)/tr{i}))'",
             f"rset{i} rset{i} 0 {rset}",
             f"vtest{i} test{i} 0 0",
-            f"vc{i} cset{i} 0 PWL(0 {{vdd_val}} {T_HOLD} {{vdd_val}} {T_FALL} 0 {T_STOP} 0)",
+            f"vc{i} cset{i} 0 PWL(0 {{vdd_val}} {T_HOLD} {{vdd_val}} {T_FALL} 0 {T_BASELINE} 0 {T_ONSET} 0 {T_STOP} 0)",
             f"rpu{i} vsrc{i} flag{i} {PULLUP_OHMS}",
             f"cflag{i} flag{i} 0 {FLAG_LOAD}",
         ]
@@ -297,7 +307,7 @@ def manifest() -> dict:
                 f"Observation window: onset to {T_WINDOW} later (three decay time constants "
                 "of the slowest shape; 95 % of its charge). Both charges in the transfer "
                 "criterion are integrated over the same window from the simulated "
-                "waveforms.",
+                "waveforms. The mirror baseline is sampled 1 ps before onset.",
                 "The one-shot latch is put into reset through the block's own path before "
                 "the pulse (CSET held at VDD, then released to 0 V); the timing pin stays "
                 "at 0 V, so a latch set by the pulse does not time out inside the window.",

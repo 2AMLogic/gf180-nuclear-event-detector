@@ -5,7 +5,7 @@
 *     (gf180_nuclear_event_detector, embedded verbatim below) plus this bench's stimulus;
 * python3 sim/tb_sense_bias/generate.py --check fails when this file is stale.
 *
-* One detector per pulse in the sweep (3 peaks of the active threshold range x 4 pulse shapes), all simulated in one deck per PVT grid point. Each instance is programmed by its own R_set and driven at its SENSE pin by record 0001's photocurrent model: bph, a current source in parallel with the sensing junction, positive from SENSE to ground, exp(-t/tau_decay) - exp(-t/tau_rise) after onset, scaled to the requested peak; vph is the 0 V ammeter in that path. vc puts the one-shot latch into reset through the block's own timer comparator for the operating point and the first 20 ns, then releases the timing pin (see tb_standby). FLAG carries the record 0004 fixture. The harness owns .include/.lib/.temp/.control/.end and the definitions of vdd_val/vdd_nom/temp_c; this fragment supplies only the circuit.
+* One detector per pulse in the sweep (3 peaks of the active threshold range x 4 pulse shapes), all simulated in one deck per PVT grid point. Each instance is programmed by its own R_set and driven at its SENSE pin by record 0001's photocurrent model: bph, a current source in parallel with the sensing junction, positive from SENSE to ground, exp(-t/tau_decay) - exp(-t/tau_rise) after onset, scaled to the requested peak; vph is the 0 V ammeter in that path. vc puts the one-shot latch into reset through the block's own timer comparator for the operating point and the first 20 ns, then releases the timing pin. FLAG carries the record 0004 fixture. The harness owns .include/.lib/.temp/.control/.end and the definitions of vdd_val/vdd_nom/temp_c; this fragment supplies only the circuit.
 *
 * ---------------------------------------------------------------------------
 * gf180_nuclear_event_detector.spice -- GENERATED FILE, do not edit.
@@ -207,7 +207,7 @@ vph0 sense0 ph0 0
 bph0 ph0 0 I='time<t0 ? 0 : ipk0/kk0*(exp(-(time-t0)/td0)-exp(-(time-t0)/tr0))'
 rset0 rset0 0 100k
 vtest0 test0 0 0
-vc0 cset0 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc0 cset0 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu0 vsrc0 flag0 10k
 cflag0 flag0 0 10p
 
@@ -222,7 +222,7 @@ vph1 sense1 ph1 0
 bph1 ph1 0 I='time<t0 ? 0 : ipk1/kk1*(exp(-(time-t0)/td1)-exp(-(time-t0)/tr1))'
 rset1 rset1 0 100k
 vtest1 test1 0 0
-vc1 cset1 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc1 cset1 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu1 vsrc1 flag1 10k
 cflag1 flag1 0 10p
 
@@ -237,7 +237,7 @@ vph2 sense2 ph2 0
 bph2 ph2 0 I='time<t0 ? 0 : ipk2/kk2*(exp(-(time-t0)/td2)-exp(-(time-t0)/tr2))'
 rset2 rset2 0 100k
 vtest2 test2 0 0
-vc2 cset2 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc2 cset2 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu2 vsrc2 flag2 10k
 cflag2 flag2 0 10p
 
@@ -252,7 +252,7 @@ vph3 sense3 ph3 0
 bph3 ph3 0 I='time<t0 ? 0 : ipk3/kk3*(exp(-(time-t0)/td3)-exp(-(time-t0)/tr3))'
 rset3 rset3 0 100k
 vtest3 test3 0 0
-vc3 cset3 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc3 cset3 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu3 vsrc3 flag3 10k
 cflag3 flag3 0 10p
 
@@ -267,7 +267,7 @@ vph4 sense4 ph4 0
 bph4 ph4 0 I='time<t0 ? 0 : ipk4/kk4*(exp(-(time-t0)/td4)-exp(-(time-t0)/tr4))'
 rset4 rset4 0 10k
 vtest4 test4 0 0
-vc4 cset4 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc4 cset4 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu4 vsrc4 flag4 10k
 cflag4 flag4 0 10p
 
@@ -282,7 +282,7 @@ vph5 sense5 ph5 0
 bph5 ph5 0 I='time<t0 ? 0 : ipk5/kk5*(exp(-(time-t0)/td5)-exp(-(time-t0)/tr5))'
 rset5 rset5 0 10k
 vtest5 test5 0 0
-vc5 cset5 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc5 cset5 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu5 vsrc5 flag5 10k
 cflag5 flag5 0 10p
 
@@ -297,7 +297,7 @@ vph6 sense6 ph6 0
 bph6 ph6 0 I='time<t0 ? 0 : ipk6/kk6*(exp(-(time-t0)/td6)-exp(-(time-t0)/tr6))'
 rset6 rset6 0 10k
 vtest6 test6 0 0
-vc6 cset6 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc6 cset6 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu6 vsrc6 flag6 10k
 cflag6 flag6 0 10p
 
@@ -312,7 +312,7 @@ vph7 sense7 ph7 0
 bph7 ph7 0 I='time<t0 ? 0 : ipk7/kk7*(exp(-(time-t0)/td7)-exp(-(time-t0)/tr7))'
 rset7 rset7 0 10k
 vtest7 test7 0 0
-vc7 cset7 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc7 cset7 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu7 vsrc7 flag7 10k
 cflag7 flag7 0 10p
 
@@ -327,7 +327,7 @@ vph8 sense8 ph8 0
 bph8 ph8 0 I='time<t0 ? 0 : ipk8/kk8*(exp(-(time-t0)/td8)-exp(-(time-t0)/tr8))'
 rset8 rset8 0 1k
 vtest8 test8 0 0
-vc8 cset8 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc8 cset8 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu8 vsrc8 flag8 10k
 cflag8 flag8 0 10p
 
@@ -342,7 +342,7 @@ vph9 sense9 ph9 0
 bph9 ph9 0 I='time<t0 ? 0 : ipk9/kk9*(exp(-(time-t0)/td9)-exp(-(time-t0)/tr9))'
 rset9 rset9 0 1k
 vtest9 test9 0 0
-vc9 cset9 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc9 cset9 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu9 vsrc9 flag9 10k
 cflag9 flag9 0 10p
 
@@ -357,7 +357,7 @@ vph10 sense10 ph10 0
 bph10 ph10 0 I='time<t0 ? 0 : ipk10/kk10*(exp(-(time-t0)/td10)-exp(-(time-t0)/tr10))'
 rset10 rset10 0 1k
 vtest10 test10 0 0
-vc10 cset10 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc10 cset10 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu10 vsrc10 flag10 10k
 cflag10 flag10 0 10p
 
@@ -372,7 +372,7 @@ vph11 sense11 ph11 0
 bph11 ph11 0 I='time<t0 ? 0 : ipk11/kk11*(exp(-(time-t0)/td11)-exp(-(time-t0)/tr11))'
 rset11 rset11 0 1k
 vtest11 test11 0 0
-vc11 cset11 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 3.3u 0)
+vc11 cset11 0 PWL(0 {vdd_val} 20n {vdd_val} 21n 0 299.999n 0 300n 0 3.3u 0)
 rpu11 vsrc11 flag11 10k
 cflag11 flag11 0 10p
 
