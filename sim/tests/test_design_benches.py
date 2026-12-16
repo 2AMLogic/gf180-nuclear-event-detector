@@ -200,7 +200,17 @@ class SenseBiasBench(unittest.TestCase):
         checks = self.gen.checks()
         self.assertEqual(checks["tq_p1000_s0"]["min"], 0.9)
         self.assertNotIn("tpk_p1000_s0", checks)
-        self.assertEqual(checks["vmin_p1000_s0"]["min"], 0.001)
+
+    def test_pulse_minimum_requires_positive_voltage(self):
+        tb = testbench.load(SIM / "tb_sense_bias")
+        names = [f"vmin_{tag}" for tag, *_ in self.gen.instances()]
+        checks = {name: tb.checks[name] for name in names}
+        point = PvtPoint(corner=CORNERS["tt"], temp_c=27, vdd=5)
+        for voltage, passes in ((-0.0005, False), (0, False), (0.0005, True)):
+            with self.subTest(voltage=voltage):
+                result = PointResult(point, status="ok", measurements=dict.fromkeys(names, voltage))
+                failures = report.evaluate_checks(checks, [result], {})
+                self.assertEqual({f["measurement"] for f in failures}, set() if passes else set(names))
 
 
 class FleetDeck(unittest.TestCase):
@@ -309,6 +319,33 @@ class FleetDeck(unittest.TestCase):
                         self.assertRaisesRegex(fleet.FleetError, reason):
                     fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
 
+    def test_unit_output_binds_both_streams_to_the_submitted_unit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outdir = Path(tmp)
+            unit = {"id": "tt", "status": "pass", "stdout": "tt/stdout.bin", "stderr": "tt/stderr.bin"}
+            (outdir / "tt").mkdir()
+            (outdir / "tt/stdout.bin").write_bytes(b"measurement")
+            (outdir / "tt/stderr.bin").write_bytes(b"diagnostic")
+            self.assertEqual(fleet._unit_output(outdir, unit), "measurement\ndiagnostic")
+            for stream in ("stdout", "stderr"):
+                with self.subTest(stream=stream), self.assertRaisesRegex(fleet.FleetError, f"expected {stream}"):
+                    fleet._unit_output(outdir, {**unit, stream: f"ff/{stream}.bin"})
+            (outdir / "tt/stderr.bin").unlink()
+            with self.assertRaisesRegex(fleet.FleetError, "missing collected stderr"):
+                fleet._unit_output(outdir, unit)
+
+    def test_unit_files_must_resolve_to_their_own_collection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outdir = Path(tmp)
+            (outdir / "tt").mkdir()
+            (outdir / "ff").symlink_to(outdir / "tt", target_is_directory=True)
+            for name in ("stdout.bin", "stderr.bin", "unit.json"):
+                with self.subTest(file=name), self.assertRaisesRegex(fleet.FleetError, "redirected"):
+                    fleet._unit_file(outdir, "ff", name)
+            (outdir / "tt/stdout.bin").symlink_to("stderr.bin")
+            with self.assertRaisesRegex(fleet.FleetError, "redirected stdout"):
+                fleet._unit_file(outdir, "tt", "stdout.bin")
+
     def test_selftest_keeps_both_sets_of_unit_records(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -406,6 +443,10 @@ class Summaries(unittest.TestCase):
             if kind == "tq":
                 return 0.5 if tag == "p1000_s0" else 1.0
             if kind == "vmin":
+                if tag == "p10_s0":
+                    return 0.0
+                if tag == "p10_s1":
+                    return 0.0005
                 return -0.7 if tag.startswith("p1000") else 3.0
             if kind == "vmaxr":
                 return 1.2 if tag == "p1000_s1" else 0.8
@@ -413,11 +454,13 @@ class Summaries(unittest.TestCase):
                 return 0.78
             return 0.0
 
-        lines = hook.summarize({}, self._results([f"{k}_{t}" for k in (
-            "tq", "vmin", "vmaxr", "vsenser") for t in tags], value), None)
+        results = self._results([f"{k}_{t}" for k in ("tq", "vmin", "vmaxr", "vsenser") for t in tags], value)
+        tb = testbench.load(SIM / "tb_sense_bias")
+        failures = report.evaluate_checks(tb.checks, results, {}, allow_unswept_axes=True)
+        lines = hook.summarize({"checks": {"failures": failures}}, results, tb)
         row = next(ln for ln in lines if ln.startswith("| `tt_27c_5.00v`"))
         self.assertIn("| 0.500 | p1000_s0 | -0.700 | p1000_s0 | 1.200 | p1000_s1 |", row)
-        self.assertIn("| p1000_s0, p1000_s1, p1000_s2, p1000_s3 |", row)
+        self.assertIn("| p10_s0, p1000_s0, p1000_s1, p1000_s2, p1000_s3 |", row)
         self.assertIn("**Lowest sensing-node voltage on the grid**: -0.700 V", "\n".join(lines))
 
 

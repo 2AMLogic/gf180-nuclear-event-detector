@@ -60,10 +60,6 @@ T_STOP = "3.3u"   # T_ONSET + T_WINDOW
 #: window must be supplied through the mirror-input device.
 TRANSFER_MIN = 0.9
 
-#: The junction must stay reverse-biased through a pulse: V(SENSE) never
-#: below this (V).
-SENSE_MIN_V = 0.001
-
 
 def instances() -> list[tuple[str, str, str, str, str, str, str]]:
     """``[(tag, peak tag, peak, R_set, shape tag, tau_rise, tau_decay)]``."""
@@ -159,11 +155,11 @@ def checks() -> dict[str, dict]:
         }
         out[f"vmin_{tag}"] = {
             "description": (
-                f"Through the pulse, {where}: V(SENSE) stays above {SENSE_MIN_V:g} V, so "
+                f"Through the pulse, {where}: V(SENSE) stays above 0 V, so "
                 "the junction is never driven out of reverse bias by the photocurrent "
                 "(record 0001: report the minimum bias)."
             ),
-            "min": SENSE_MIN_V,
+            "min_exclusive": 0,
         }
         out[f"vmaxr_{tag}"] = {
             "description": (
