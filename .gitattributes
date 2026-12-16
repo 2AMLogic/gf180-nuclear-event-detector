@@ -5,3 +5,6 @@
 # fully re-derived by the next resync regardless of which side "wins".
 .loom/install-metadata.json merge=ours
 # END LOOM-MANAGED (merge drivers, #4528)
+
+# The design-source freshness check compares the generated netlist's LF bytes.
+design/gf180_nuclear_event_detector.spice text eol=lf

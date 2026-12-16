@@ -1,0 +1,186 @@
+* ---------------------------------------------------------------------------
+* gf180_nuclear_event_detector.spice -- GENERATED FILE, do not edit.
+* Derived from design/gf180_nuclear_event_detector.sch by python3 design/derive_netlist.py;
+* python3 design/derive_netlist.py --check fails when this file is stale.
+*
+* Device domain: gf180mcuD 6.0 V families.  The testbench owns
+* .include / .lib / .temp / .control / .endc / .end and the model library;
+* this file carries none of them.  Electrical terms only
+* (spec/decisions/0010-claims.md).
+* ---------------------------------------------------------------------------
+.subckt gf180_nuclear_event_detector VDD GND SENSE R_SET TEST CSET FLAG
+*.iopin VDD
+*.iopin GND
+*.iopin SENSE
+*.iopin R_SET
+*.ipin TEST
+*.iopin CSET
+*.opin FLAG
+* --- Sensing junction: Nwell/P-substrate diode, 1024 um^2, cathode at SENSE (record 0001) ---
+DSENSE GND SENSE diode_nw2ps_06v0 area='32u * 32u' pj='2*32u + 2*32u' m=1
+* --- Regulated high-side mirror input (records 0001, 0003) ---
+XMPIN SENSE PG VDD VDD pfet_06v0 w=10u l=1.5u nf=1 m=6
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMPSEN CMPP PG VDD VDD pfet_06v0 w=12u l=1.5u nf=1 m=1
++ ad='int((1+1)/2) * 12u/1 * 0.18u' as='int((1+2)/2) * 12u/1 * 0.18u' pd='2*int((1+1)/2) * (12u/1 + 0.18u)' ps='2*int((1+2)/2) * (12u/1 + 0.18u)' nrd='0.18u / 12u' nrs='0.18u / 12u' sa=0 sb=0 sd=0
+XMSREF NSR NSR VDD VDD pfet_06v0 w=6u l=2u nf=1 m=1
++ ad='int((1+1)/2) * 6u/1 * 0.18u' as='int((1+2)/2) * 6u/1 * 0.18u' pd='2*int((1+1)/2) * (6u/1 + 0.18u)' ps='2*int((1+2)/2) * (6u/1 + 0.18u)' nrd='0.18u / 6u' nrs='0.18u / 6u' sa=0 sb=0 sd=0
+XMSREFN NSR NB GND GND nfet_06v0 w=8u l=2u nf=1 m=1
++ ad='int((1+1)/2) * 8u/1 * 0.18u' as='int((1+2)/2) * 8u/1 * 0.18u' pd='2*int((1+1)/2) * (8u/1 + 0.18u)' ps='2*int((1+2)/2) * (8u/1 + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0
+XMAN1 AUX1 SENSE AUXT GND nfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMAN2 PG NSR AUXT GND nfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMAP1 AUX1 AUX1 VDD VDD pfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMAP2 PG AUX1 VDD VDD pfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMAT AUXT NB GND GND nfet_06v0 w=35u l=2u nf=1 m=1
++ ad='int((1+1)/2) * 35u/1 * 0.18u' as='int((1+2)/2) * 35u/1 * 0.18u' pd='2*int((1+1)/2) * (35u/1 + 0.18u)' ps='2*int((1+2)/2) * (35u/1 + 0.18u)' nrd='0.18u / 35u' nrs='0.18u / 35u' sa=0 sb=0 sd=0
+* --- Hysteretic current comparator (record 0002): TRIG asserts when 1/5 of the mirrored sense current exceeds 1/5 of I_set ---
+XMNIN CMPP CMPP GND GND nfet_06v0 w=10u l=2u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMNOUT CMPN CMPP GND GND nfet_06v0 w=10u l=2u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMPOUT CMPN PGR VDD VDD pfet_06v0 w=2u l=3u nf=1 m=6
++ ad='int((1+1)/2) * 2u/1 * 0.18u' as='int((1+2)/2) * 2u/1 * 0.18u' pd='2*int((1+1)/2) * (2u/1 + 0.18u)' ps='2*int((1+2)/2) * (2u/1 + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0
+XMHSW CMPN TRIG CMPH GND nfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMH CMPH IREFP GND GND nfet_06v0 w=14u l=3u nf=1 m=1
++ ad='int((1+1)/2) * 14u/1 * 0.18u' as='int((1+2)/2) * 14u/1 * 0.18u' pd='2*int((1+1)/2) * (14u/1 + 0.18u)' ps='2*int((1+2)/2) * (14u/1 + 0.18u)' nrd='0.18u / 14u' nrs='0.18u / 14u' sa=0 sb=0 sd=0
+XMINVP TRIG CMPN VDD VDD pfet_06v0 w=5u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 5u/1 * 0.18u' as='int((1+2)/2) * 5u/1 * 0.18u' pd='2*int((1+1)/2) * (5u/1 + 0.18u)' ps='2*int((1+2)/2) * (5u/1 + 0.18u)' nrd='0.18u / 5u' nrs='0.18u / 5u' sa=0 sb=0 sd=0
+XMINVN TRIG CMPN GND GND nfet_06v0 w=5u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 5u/1 * 0.18u' as='int((1+2)/2) * 5u/1 * 0.18u' pd='2*int((1+1)/2) * (5u/1 + 0.18u)' ps='2*int((1+2)/2) * (5u/1 + 0.18u)' nrd='0.18u / 5u' nrs='0.18u / 5u' sa=0 sb=0 sd=0
+* --- Built-in test: TEST draws a nominal 2.8 x I_set from SENSE (record 0005) ---
+XMTSW SENSE TEST CMT GND nfet_06v0 w=40u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 40u/1 * 0.18u' as='int((1+2)/2) * 40u/1 * 0.18u' pd='2*int((1+1)/2) * (40u/1 + 0.18u)' ps='2*int((1+2)/2) * (40u/1 + 0.18u)' nrd='0.18u / 40u' nrs='0.18u / 40u' sa=0 sb=0 sd=0
+XMTEST CMT IREFP GND GND nfet_06v0 w=70u l=3u nf=1 m=8
++ ad='int((1+1)/2) * 70u/1 * 0.18u' as='int((1+2)/2) * 70u/1 * 0.18u' pd='2*int((1+1)/2) * (70u/1 + 0.18u)' ps='2*int((1+2)/2) * (70u/1 + 0.18u)' nrd='0.18u / 70u' nrs='0.18u / 70u' sa=0 sb=0 sd=0
+* --- Reference current servo: I_set = V_ref / R_set, R_set external from R_SET to ground (record 0002) ---
+XMPRU PGR GND VDD VDD pfet_06v0 w=0.5u l=50u nf=1 m=1
++ ad='int((1+1)/2) * 0.5u/1 * 0.18u' as='int((1+2)/2) * 0.5u/1 * 0.18u' pd='2*int((1+1)/2) * (0.5u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.5u/1 + 0.18u)' nrd='0.18u / 0.5u' nrs='0.18u / 0.5u' sa=0 sb=0 sd=0
+XMR R_SET PGR VDD VDD pfet_06v0 w=10u l=3u nf=1 m=6
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMR2 IREFP PGR VDD VDD pfet_06v0 w=1u l=3u nf=1 m=3
++ ad='int((1+1)/2) * 1u/1 * 0.18u' as='int((1+2)/2) * 1u/1 * 0.18u' pd='2*int((1+1)/2) * (1u/1 + 0.18u)' ps='2*int((1+2)/2) * (1u/1 + 0.18u)' nrd='0.18u / 1u' nrs='0.18u / 1u' sa=0 sb=0 sd=0
+XMNR IREFP IREFP GND GND nfet_06v0 w=10u l=3u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMORM ORM VREF ORS VDD pfet_06v0 w=20u l=40u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMORP OR1 R_SET ORS VDD pfet_06v0 w=20u l=40u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMORNM ORM ORM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMORNP OR1 ORM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMORT ORS GBP VDD VDD pfet_06v0 w=3u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 3u/1 * 0.18u' as='int((1+2)/2) * 3u/1 * 0.18u' pd='2*int((1+1)/2) * (3u/1 + 0.18u)' ps='2*int((1+2)/2) * (3u/1 + 0.18u)' nrd='0.18u / 3u' nrs='0.18u / 3u' sa=0 sb=0 sd=0
+XMOR2N PGR OR1 GND GND nfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOR2P PGR GBP VDD VDD pfet_06v0 w=10u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XCOR OR1 PGR cap_mim_2f0_m3m4_noshield c_width=100u c_length=100u m=1
+* --- 1.0 V reference: current-mode bandgap on P+/Nwell diodes with a V_ref-shunted start-up; bias copies for NB and GBP (records 0002, 0004) ---
+XMB1 BGA PGB VDD VDD pfet_06v0 w=10u l=4u nf=1 m=2
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMB2 BGB PGB VDD VDD pfet_06v0 w=10u l=4u nf=1 m=2
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMB3 VREF PGB VDD VDD pfet_06v0 w=10u l=4u nf=1 m=2
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMBB NB PGB VDD VDD pfet_06v0 w=10u l=4u nf=1 m=4
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMBP GBP GBP VDD VDD pfet_06v0 w=10u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMNB NB NB GND GND nfet_06v0 w=48.5u l=2u nf=1 m=1
++ ad='int((1+1)/2) * 48.5u/1 * 0.18u' as='int((1+2)/2) * 48.5u/1 * 0.18u' pd='2*int((1+1)/2) * (48.5u/1 + 0.18u)' ps='2*int((1+2)/2) * (48.5u/1 + 0.18u)' nrd='0.18u / 48.5u' nrs='0.18u / 48.5u' sa=0 sb=0 sd=0
+XMNBP GBP NB GND GND nfet_06v0 w=2u l=2u nf=1 m=1
++ ad='int((1+1)/2) * 2u/1 * 0.18u' as='int((1+2)/2) * 2u/1 * 0.18u' pd='2*int((1+1)/2) * (2u/1 + 0.18u)' ps='2*int((1+2)/2) * (2u/1 + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0
+DB1 BGA GND diode_pd2nw_06v0 area='2u * 2u' pj='2*2u + 2*2u' m=1
+DB2 BGC GND diode_pd2nw_06v0 area='8u * 8u' pj='2*8u + 2*8u' m=1
+XRBA GND BGA GND ppolyf_u_1k_6p0 r_width=2u r_length=160u m=1
+XRBB GND BGB GND ppolyf_u_1k_6p0 r_width=2u r_length=160u m=1
+XRPTAT BGC BGB GND ppolyf_u_1k_6p0 r_width=2u r_length=24u m=1
+XRREF GND VREF GND ppolyf_u_1k_6p0 r_width=2u r_length=144u m=1
+XMPSU SU GND VDD VDD pfet_06v0 w=0.3u l=50u nf=1 m=1
++ ad='int((1+1)/2) * 0.3u/1 * 0.18u' as='int((1+2)/2) * 0.3u/1 * 0.18u' pd='2*int((1+1)/2) * (0.3u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.3u/1 + 0.18u)' nrd='0.18u / 0.3u' nrs='0.18u / 0.3u' sa=0 sb=0 sd=0
+XMNSUD SU SU BGA GND nfet_06v0 w=5u l=5u nf=1 m=1
++ ad='int((1+1)/2) * 5u/1 * 0.18u' as='int((1+2)/2) * 5u/1 * 0.18u' pd='2*int((1+1)/2) * (5u/1 + 0.18u)' ps='2*int((1+2)/2) * (5u/1 + 0.18u)' nrd='0.18u / 5u' nrs='0.18u / 5u' sa=0 sb=0 sd=0
+XMNSU SU VREF GND GND nfet_06v0 w=10u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMOBM OBM BGA OBS VDD pfet_06v0 w=20u l=40u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOBP OB1 BGB OBS VDD pfet_06v0 w=20u l=40u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOBNM OBM OBM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOBNP OB1 OBM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XROBTAIL OBS VDD GND ppolyf_u_1k_6p0 r_width=2u r_length=740u m=1
+XMOB2N PGB OB1 GND GND nfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOB2P PGB GBP VDD VDD pfet_06v0 w=10u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XCOB OB1 PGB cap_mim_2f0_m3m4_noshield c_width=70u c_length=70u m=1
+* --- Timing current: I_timing = V_ref / R_int = 1 uA, R_int = 585 kohm poly + 408 kohm p+ (records 0004, 0007) ---
+XRPINT RINTM RINT GND ppolyf_u_1k_6p0 r_width=2u r_length=1170u m=1
+XRNINT GND RINTM VDD pplus_u r_width=2u r_length=4410u m=1
+XMTIU TIG GND VDD VDD pfet_06v0 w=0.5u l=50u nf=1 m=1
++ ad='int((1+1)/2) * 0.5u/1 * 0.18u' as='int((1+2)/2) * 0.5u/1 * 0.18u' pd='2*int((1+1)/2) * (0.5u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.5u/1 + 0.18u)' nrd='0.18u / 0.5u' nrs='0.18u / 0.5u' sa=0 sb=0 sd=0
+XMPI RINT TIG VDD VDD pfet_06v0 w=2u l=30u nf=1 m=1
++ ad='int((1+1)/2) * 2u/1 * 0.18u' as='int((1+2)/2) * 2u/1 * 0.18u' pd='2*int((1+1)/2) * (2u/1 + 0.18u)' ps='2*int((1+2)/2) * (2u/1 + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0
+XMTC CSET TIG VDD VDD pfet_06v0 w=2u l=30u nf=1 m=1
++ ad='int((1+1)/2) * 2u/1 * 0.18u' as='int((1+2)/2) * 2u/1 * 0.18u' pd='2*int((1+1)/2) * (2u/1 + 0.18u)' ps='2*int((1+2)/2) * (2u/1 + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0
+XMOIM OIM VREF OIS VDD pfet_06v0 w=20u l=40u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOIP OI1 RINT OIS VDD pfet_06v0 w=20u l=40u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOINM OIM OIM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOINP OI1 OIM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOIT OIS GBP VDD VDD pfet_06v0 w=3u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 3u/1 * 0.18u' as='int((1+2)/2) * 3u/1 * 0.18u' pd='2*int((1+1)/2) * (3u/1 + 0.18u)' ps='2*int((1+2)/2) * (3u/1 + 0.18u)' nrd='0.18u / 3u' nrs='0.18u / 3u' sa=0 sb=0 sd=0
+XMOI2N TIG OI1 GND GND nfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOI2P TIG GBP VDD VDD pfet_06v0 w=10u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XCOI OI1 TIG cap_mim_2f0_m3m4_noshield c_width=70u c_length=70u m=1
+* --- Stretcher: timer comparator, one-shot latch, open-drain FLAG (record 0004) ---
+XMRST CSET QB GND GND nfet_06v0 w=10u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMOTM OTM VREF OTS VDD pfet_06v0 w=20u l=40u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOTP OT1 CSET OTS VDD pfet_06v0 w=20u l=40u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOTNM OTM OTM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOTNP OT1 OTM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOTT OTS GBP VDD VDD pfet_06v0 w=3u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 3u/1 * 0.18u' as='int((1+2)/2) * 3u/1 * 0.18u' pd='2*int((1+1)/2) * (3u/1 + 0.18u)' ps='2*int((1+2)/2) * (3u/1 + 0.18u)' nrd='0.18u / 3u' nrs='0.18u / 3u' sa=0 sb=0 sd=0
+XMOT2N RCMP OT1 GND GND nfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMOT2P RCMP GBP VDD VDD pfet_06v0 w=10u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMTPU RCMP VREF VDD VDD pfet_06v0 w=0.5u l=50u nf=1 m=1
++ ad='int((1+1)/2) * 0.5u/1 * 0.18u' as='int((1+2)/2) * 0.5u/1 * 0.18u' pd='2*int((1+1)/2) * (0.5u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.5u/1 + 0.18u)' nrd='0.18u / 0.5u' nrs='0.18u / 0.5u' sa=0 sb=0 sd=0
+XMNQ1 Q RCMP GND GND nfet_06v0 w=3u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 3u/1 * 0.18u' as='int((1+2)/2) * 3u/1 * 0.18u' pd='2*int((1+1)/2) * (3u/1 + 0.18u)' ps='2*int((1+2)/2) * (3u/1 + 0.18u)' nrd='0.18u / 3u' nrs='0.18u / 3u' sa=0 sb=0 sd=0
+XMNQ2 Q QB GND GND nfet_06v0 w=3u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 3u/1 * 0.18u' as='int((1+2)/2) * 3u/1 * 0.18u' pd='2*int((1+1)/2) * (3u/1 + 0.18u)' ps='2*int((1+2)/2) * (3u/1 + 0.18u)' nrd='0.18u / 3u' nrs='0.18u / 3u' sa=0 sb=0 sd=0
+XMPQ1 NQM RCMP VDD VDD pfet_06v0 w=6u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 6u/1 * 0.18u' as='int((1+2)/2) * 6u/1 * 0.18u' pd='2*int((1+1)/2) * (6u/1 + 0.18u)' ps='2*int((1+2)/2) * (6u/1 + 0.18u)' nrd='0.18u / 6u' nrs='0.18u / 6u' sa=0 sb=0 sd=0
+XMPQ2 Q QB NQM VDD pfet_06v0 w=6u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 6u/1 * 0.18u' as='int((1+2)/2) * 6u/1 * 0.18u' pd='2*int((1+1)/2) * (6u/1 + 0.18u)' ps='2*int((1+2)/2) * (6u/1 + 0.18u)' nrd='0.18u / 6u' nrs='0.18u / 6u' sa=0 sb=0 sd=0
+XMNBQ1 QB TRIG GND GND nfet_06v0 w=3u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 3u/1 * 0.18u' as='int((1+2)/2) * 3u/1 * 0.18u' pd='2*int((1+1)/2) * (3u/1 + 0.18u)' ps='2*int((1+2)/2) * (3u/1 + 0.18u)' nrd='0.18u / 3u' nrs='0.18u / 3u' sa=0 sb=0 sd=0
+XMNBQ2 QB Q GND GND nfet_06v0 w=3u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 3u/1 * 0.18u' as='int((1+2)/2) * 3u/1 * 0.18u' pd='2*int((1+1)/2) * (3u/1 + 0.18u)' ps='2*int((1+2)/2) * (3u/1 + 0.18u)' nrd='0.18u / 3u' nrs='0.18u / 3u' sa=0 sb=0 sd=0
+XMPBQ1 NQBM TRIG VDD VDD pfet_06v0 w=6u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 6u/1 * 0.18u' as='int((1+2)/2) * 6u/1 * 0.18u' pd='2*int((1+1)/2) * (6u/1 + 0.18u)' ps='2*int((1+2)/2) * (6u/1 + 0.18u)' nrd='0.18u / 6u' nrs='0.18u / 6u' sa=0 sb=0 sd=0
+XMPBQ2 QB Q NQBM VDD pfet_06v0 w=6u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 6u/1 * 0.18u' as='int((1+2)/2) * 6u/1 * 0.18u' pd='2*int((1+1)/2) * (6u/1 + 0.18u)' ps='2*int((1+2)/2) * (6u/1 + 0.18u)' nrd='0.18u / 6u' nrs='0.18u / 6u' sa=0 sb=0 sd=0
+XMFLAG FLAG Q GND GND nfet_06v0 w=20u l=1u nf=1 m=2
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+.ends gf180_nuclear_event_detector
