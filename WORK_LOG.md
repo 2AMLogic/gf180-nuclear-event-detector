@@ -8,6 +8,16 @@ _None yet._
 
 ## Entries
 
+### 2026-12-16
+
+- **PR #62**: feat(design): capture detector schematic and attest T1 design sources
+- **Issue #57** (closed): Capture the 5 V GF180 detector schematic and attest T1 design sources
+
+### 2026-12-15
+
+- **PR #60**: feat(signoff): attest T1 item 10 with records and claims CI gates
+- **Issue #55** (closed): T1 item 10: close repo-hygiene gaps, add signoff freshness and DR-0010 claims CI gates, and attest item 10
+
 ### 2026-12-13
 
 - **PR #53**: feat(signoff): add analog T1 baseline manifest, report, and tests
