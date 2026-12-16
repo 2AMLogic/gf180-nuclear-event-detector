@@ -72,7 +72,7 @@ offending value:
                        deliberately no ngspice expression parser here)
     checks             a JSON object when present; explicit null is invalid,
                        omitted means {}
-    checks.*           every limit (min, max, *_spread_pct, and the values of
+    checks.*           every limit (min, min_exclusive, max, *_spread_pct, and the values of
                        *_spread_pct_by_axis) is a finite number
     checks             a corner-matrix manifest must carry at least one
                        executable limit (a ``description`` or an empty
@@ -194,6 +194,7 @@ def directive_kind(word: str) -> str | None:
 #: otherwise be silently ignored.
 CHECK_KEYS = (
     "min",
+    "min_exclusive",
     "max",
     "max_spread_pct",
     "min_spread_pct",

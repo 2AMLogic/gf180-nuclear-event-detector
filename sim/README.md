@@ -136,7 +136,9 @@ reported not comparable under it. `--capacity-wait` (default 600 s) bounds a
 launch refused for capacity; a refusal is transient (exit 4) and never falls
 back to a local grid. The request as submitted, `klt`'s report and
 transcript, and each unit's completion record are kept beside the points'
-logs (`fleet-request.json`, `fleet/`).
+logs (`fleet-request.json`, `fleet/`). The report must contain exactly one
+unit per submitted deck. A batch selftest stores its completion records in
+`fleet/normal-units/` and `fleet/sabotaged-units/`.
 
 ## Replay the design benches
 

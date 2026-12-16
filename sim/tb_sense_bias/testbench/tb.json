@@ -399,7 +399,7 @@
   "checks": {
     "vsenser_p10_s0": {
       "description": "Quiescent sensing-junction reverse bias, peak 10u at R_set of the 10 uA setting, shape s0: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p10_s0": {
@@ -416,7 +416,7 @@
     },
     "vsenser_p10_s1": {
       "description": "Quiescent sensing-junction reverse bias, peak 10u at R_set of the 10 uA setting, shape s1: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p10_s1": {
@@ -433,7 +433,7 @@
     },
     "vsenser_p10_s2": {
       "description": "Quiescent sensing-junction reverse bias, peak 10u at R_set of the 10 uA setting, shape s2: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p10_s2": {
@@ -450,7 +450,7 @@
     },
     "vsenser_p10_s3": {
       "description": "Quiescent sensing-junction reverse bias, peak 10u at R_set of the 10 uA setting, shape s3: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p10_s3": {
@@ -467,7 +467,7 @@
     },
     "vsenser_p100_s0": {
       "description": "Quiescent sensing-junction reverse bias, peak 100u at R_set of the 100 uA setting, shape s0: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p100_s0": {
@@ -484,7 +484,7 @@
     },
     "vsenser_p100_s1": {
       "description": "Quiescent sensing-junction reverse bias, peak 100u at R_set of the 100 uA setting, shape s1: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p100_s1": {
@@ -501,7 +501,7 @@
     },
     "vsenser_p100_s2": {
       "description": "Quiescent sensing-junction reverse bias, peak 100u at R_set of the 100 uA setting, shape s2: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p100_s2": {
@@ -518,7 +518,7 @@
     },
     "vsenser_p100_s3": {
       "description": "Quiescent sensing-junction reverse bias, peak 100u at R_set of the 100 uA setting, shape s3: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p100_s3": {
@@ -535,7 +535,7 @@
     },
     "vsenser_p1000_s0": {
       "description": "Quiescent sensing-junction reverse bias, peak 1m at R_set of the 1000 uA setting, shape s0: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p1000_s0": {
@@ -552,7 +552,7 @@
     },
     "vsenser_p1000_s1": {
       "description": "Quiescent sensing-junction reverse bias, peak 1m at R_set of the 1000 uA setting, shape s1: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p1000_s1": {
@@ -569,7 +569,7 @@
     },
     "vsenser_p1000_s2": {
       "description": "Quiescent sensing-junction reverse bias, peak 1m at R_set of the 1000 uA setting, shape s2: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p1000_s2": {
@@ -586,7 +586,7 @@
     },
     "vsenser_p1000_s3": {
       "description": "Quiescent sensing-junction reverse bias, peak 1m at R_set of the 1000 uA setting, shape s3: 0 < V(SENSE) <= VDD (record 0001), as the ratio to this point's supply. The bias in volts is vsense.",
-      "min": 0,
+      "min_exclusive": 0,
       "max": 1
     },
     "vmin_p1000_s3": {

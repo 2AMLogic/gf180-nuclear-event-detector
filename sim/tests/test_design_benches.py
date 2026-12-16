@@ -26,7 +26,7 @@ SIM = REPO / "sim"
 sys.path.insert(0, str(SIM))
 
 import bench_common as bc  # noqa: E402
-from harness import cli, fleet, testbench  # noqa: E402
+from harness import cli, fleet, report, testbench  # noqa: E402
 from harness.corners import CORNERS, PvtPoint  # noqa: E402
 from harness.runner import PointResult, compose_deck  # noqa: E402
 
@@ -97,6 +97,20 @@ class GeneratedBenches(unittest.TestCase):
                 if line.startswith("x") and line.endswith(bc.SUBCKT):
                     with self.subTest(bench=bench, line=line):
                         self.assertEqual(len(line.split()), len(bc.PORTS) + 2)
+
+    def test_dc_reverse_bias_excludes_zero_and_includes_the_supply(self):
+        point = PvtPoint(corner=CORNERS["tt"], temp_c=27, vdd=5)
+        for bench in BENCHES:
+            tb = testbench.load(SIM / bench)
+            ratios = [name for name in tb.measure if name.startswith("vsenser_")]
+            self.assertTrue(ratios)
+            checks = {name: tb.checks[name] for name in ratios}
+            for value, passes in ((-0.01, False), (0, False), (1e-30, True),
+                                  (1, True), (1.01, False)):
+                with self.subTest(bench=bench, ratio=value):
+                    result = PointResult(point, status="ok", measurements=dict.fromkeys(ratios, value))
+                    failures = report.evaluate_checks(checks, [result], {})
+                    self.assertEqual({f["measurement"] for f in failures}, set() if passes else set(ratios))
 
 
 class StandbyBench(unittest.TestCase):
@@ -279,6 +293,42 @@ class FleetDeck(unittest.TestCase):
                     mock.patch.object(fleet.subprocess, "run", return_value=proc), \
                     self.assertRaisesRegex(fleet.FleetError, "missing deck_sha256"):
                 fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
+
+    def test_ambiguous_or_incomplete_unit_lists_are_refused_before_grading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, tb, pdk, point = self._deck(Path(tmp))
+            passed = {"id": point.corner_id, "status": "pass"}
+            failed = {"id": point.corner_id, "status": "fail"}
+            for units, reason in (([failed, passed], "duplicate"), ([passed, failed], "duplicate"),
+                                  ([passed, {"id": "extra"}], "unexpected"), ([], "missing"),
+                                  ([{}], "id"), (None, "list")):
+                response = json.dumps({"mode": "decks", "units": units})
+                proc = subprocess.CompletedProcess([], 0, response, "")
+                with self.subTest(units=units), mock.patch.object(fleet, "check_provenance", return_value={}), \
+                        mock.patch.object(fleet.subprocess, "run", return_value=proc), \
+                        self.assertRaisesRegex(fleet.FleetError, reason):
+                    fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
+
+    def test_selftest_keeps_both_sets_of_unit_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _, tb, pdk, point = self._deck(root)
+
+            def collect(argv, **kwargs):
+                request = json.loads(Path(argv[2]).read_text())
+                unit_dir = Path(argv[argv.index("-o") + 1]) / point.corner_id
+                unit_dir.mkdir(parents=True)
+                (unit_dir / "unit.json").write_text(json.dumps(request["decks"][0]))
+                data = {"mode": "decks", "units": [{"id": point.corner_id, "status": "fail"}]}
+                return subprocess.CompletedProcess(argv, 4, json.dumps(data), "")
+
+            for name in ("normal", "sabotaged"):
+                with mock.patch.object(fleet, "check_provenance", return_value={}), \
+                        mock.patch.object(fleet.subprocess, "run", side_effect=collect):
+                    fleet.run_grid_fleet(tb, pdk, [point], root, log_dir=root / name, deck_prefix=f"{name}-")
+            for name in ("normal", "sabotaged"):
+                path = root / "fleet" / f"{name}-units" / f"{point.corner_id}.json"
+                self.assertEqual(json.loads(path.read_text())["deck"], f"{name}-{point.corner_id}.spice")
 
     def test_recorded_fleet_failure_retains_marker_and_exit_code(self):
         for code, expected_rc in (("batch_no_capacity", 4), ("provenance", 1),
