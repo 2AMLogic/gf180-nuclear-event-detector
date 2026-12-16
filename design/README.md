@@ -104,12 +104,16 @@ perimeter and multiplier and retain their `D...` names. The derivation adds
 the `X` prefix to subcircuit instances.
 
 Unsupported netlisting properties, including `spice_ignore`, stop the
-derivation with an error. The tests compare the MOS cards with a native
-xschem export when xschem and the pinned PDK are installed:
+derivation with an error. Run the derivation tests from the repository root.
 
 ```bash
 python3 -m unittest discover -s design/tests -v
 ```
+
+With xschem and the pinned PDK installed, the suite also checks the symbol
+table. With `klt` on `PATH`, it compares the derived MOS cards with a native
+export from `klt netlist`. The export needs a writable home directory for
+xschem to initialize `~/.xschem`.
 
 For nonstandard installs, set `XSCHEM_BINARY`, `XSCHEM_SHAREDIR`, or
 `GF180_PDK_PATH` to the executable, xschem share directory, or
