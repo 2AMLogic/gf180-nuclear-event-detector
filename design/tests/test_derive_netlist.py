@@ -1,8 +1,8 @@
 """Regressions of design/derive_netlist.py: the schematic-to-SPICE derivation.
 
 Run from the repository root with ``python3 -m unittest discover -s design/tests -v``.
-Standard library only. Native export tests skip when xschem or the pinned
-PDK is unavailable.
+Native checks need xschem and the pinned PDK. The MOS export also needs klt.
+The remaining tests use only the standard library.
 """
 from __future__ import annotations
 
@@ -282,19 +282,24 @@ class NativeXschemTests(unittest.TestCase):
 
     def _export(self, schematic: Path, tmp: Path) -> str:
         rcfile = tmp / "xschemrc"
-        rcfile.write_text(f"set XSCHEM_LIBRARY_PATH {{{self.symbols}:{self.library}}}\n")
-        proc = subprocess.run(
-            [self.xschem, "-n", "-s", "-q", "-x", "-r", "--rcfile", str(rcfile),
-             "-o", str(tmp), str(schematic)],
-            cwd=tmp, capture_output=True, text=True, timeout=20,
-        )
+        library_path = f"{self.symbols.resolve()}:{self.library.resolve()}"
+        rcfile.write_text(f"set XSCHEM_LIBRARY_PATH {{{library_path}}}\n")
         output = tmp / f"{schematic.stem}.spice"
-        self.assertTrue(output.is_file(), proc.stdout + proc.stderr)
+        proc = subprocess.run(
+            [
+                "klt", "netlist", str(schematic), "-o", str(output),
+                "--backend", "local", "--rcfile", str(rcfile),
+                "--xschem-binary", os.path.abspath(self.xschem), "--timeout-s", "20",
+            ],
+            cwd=tmp, capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         return output.read_text(encoding="utf-8")
 
     def test_symbol_table_matches_the_pinned_pdk(self) -> None:
         self.assertEqual(derive_netlist.verify_symbols([self.symbols, self.library]), [])
 
+    @unittest.skipUnless(shutil.which("klt"), "klt not installed")
     def test_mos_cards_match_native_xschem(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             tmp = Path(directory)
