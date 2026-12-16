@@ -70,8 +70,90 @@ PDK needed). Under the hood the CLI is the generic harness:
   `spec/decisions/0003-speed.md`, `0001-sensing-element.md` and `0006-immunity.md`). One `ngspice -b` per call; not
   testbenches and not grid runs.
 
-Design testbenches will be added alongside these once design work starts;
-each follows the same `<slug>/testbench/tb.json` + fragment convention.
+Design testbenches follow the same `<slug>/testbench/tb.json` + fragment
+convention and are generated (next section):
+
+- `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
+  current at 17 `R_set` settings across the active threshold range, with the
+  signed margin to the active limit at every setting.
+- `tb_sense_bias/` — row 1 (record 0001): the junction's quiescent reverse
+  bias and capacitance, and the modelled photocurrent pulse (three peaks of
+  the threshold range, both ends of the rise and decay ranges) measured at
+  the mirror input, with the comparator-input response.
+
+## Design benches are generated, and embed the detector
+
+The harness refuses `.include` in a bench fragment (it owns every include),
+so a design bench cannot pull in `design/gf180_nuclear_event_detector.spice`.
+Each bench's `generate.py` embeds that derived subcircuit verbatim in its
+fragment, followed by the bench's own stimulus, fixture and ammeters, and
+writes the manifest beside it:
+
+```bash
+python3 sim/tb_standby/generate.py            # rewrite tb.json and the fragment
+python3 sim/tb_sense_bias/generate.py --check # exit 0 if current, 1 if stale
+```
+
+`--check` re-derives both files from the committed detector netlist and
+compares byte for byte (`sim/tests/test_design_benches.py` pins it, no
+simulator needed), so both benches consume one source, and a schematic edit
+that is re-derived without regenerating the benches fails CI. The fragment's
+header carries the detector file's SHA-256; the harness freezes the fragment
+into each record's bundle and snapshots it, so a record names the subcircuit
+it ran.
+
+Each bench may also carry a `summarize.py`: a `summarize(record, results,
+tb)` hook whose Markdown lines the CLI appends to the record's Evidence
+section, computed from the same results the verdict was read from (the
+per-point margin and pulse tables). Its own SHA-256 is recorded beside them.
+
+## Where the grid runs
+
+`run` and `selftest` take `--backend local|batch`. `local` (the default, and
+what `smoke.sh` and CI use) runs one `ngspice -b` per point in process.
+`batch` (`sim/harness/fleet.py`) composes the same decks and submits the
+whole grid as one `klt sim` deck-list job on the SPICE batch fleet, then
+judges each returned unit by the same rule as a local point:
+
+```bash
+python3 -m sim.harness.cli run sim/tb_standby --backend batch
+python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff
+```
+
+Only the targets the worker must resolve itself are made portable -- the PDK
+`.include`/`.lib` lines become `$PDK_ROOT/<variant>/...` and the frozen
+fragment's path becomes `frozen/<name>`; anything else is refused before
+upload, and the report's per-unit deck digest is checked against the retained
+deck. A record from a fleet run names the job, the instance, the worker's
+engine and its PDK stamp: the stamp must equal the revision the harness
+resolved locally (held to `sim/toolchain.json` by the pin preflight) and be
+the image stamp, or nothing is recorded. `klt sim`'s own `--require-pdk-match`
+is not used, because a deck-list unit that includes a file of its own is
+reported not comparable under it. `--capacity-wait` (default 600 s) bounds a
+launch refused for capacity; a refusal is transient (exit 4) and never falls
+back to a local grid. The request as submitted, `klt`'s report and
+transcript, and each unit's completion record are kept beside the points'
+logs (`fleet-request.json`, `fleet/`).
+
+## Replay the design benches
+
+From the repository root with the pinned ngspice and PDK (`sim/toolchain.json`,
+`sim/pdk.json`):
+
+```bash
+python3 sim/tb_standby/generate.py --check && python3 sim/tb_sense_bias/generate.py --check
+python3 -m sim.harness.cli selftest sim/tb_standby --backend batch
+python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff
+python3 -m sim.harness.cli run sim/tb_standby --backend batch
+python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch
+```
+
+`run` mints a new append-only record under `<bench>/records/` and exits with
+the record's verdict (0 for `pass` or `characterized`, 1 for `fail` or
+`error`): a failing record is evidence and is committed as such. A record is
+never edited; a rerun after a design change mints a new one with
+`--supersedes <prior record id>`. On a host that is meant to simulate, drop
+`--backend batch` to run the same decks locally.
 
 ## Records are append-only evidence
 
