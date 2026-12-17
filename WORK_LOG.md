@@ -8,9 +8,15 @@ _None yet._
 
 ## Entries
 
+### 2026-12-17
+
+- **PR #67**: Bump Repo Skills 0.27.8 -> 0.29.20
+
 ### 2026-12-16
 
+- **PR #65**: test: route native xschem exports through klt netlist
 - **PR #62**: feat(design): capture detector schematic and attest T1 design sources
+- **Issue #63** (closed): Route the native xschem export in design/tests through klt netlist
 - **Issue #57** (closed): Capture the 5 V GF180 detector schematic and attest T1 design sources
 
 ### 2026-12-15
