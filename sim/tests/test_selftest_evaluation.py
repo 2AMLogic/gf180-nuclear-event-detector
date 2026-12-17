@@ -169,6 +169,9 @@ class SelftestEvaluationTests(unittest.TestCase):
         rc, out, err, _, grid = self._selftest(_both(MOVING), _both(COLLAPSED))
         self.assertEqual(rc, 0, err)
         self.assertIn("ok: corner switching demonstrably changes the simulated result", out)
+        workspace, = (self.tmp / "scratch").iterdir()
+        evidence = cli.selftest_summary.summary(workspace)
+        self.assertIn("| `mos_i` | 10 | 40 .. 40 | 0 | yes | yes |", evidence)
         self.assertNotIn("FAIL:", err)
         self.assertEqual(
             {p.corner.sections for p in grid.call_args_list[1].args[2]},
@@ -219,6 +222,13 @@ class SelftestEvaluationTests(unittest.TestCase):
             err,
         )
         self.assertNotIn("ok: corner switching", out)
+
+    def test_undefined_sabotaged_floor_cannot_certify_a_negative_control(self):
+        sabotage = {"mos_i": COLLAPSED, "dio_i": dict.fromkeys(MOVING, 0.0)}
+        rc, _, err, _, _ = self._selftest(_both(MOVING), sabotage)
+        self.assertEqual(rc, 1)
+        self.assertIn("sabotaged process spread for dio_i is undefined", err)
+        self.assertFalse(list(self.tmp.rglob(cli.selftest_summary.FILENAME)))
 
     def test_fails_when_a_process_floor_holds_under_sabotage(self) -> None:
         """A floor of 0 is met even by the collapsed 0% spread, so sabotage

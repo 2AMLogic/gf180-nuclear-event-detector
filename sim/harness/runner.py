@@ -323,7 +323,31 @@ def run_point(
         )
     elapsed = time.monotonic() - started
     log_path.write_text(output)
+    return classify_output(tb, point, output, returncode, elapsed, **refs)
 
+
+def classify_output(
+    tb: Testbench,
+    point: PvtPoint,
+    output: str,
+    returncode: int | None,
+    seconds: float,
+    *,
+    deck: str,
+    log: str,
+    deck_path: Path | None,
+    log_path: Path | None,
+) -> PointResult:
+    """Turn one finished ngspice invocation's captured output into a
+    :class:`PointResult`. Never raises for simulation failure.
+
+    Shared by :func:`run_point` (a local subprocess) and an off-host executor
+    that hands back the engine's captured streams, so a point is judged by
+    one rule wherever it ran: a non-zero exit (``None`` when the engine never
+    launched), a fatal diagnostic, a missing or a nonfinite measurement each
+    make it ``failed``; complete measurements do not excuse a failed process.
+    """
+    refs = {"deck": deck, "log": log, "deck_path": deck_path, "log_path": log_path}
     measurements = parse_measurements(output)
     missing = [name for name in tb.measure if name not in measurements]
     first_error = next(
@@ -359,7 +383,7 @@ def run_point(
             status="failed",
             measurements=measurements,
             missing=missing,
-            seconds=elapsed,
+            seconds=seconds,
             **refs,
             message=message,
         )
@@ -368,7 +392,7 @@ def run_point(
         point=point,
         status="ok",
         measurements=measurements,
-        seconds=elapsed,
+        seconds=seconds,
         **refs,
     )
 
