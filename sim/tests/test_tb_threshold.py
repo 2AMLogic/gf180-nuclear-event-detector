@@ -85,8 +85,10 @@ class Requests(unittest.TestCase):
         corners = request["corners"]
         self.assertEqual(len(corners["process"]) * len(corners["temperature_c"])
                          * len(corners["supply_v"]["vdd"]), 45)
-        self.assertEqual({s["alter"]["Rset"] for s in request["analysis_steps"] if "alter" in s},
-                         {100e3, 1e3})
+        # Every step, up and down, sets its own Rset: none inherits it from step order.
+        for step in request["analysis_steps"]:
+            label = step["name"].split("_")[0]
+            self.assertEqual(step["alter"]["Rset"], bench.SETTINGS[label][0], step["name"])
 
 
 if __name__ == "__main__":

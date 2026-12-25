@@ -81,6 +81,7 @@ def _sweep_steps(prefix: str, r_set: float, i_set: float, size: str, alter: dict
     down = {
         "name": f"{prefix}_{size}_dn",
         "analysis": {"kind": "dc", "args": f"Iph {_num(top)} 0 {_num(-step)}"},
+        "alter": alter,
         "measurements": [card("ifall", "when v(ntrig)=0.5 fall=1")],
     }
     return [up, down]
@@ -112,7 +113,7 @@ def grid_request() -> dict:
         "corners": _pvt_corners(),
         "analysis_steps": steps,
         "options": {"timeout_s": 1200, "keep_artifacts": True},
-        "batch": {"job_timeout_s": 3600},
+        "batch": {"job_timeout_s": 3600, "capacity_wait_s": 600},
     }
 
 
@@ -335,6 +336,8 @@ def record(record_id: str) -> str:
         "- Photocurrent `Iph` is forced from `SENSE` to ground and swept as a DC sweep,",
         f"  0 to {SWEEP_TOP:g} x I_set and back. A DC sweep is the quasi-static limit: it has no",
         "  sweep rate. The up sweep starts untripped, the down sweep starts tripped.",
+        f"  The sweep top is {SWEEP_TOP:g} x I_set: a `none` I_rise means no trip up to that current,",
+        "  not that the circuit never trips.",
         f"- Graded step: {STEPS['fine']} x I_set. Each sweep is repeated with a step of",
         f"  {STEPS['coarse']} x I_set; the trips must agree within {SWEEP_TOL} x I_set.",
         "- **Trip observation node: `TRIG`** (`xdut.trig`, crossing VDD/2), the output of the",
@@ -344,7 +347,9 @@ def record(record_id: str) -> str:
         "  shows it directly. `V_R` is the `R_SET` pin and `V_ref` the node `xdut.vref`, both",
         "  read at the rising trip.",
         "- `M_global = I_rise / (V_R / R_set)`. Deterministic run, so `M_local = 1` by",
-        "  construction and is not measured.",
+        "  construction and is not measured. `I_rise / I_set` is the product of `M_global` and",
+        "  `V_R / 1.0 V`; the two are graded against separate allocations (+/- 8 % and",
+        "  +/- 10 %), so a point can meet row 2 accuracy and still miss a factor allocation.",
         "", "## Binding point per limit", "",
         "Margin is in ratio units; a negative margin is a miss. All tied points are listed.", "",
         "| Setting | Limit | Worst value | Margin | Binding point(s) |",

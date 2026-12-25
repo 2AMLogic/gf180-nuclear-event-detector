@@ -116,6 +116,9 @@
         "kind": "dc",
         "args": "Iph 3e-05 0 -2e-08"
       },
+      "alter": {
+        "Rset": 100000.0
+      },
       "measurements": [
         {
           "name": "ifall",
@@ -161,6 +164,9 @@
       "analysis": {
         "kind": "dc",
         "args": "Iph 3e-05 0 -5e-09"
+      },
+      "alter": {
+        "Rset": 100000.0
       },
       "measurements": [
         {
@@ -208,6 +214,9 @@
         "kind": "dc",
         "args": "Iph 0.003 0 -2e-06"
       },
+      "alter": {
+        "Rset": 1000.0
+      },
       "measurements": [
         {
           "name": "ifall",
@@ -254,6 +263,9 @@
         "kind": "dc",
         "args": "Iph 0.003 0 -5e-07"
       },
+      "alter": {
+        "Rset": 1000.0
+      },
       "measurements": [
         {
           "name": "ifall",
@@ -268,6 +280,7 @@
     "keep_artifacts": true
   },
   "batch": {
-    "job_timeout_s": 3600
+    "job_timeout_s": 3600,
+    "capacity_wait_s": 600
   }
 }
