@@ -1,0 +1,72 @@
+{
+  "netlist": "both_off.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice",
+    "param_file": "libs.tech/ngspice/design.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "joint",
+        "sections": [
+          "statistical",
+          "res_statistical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      27
+    ]
+  },
+  "monte_carlo": {
+    "n": 20,
+    "seed": 101,
+    "vary": "both",
+    "seed_mode": "sequential"
+  },
+  "analysis": {
+    "kind": "op",
+    "args": ""
+  },
+  "measurements": [
+    {
+      "name": "v_gate1",
+      "expr": "v(g1)",
+      "unit": "V"
+    },
+    {
+      "name": "v_gate2",
+      "expr": "v(g2)",
+      "unit": "V"
+    },
+    {
+      "name": "v_gate_diff",
+      "expr": "v(g1)-v(g2)",
+      "unit": "V"
+    },
+    {
+      "name": "v_res",
+      "expr": "v(r1)",
+      "unit": "V"
+    },
+    {
+      "name": "sw_global",
+      "expr": "v(swg)",
+      "unit": "V"
+    },
+    {
+      "name": "sw_mismatch",
+      "expr": "v(swm)",
+      "unit": "V"
+    }
+  ],
+  "options": {
+    "require_pdk_match": true,
+    "ngspice_init": [
+      "set numdgt=12"
+    ],
+    "portable_artifacts": true
+  }
+}
