@@ -1,0 +1,12 @@
+* tb_threshold negative-control fixture: an ideal mirror and comparator, bench only.
+* The forced photocurrent is scaled by v(kmir) and compared with the current in Rset,
+* held at an ideal 1.0 V. kmir = 1 trips at I_set; kmir = 1/1.5 trips at 1.50 I_set.
+* No PDK device is used: the fixture tests the accuracy checker, not the detector.
+Vdd vdd 0 5
+Vref rset 0 1.0
+Rset rset 0 100k
+Vsns vdd sense 0
+Iph sense 0 0
+Vk kmir 0 1
+Btrig trig 0 V = v(vdd)*0.5*(1+tanh(1e9*(v(kmir)*i(Vsns) + i(Vref))))
+Bntrig ntrig 0 V = v(trig)/v(vdd)

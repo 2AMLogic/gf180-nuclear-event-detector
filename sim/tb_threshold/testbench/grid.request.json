@@ -1,0 +1,273 @@
+{
+  "netlist": "tb_threshold.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice",
+    "param_file": "libs.tech/ngspice/design.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "res_ss",
+          "bjt_ss",
+          "diode_ss",
+          "moscap_ss",
+          "mimcap_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40,
+      27,
+      125
+    ],
+    "supply_v": {
+      "vdd": [
+        4.5,
+        5.0,
+        5.5
+      ]
+    }
+  },
+  "analysis_steps": [
+    {
+      "name": "u10_coarse_up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 3e-05 2e-08"
+      },
+      "alter": {
+        "Rset": 100000.0
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        },
+        {
+          "name": "vr",
+          "spice": ".meas dc vr find v(rset) when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        },
+        {
+          "name": "start",
+          "spice": ".meas dc start find v(ntrig) at=0",
+          "unit": "V"
+        },
+        {
+          "name": "vref",
+          "unit": "V",
+          "spice": ".meas dc vref find v(xdut.vref) when v(ntrig)=0.5 rise=1"
+        }
+      ]
+    },
+    {
+      "name": "u10_coarse_dn",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 3e-05 0 -2e-08"
+      },
+      "measurements": [
+        {
+          "name": "ifall",
+          "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1",
+          "unit": "V"
+        }
+      ]
+    },
+    {
+      "name": "u10_fine_up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 3e-05 5e-09"
+      },
+      "alter": {
+        "Rset": 100000.0
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        },
+        {
+          "name": "vr",
+          "spice": ".meas dc vr find v(rset) when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        },
+        {
+          "name": "start",
+          "spice": ".meas dc start find v(ntrig) at=0",
+          "unit": "V"
+        },
+        {
+          "name": "vref",
+          "unit": "V",
+          "spice": ".meas dc vref find v(xdut.vref) when v(ntrig)=0.5 rise=1"
+        }
+      ]
+    },
+    {
+      "name": "u10_fine_dn",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 3e-05 0 -5e-09"
+      },
+      "measurements": [
+        {
+          "name": "ifall",
+          "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1",
+          "unit": "V"
+        }
+      ]
+    },
+    {
+      "name": "m1_coarse_up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 0.003 2e-06"
+      },
+      "alter": {
+        "Rset": 1000.0
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        },
+        {
+          "name": "vr",
+          "spice": ".meas dc vr find v(rset) when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        },
+        {
+          "name": "start",
+          "spice": ".meas dc start find v(ntrig) at=0",
+          "unit": "V"
+        },
+        {
+          "name": "vref",
+          "unit": "V",
+          "spice": ".meas dc vref find v(xdut.vref) when v(ntrig)=0.5 rise=1"
+        }
+      ]
+    },
+    {
+      "name": "m1_coarse_dn",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0.003 0 -2e-06"
+      },
+      "measurements": [
+        {
+          "name": "ifall",
+          "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1",
+          "unit": "V"
+        }
+      ]
+    },
+    {
+      "name": "m1_fine_up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 0.003 5e-07"
+      },
+      "alter": {
+        "Rset": 1000.0
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        },
+        {
+          "name": "vr",
+          "spice": ".meas dc vr find v(rset) when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        },
+        {
+          "name": "start",
+          "spice": ".meas dc start find v(ntrig) at=0",
+          "unit": "V"
+        },
+        {
+          "name": "vref",
+          "unit": "V",
+          "spice": ".meas dc vref find v(xdut.vref) when v(ntrig)=0.5 rise=1"
+        }
+      ]
+    },
+    {
+      "name": "m1_fine_dn",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0.003 0 -5e-07"
+      },
+      "measurements": [
+        {
+          "name": "ifall",
+          "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1",
+          "unit": "V"
+        }
+      ]
+    }
+  ],
+  "options": {
+    "timeout_s": 1200,
+    "keep_artifacts": true
+  },
+  "batch": {
+    "job_timeout_s": 5400
+  }
+}
