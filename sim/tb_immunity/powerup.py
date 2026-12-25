@@ -48,14 +48,14 @@ NOMINAL_V = 5.0
 RAMPS = {"1ms": 1e-3, "100ms": 100e-3}
 SETTINGS = {"10uA": "100k", "1mA": "1k"}  # R_set from R_SET to ground
 #: (primary, comparison) transient step limit per ramp, seconds.
-STEPS = {"1ms": (1e-6, 0.25e-6), "100ms": (10e-6, 2.5e-6)}
+STEPS = {"1ms": (1e-6, 0.5e-6), "100ms": (10e-6, 5e-6)}
 POST_RAMP_S = 10.5e-3  # record 0006 requires at least 10 ms
 C_TOTAL = "10n"
 RECEIVER_RATIO = 0.7
 BAND_V = 4.5
 SETTLE_TOL = 0.01
 UNIT_TIMEOUT_S = 1200
-UNITS_PER_JOB = 45
+UNITS_PER_JOB = 73
 CONCURRENT_JOBS = 5
 #: Stated wall bound of one job (the serial sum of unit timeouts overstates it:
 #: units run concurrently on the job instance).
@@ -271,10 +271,10 @@ def decimate(rows: list[list[float]], delta_v: float = 0.05) -> list[list[float]
     previous = rows[0]
     for row in rows[1:]:
         last = kept[-1]
-        if (row[0] - last[0] >= span
-                or any(abs(a - b) >= delta_v for a, b in zip(row[1:], last[1:]))):
-            if previous is not last:
-                kept.append(previous)
+        jumped = any(abs(a - b) >= delta_v for a, b in zip(row[1:], last[1:]))
+        if jumped and previous is not last:
+            kept.append(previous)  # the sample before the edge
+        if jumped or row[0] - last[0] >= span:
             kept.append(row)
         previous = row
     if kept[-1] is not rows[-1]:
