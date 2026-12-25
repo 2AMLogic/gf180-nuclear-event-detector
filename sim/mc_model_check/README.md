@@ -51,7 +51,9 @@ klt sim --batch-set both_off.request.json global_only.request.json \
 
 Copy the five `report.json` files into a **new** `records/<record-id>/`
 directory as `both_off.json`, `global_only.json`, `mismatch_only.json`,
-`both_on.json` and `replay.json` (the second `both_on` run), then:
+`both_on.json` and `replay.json`. The reports are under `/tmp/mc-model-check/`
+in one directory per request; `replay.json` is the second `both_on` run, in
+`both_on-1/`. Then:
 
 ```
 python3 -m sim.mc_model_check.check sim/mc_model_check/records/<record-id>
