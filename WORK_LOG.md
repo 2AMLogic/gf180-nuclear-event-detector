@@ -8,6 +8,12 @@ _None yet._
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #81**: feat(sim): add tb_threshold bench (row 2 DC trips)
+- **PR #78**: sim: tb_immunity power-up bench (row 6, record 0006)
+- **Issue #75** (closed): Check that FLAG stays released through 1 ms and 100 ms supply ramps at both threshold settings
+
 ### 2026-12-21
 
 - **PR #69**: docs: write the roadmap
