@@ -75,7 +75,13 @@ def bind(report: dict, case: str) -> None:
         if seen.get(key) != value:
             raise InputError(f"monte_carlo.{key} is {seen.get(key)!r}, not {value!r}")
     worker = (env.get("remote") or {}).get("worker_environment") or {}
-    stamp = (worker.get("pdk") or {}).get("stamp_sha256")
+    pdk = worker.get("pdk") or {}
+    if pdk.get("stamp_scheme") != "sources-sha256":
+        raise InputError(
+            f"worker PDK stamp scheme is {pdk.get('stamp_scheme')!r} "
+            f"(capture {worker.get('capture')!r}), not 'sources-sha256'"
+        )
+    stamp = pdk.get("stamp_sha256")
     if stamp != PDK_STAMP_SHA256:
         raise InputError(f"worker PDK stamp {stamp!r} is not the pinned revision")
     for corner in report.get("corners") or []:
@@ -104,6 +110,8 @@ def samples(report: dict) -> dict[int, dict[str, float]]:
     for corner in report.get("corners") or []:
         draw = corner.get("monte_carlo") or {}
         seed = draw.get("seed")
+        if not isinstance(seed, int):
+            raise InputError(f"corner row is not a Monte Carlo sample: seed {seed!r}")
         if corner.get("status") != "pass":
             raise InputError(f"seed {seed}: corner status {corner.get('status')!r}")
         values = {m["name"]: m["value"] for m in corner["measurements"]}

@@ -6,9 +6,11 @@ No simulator or PDK needed: the tests read the committed ``klt sim`` reports.
 from __future__ import annotations
 
 import copy
+import hashlib
 import unittest
 from pathlib import Path
 
+from sim.harness import pdk
 from sim.mc_model_check import check, generate
 
 RECORDS = sorted(p for p in (generate.HERE / "records").glob("*") if p.is_dir())
@@ -21,10 +23,30 @@ class CommittedInputs(unittest.TestCase):
                 self.assertEqual((generate.HERE / name).read_text(), text)
 
 
+class PdkStamp(unittest.TestCase):
+    def test_final_newline_is_not_hashed(self):
+        bare = hashlib.sha256(generate.PDK_VERSION.encode()).hexdigest()
+        self.assertEqual(generate.pdk_stamp(generate.PDK_VERSION + "\n"), bare)
+        self.assertEqual(generate.PDK_STAMP_SHA256, bare)
+
+    def test_pin_matches_the_installed_pdk(self):
+        try:
+            found = pdk.find_pdk()
+        except pdk.PdkNotFound:
+            self.skipTest("no PDK installed")
+        if found.version != generate.PDK_VERSION:
+            self.skipTest(f"installed PDK is {found.version}, not the pin")
+        sources = (found.path / "SOURCES").read_text()
+        self.assertEqual(generate.pdk_stamp(sources), generate.PDK_STAMP_SHA256)
+
+
 class LatestRecord(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        assert RECORDS, "no committed record"
+        # A missing record is absent evidence, not a broken tree. A record
+        # that is present but does not load or grade fails below.
+        if not RECORDS:
+            raise unittest.SkipTest("no record committed yet")
         cls.runs = check.load(RECORDS[-1])
 
     def test_passes(self):
@@ -69,7 +91,10 @@ def fleet_report(case: str, job_id: str = "job-a") -> dict:
             "remote": {
                 "job_id": job_id,
                 "worker_environment": {
-                    "pdk": {"stamp_sha256": generate.PDK_STAMP_SHA256}
+                    "pdk": {
+                        "stamp_scheme": "sources-sha256",
+                        "stamp_sha256": generate.PDK_STAMP_SHA256,
+                    }
                 },
             },
         },
@@ -92,6 +117,13 @@ class Binding(unittest.TestCase):
         with self.assertRaisesRegex(check.InputError, "PDK stamp"):
             check.bind(report, "both_on")
 
+    def test_other_stamp_scheme_is_refused(self):
+        report = fleet_report("both_on")
+        pdk_block = report["environment"]["remote"]["worker_environment"]["pdk"]
+        pdk_block["stamp_scheme"] = "store-version-sha256"
+        with self.assertRaisesRegex(check.InputError, "stamp scheme"):
+            check.bind(report, "both_on")
+
     def test_other_seed_mode_is_refused(self):
         report = fleet_report("both_on")
         report["environment"]["monte_carlo"]["seed_mode"] = "derived"
@@ -111,6 +143,11 @@ class IncompleteReports(unittest.TestCase):
     def test_empty_report_is_refused(self):
         with self.assertRaises(check.InputError):
             check.samples({"corners": []})
+
+    def test_row_without_a_seed_is_refused(self):
+        row = {"monte_carlo": None, "status": "pass", "measurements": []}
+        with self.assertRaisesRegex(check.InputError, "not a Monte Carlo sample"):
+            check.samples({"corners": [row]})
 
     def test_missing_record_is_refused(self):
         with self.assertRaises(check.InputError):

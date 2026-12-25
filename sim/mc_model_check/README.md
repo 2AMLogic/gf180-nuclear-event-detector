@@ -32,6 +32,11 @@ each sample's `.options seed=` is `101 + index`). The requests set both
 switches with `.param` cards in the case netlist, which follow the defaults
 in the composed deck.
 
+`klt sim` can set the mismatch switch itself (`monte_carlo.mismatch_scale`),
+but not `sw_stat_global`. Both switches are set the same way here, so that one
+netlist per case states them and the two probe nodes check what ngspice
+evaluated.
+
 `generate.py` writes the netlists and requests. `check.py` grades them.
 
 ## Run

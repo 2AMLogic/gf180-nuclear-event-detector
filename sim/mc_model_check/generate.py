@@ -28,10 +28,21 @@ BASE_SEED = 101
 SAMPLES = 20
 SEEDS = list(range(BASE_SEED, BASE_SEED + SAMPLES))
 
-# The open_pdks revision pinned in sim/toolchain.json, and the sha256 of the
-# one-line SOURCES marker that carries it: the stamp a worker reports.
+def pdk_stamp(sources_text: str) -> str:
+    """The ``sources-sha256`` stamp a klt fleet worker reports for a PDK.
+
+    The worker hashes the PDK's ``SOURCES`` file with line endings, trailing
+    blanks and the outer whitespace (so also the final newline) removed.
+    """
+    lines = sources_text.replace("\r\n", "\n").strip().split("\n")
+    norm = "\n".join(line.rstrip() for line in lines)
+    return hashlib.sha256(norm.encode("utf-8")).hexdigest()
+
+
+# The open_pdks revision pinned in sim/toolchain.json. It is the whole of that
+# revision's one-line SOURCES file, so the stamp follows a pin bump.
 PDK_VERSION = json.loads((HERE.parent / "toolchain.json").read_text())["pdk_version"]
-PDK_STAMP_SHA256 = hashlib.sha256(f"{PDK_VERSION}\n".encode()).hexdigest()
+PDK_STAMP_SHA256 = pdk_stamp(PDK_VERSION)
 
 SECTIONS = ["statistical", "res_statistical"]
 TEMPERATURE_C = 27
