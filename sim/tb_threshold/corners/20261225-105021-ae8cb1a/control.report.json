@@ -1,0 +1,270 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/tb_threshold/testbench/control_fixture.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "none",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "08fad34a65805649ca5bb83695cfe8135f391846ff48fa62707eb7f6c119c114",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/tb_threshold/testbench/control_fixture.spice",
+        "scope": "repo",
+        "sha256": "08fad34a65805649ca5bb83695cfe8135f391846ff48fa62707eb7f6c119c114"
+      }
+    ],
+    "max_workers": 1,
+    "netlist_identity": "sha256:5c83eae6315429b2f1097bea3cb7cf053bdfc6555d226e9fc0b3dfc54f9c6a95",
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 4,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"default/novdd/27C\",\"m1_nominal_fine_up.irise\"]/observation",
+      "measurement:[0,\"default/novdd/27C\",\"m1_skewed_fine_up.irise\"]/observation",
+      "measurement:[0,\"default/novdd/27C\",\"u10_nominal_fine_up.irise\"]/observation",
+      "measurement:[0,\"default/novdd/27C\",\"u10_skewed_fine_up.irise\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"default/novdd/27C\",\"m1_nominal_fine_up.irise\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"default/novdd/27C\",\"m1_skewed_fine_up.irise\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"default/novdd/27C\",\"u10_nominal_fine_up.irise\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"default/novdd/27C\",\"u10_skewed_fine_up.irise\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.12.dev16+g9ff9a5764e1a",
+    "klt_git_commit": "9ff9a5764e1a851bc813c0cbf17bd64e9a45ee85",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@9ff9a5764e1a851bc813c0cbf17bd64e9a45ee85",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:08fad34a65805649ca5bb83695cfe8135f391846ff48fa62707eb7f6c119c114",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "u10_nominal_fine_up.irise",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "default/novdd/27C",
+        "value": 1e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "default/novdd/27C",
+        "value": 1e-05
+      },
+      "max": {
+        "corner_id": "default/novdd/27C",
+        "value": 1e-05
+      },
+      "step": "u10_nominal_fine_up"
+    },
+    {
+      "name": "u10_skewed_fine_up.irise",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "default/novdd/27C",
+        "value": 1.5e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "default/novdd/27C",
+        "value": 1.5e-05
+      },
+      "max": {
+        "corner_id": "default/novdd/27C",
+        "value": 1.5e-05
+      },
+      "step": "u10_skewed_fine_up"
+    },
+    {
+      "name": "m1_nominal_fine_up.irise",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "default/novdd/27C",
+        "value": 0.001,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "default/novdd/27C",
+        "value": 0.001
+      },
+      "max": {
+        "corner_id": "default/novdd/27C",
+        "value": 0.001
+      },
+      "step": "m1_nominal_fine_up"
+    },
+    {
+      "name": "m1_skewed_fine_up.irise",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "default/novdd/27C",
+        "value": 0.0015,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "default/novdd/27C",
+        "value": 0.0015
+      },
+      "max": {
+        "corner_id": "default/novdd/27C",
+        "value": 0.0015
+      },
+      "step": "m1_skewed_fine_up"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "default/novdd/27C",
+      "process": null,
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.217,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "u10_nominal_fine_up.irise",
+          "value": 1e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "u10_nominal_fine_up"
+        },
+        {
+          "name": "u10_skewed_fine_up.irise",
+          "value": 1.5e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "u10_skewed_fine_up"
+        },
+        {
+          "name": "m1_nominal_fine_up.irise",
+          "value": 0.001,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "m1_nominal_fine_up"
+        },
+        {
+          "name": "m1_skewed_fine_up.irise",
+          "value": 0.0015,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "m1_skewed_fine_up"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "u10_nominal_fine_up",
+          "kind": "dc",
+          "status": "ok"
+        },
+        {
+          "name": "u10_skewed_fine_up",
+          "kind": "dc",
+          "status": "ok"
+        },
+        {
+          "name": "m1_nominal_fine_up",
+          "kind": "dc",
+          "status": "ok"
+        },
+        {
+          "name": "m1_skewed_fine_up",
+          "kind": "dc",
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}
