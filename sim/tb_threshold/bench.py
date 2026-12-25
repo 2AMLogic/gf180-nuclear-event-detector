@@ -168,7 +168,8 @@ REQUESTS = {
 def crosscheck_current(t: float) -> float:
     """Photocurrent of the cross-check PWL (tb_crosscheck.spice) at time ``t``."""
     pts = ((0, 0), (20e-6, 0), (10.02e-3, 30e-6), (10.03e-3, 30e-6), (20.03e-3, 0), (20.04e-3, 0))
-    for (t0, i0), (t1, i1) in zip(pts, pts[1:]):
+    for n in range(len(pts) - 1):
+        (t0, i0), (t1, i1) = pts[n], pts[n + 1]
         if t0 <= t <= t1:
             return i0 + (i1 - i0) * (t - t0) / (t1 - t0)
     raise ValueError(f"time {t} outside the stimulus")
