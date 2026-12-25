@@ -149,7 +149,7 @@ def deck(unit: dict, pdk_variant: str, model_lib: str, design_include: str) -> s
     return "\n".join(lines)
 
 
-def write_decks(work: Path, pdk) -> Path:
+def write_decks(work: Path, pdk, kinds: str = "pfc") -> Path:
     work.mkdir(parents=True, exist_ok=True)
     (work / "decks").mkdir(exist_ok=True)
     detector = DETECTOR.read_text(encoding="utf-8")
@@ -159,7 +159,7 @@ def write_decks(work: Path, pdk) -> Path:
     for name, text in netlists.items():
         (work / "decks" / name).write_text(text, encoding="utf-8")
     entries = []
-    for unit in units():
+    for unit in (u for u in units() if u["kind"] in kinds):
         path = work / "decks" / f"{unit['id']}.spice"
         path.write_text(deck(unit, pdk.variant, pdk.model_lib_rel, pdk.design_include_rel),
                         encoding="utf-8")
@@ -322,10 +322,35 @@ def _ms(value) -> str:
     return _num(None if value is None else value * 1e3, "{:.4g}")
 
 
-def record(work: Path, pdk) -> Path:
-    report = json.loads((work / "report.json").read_text(encoding="utf-8"))
-    prov = provenance(report, pdk)
-    reported = {u["id"]: u for u in report["units"]}
+def collect(works: list[Path], pdk) -> tuple[dict, dict, str | None]:
+    """Merge the reports of one or more submissions: unit id to
+    ``(work, report row)``, and the provenance of every job that ran units.
+
+    A job that ran nothing (launch refused) carries no worker stamp; its units
+    stay ``error`` and it contributes no provenance.
+    """
+    reported, prov, klt_version = {}, None, None
+    for work in works:
+        report = json.loads((work / "report.json").read_text(encoding="utf-8"))
+        for row in report["units"]:
+            if row["id"] not in reported or row.get("status") == "pass":
+                reported[row["id"]] = (work, row)
+        if not any(row.get("status") == "pass" for row in report["units"]):
+            continue
+        mine = provenance(report, pdk)
+        klt_version = (report.get("environment") or {}).get("klt_version")
+        if prov is None:
+            prov = mine
+        else:
+            prov["jobs"] += mine["jobs"]
+            prov["engines"] = sorted(set(prov["engines"]) | set(mine["engines"]))
+    if prov is None:
+        raise SystemExit("no unit ran in any submission: there is nothing to record")
+    return reported, prov, klt_version
+
+
+def record(works: list[Path], pdk) -> Path:
+    reported, prov, klt_version = collect(works, pdk)
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, check=True,
                           capture_output=True, text=True).stdout.strip()
     now = dt.datetime.now(dt.timezone.utc)
@@ -333,14 +358,15 @@ def record(work: Path, pdk) -> Path:
     raw = HERE / "corners" / record_id
     for sub in ("decks", "logs", "waves"):
         (raw / sub).mkdir(parents=True, exist_ok=False)
-    for path in sorted((work / "decks").iterdir()):
-        shutil.copyfile(path, raw / "decks" / path.name)
+    for work in works:
+        for path in sorted((work / "decks").iterdir()):
+            shutil.copyfile(path, raw / "decks" / path.name)
 
     results = {}
     for unit in units():
         uid = unit["id"]
-        row = reported.get(uid)
-        log, status, wave = "", "not reported", None
+        work, row = reported.get(uid, (None, None))
+        log, status, wave = "", "not submitted", None
         if row:
             status = row.get("status")
             for stream in ("stdout", "stderr"):
@@ -351,9 +377,12 @@ def record(work: Path, pdk) -> Path:
                 raise SystemExit(f"{uid}: the worker ran a different deck")
         (raw / "logs" / f"{uid}.log").write_text(log, encoding="utf-8")
         result = grade(status, log, RAMPS[unit["ramp"]] + POST_RAMP_S)
+        if row and status != "pass":
+            codes = [d.get("code") for d in row.get("diagnostics") or []]
+            result["reason"] += f"; fleet: {', '.join(map(str, codes))}" if codes else ""
         if unit["kind"] == "p":
-            path = work / "out" / uid / "wave.txt"
-            if path.is_file():
+            path = work / "out" / uid / "wave.txt" if work else None
+            if path and path.is_file():
                 wave = read_wave(path)
                 result["facts"] = wave_facts(wave)
             elif result["verdict"] != "error":
@@ -365,12 +394,11 @@ def record(work: Path, pdk) -> Path:
                     handle.write(gzip.compress(text.encode(), mtime=0))
         results[uid] = result
 
-    environment = report.get("environment") or {}
     (raw / "fleet.json").write_text(json.dumps({
-        "klt_version": environment.get("klt_version"),
+        "klt_version": klt_version,
         "provenance": prov,
         "units": [{k: u.get(k) for k in ("id", "status", "deck_sha256", "duration_s")}
-                  for u in report["units"]],
+                  for _, u in reported.values()],
     }, indent=1) + "\n", encoding="utf-8")
     detector_sha = hashlib.sha256(DETECTOR.read_bytes()).hexdigest()
     path = HERE / "records" / f"{record_id}.md"
@@ -554,15 +582,19 @@ def render(record_id, now, results, prov, detector_sha) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command", choices=("decks", "submit", "record"))
-    parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--work", type=Path, required=True, action="append",
+                        help="scratch directory; 'record' accepts several")
+    parser.add_argument("--kinds", default="pfc",
+                        help="decks: p graded, f finer step, c controls")
     args = parser.parse_args(argv)
-    work = args.work.resolve()
+    works = [w.resolve() for w in args.work]
+    work = works[0]
     if args.command == "decks":
-        print(write_decks(work, find_pdk()))
+        print(write_decks(work, find_pdk(), args.kinds))
     elif args.command == "submit":
         return submit(work)
     else:
-        print(record(work, find_pdk()))
+        print(record(works, find_pdk()))
     return 0
 
 
