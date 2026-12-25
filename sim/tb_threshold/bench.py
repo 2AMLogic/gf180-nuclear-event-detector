@@ -137,11 +137,15 @@ def crosscheck_request() -> dict:
             "name": label,
             "analysis": {"kind": "tran", "args": "5u 20.04m"},
             "alter": {"Ct": cap},
+            "reset": True,   # each capacitor starts from its own power-up state
             "measurements": [
                 card("trig_up", "when v(ntrig)=0.5 rise=1"),
                 card("trig_dn", "when v(ntrig)=0.5 fall=last"),
-                card("flag_on", "when v(nflag)=0.3 fall=1"),
-                card("flag_off", "when v(nflag)=0.3 rise=1"),
+                # td skips the power-up transient; flag_idle shows the state before the trip.
+                {"name": "flag_idle", "unit": "V",
+                 "spice": ".meas tran flag_idle find v(nflag) at=2.5m"},
+                card("flag_on", "when v(nflag)=0.3 fall=1 td=2.5m"),
+                card("flag_off", "when v(nflag)=0.3 rise=1 td=2.5m"),
             ],
         })
     return {

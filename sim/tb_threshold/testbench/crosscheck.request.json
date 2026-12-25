@@ -34,6 +34,7 @@
       "alter": {
         "Ct": 1e-10
       },
+      "reset": true,
       "measurements": [
         {
           "name": "trig_up",
@@ -46,13 +47,18 @@
           "unit": "s"
         },
         {
+          "name": "flag_idle",
+          "unit": "V",
+          "spice": ".meas tran flag_idle find v(nflag) at=2.5m"
+        },
+        {
           "name": "flag_on",
-          "spice": ".meas tran flag_on when v(nflag)=0.3 fall=1",
+          "spice": ".meas tran flag_on when v(nflag)=0.3 fall=1 td=2.5m",
           "unit": "s"
         },
         {
           "name": "flag_off",
-          "spice": ".meas tran flag_off when v(nflag)=0.3 rise=1",
+          "spice": ".meas tran flag_off when v(nflag)=0.3 rise=1 td=2.5m",
           "unit": "s"
         }
       ]
@@ -66,6 +72,7 @@
       "alter": {
         "Ct": 1e-09
       },
+      "reset": true,
       "measurements": [
         {
           "name": "trig_up",
@@ -78,13 +85,18 @@
           "unit": "s"
         },
         {
+          "name": "flag_idle",
+          "unit": "V",
+          "spice": ".meas tran flag_idle find v(nflag) at=2.5m"
+        },
+        {
           "name": "flag_on",
-          "spice": ".meas tran flag_on when v(nflag)=0.3 fall=1",
+          "spice": ".meas tran flag_on when v(nflag)=0.3 fall=1 td=2.5m",
           "unit": "s"
         },
         {
           "name": "flag_off",
-          "spice": ".meas tran flag_off when v(nflag)=0.3 rise=1",
+          "spice": ".meas tran flag_off when v(nflag)=0.3 rise=1 td=2.5m",
           "unit": "s"
         }
       ]
