@@ -74,6 +74,10 @@ PDK needed). Under the hood the CLI is the generic harness:
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
   not a `tb.json` fragment; see *Replaying `tb_threshold`*.
+  **The 45-point grid has not been run: there is no grid report or record yet,
+  and row 2 is unmeasured** (the batch fleet refused the launches with
+  `batch_no_capacity`, issue #74). `corners/20261225-105021-ae8cb1a/` holds only
+  the control and the one-corner cross-check, which are not grid evidence.
 
 ## Replaying `tb_threshold`
 
