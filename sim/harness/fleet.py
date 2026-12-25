@@ -1,0 +1,511 @@
+"""Off-host deck execution: the SPICE batch fleet through ``klt sim``.
+
+BLOCK EXTENSION (this repository). The generic core runs every PVT point as a
+local ``ngspice -b`` subprocess (:func:`runner.run_point`). A dispatch worker
+is not a simulation box: a multi-point grid belongs on the batch fleet. This
+module is that route. It composes each point's deck with the core's own
+:func:`runner.compose_deck`, submits the whole grid as one ``klt sim``
+*deck-list* request (``--backend batch``, the documented entry point for a
+harness that renders its own decks -- klayout-tools ``docs/cli/sim.md``,
+"Driving ``klt sim`` from a block harness"), and judges each returned unit
+with the same :func:`runner.classify_output` the local path uses, so a
+point's status means the same thing wherever it ran.
+
+What is and is not the harness's after a fleet run:
+
+- The decks are the harness's own composition with exactly three kinds of
+  line made portable: the PDK ``.include`` / ``.lib`` targets become
+  ``$PDK_ROOT/<variant>/...`` (resolved on the worker from its own install)
+  and the frozen fragment's absolute path becomes ``frozen/<name>``, its
+  path relative to the decks, which klt stages into every unit from the
+  frozen copy itself. Any other difference, or any absolute target left
+  behind, is refused before upload. The retained deck is byte-identical to
+  the one the worker ran: the report's per-unit ``deck_sha256`` is checked
+  against it.
+- Evidence is what the worker says it ran. The report's worker-observed PDK
+  stamp must equal the PDK revision the harness resolved locally (itself
+  held to ``sim/toolchain.json`` by the caller's pin preflight), and its
+  scope must be ``executed`` -- the stamp stands for the model files the
+  engine executed. A ``models_staged`` worker, or one whose scope is only
+  ``image`` (a unit that executed one of its own declared inputs), has no
+  stamp that stands for what ran. Otherwise nothing is a result:
+  :class:`FleetError` with code ``provenance``. The worker's engine version
+  is returned for the record's environment.
+- ``klt sim``'s own gate (``--require-pdk-match``) is deliberately not used:
+  a deck-list unit that includes a file of its own reports
+  ``pdk_stamp_not_comparable`` under that gate, and this harness's decks all
+  include the frozen fragment. The comparison stays advisory in the report
+  and is enforced here on the same stamp instead.
+
+What stays beside the points' logs: the request as submitted, klt's report
+(job, instance, the worker's engine and PDK stamp, every unit's deck digest,
+duration and diagnostic), its stderr transcript, and each unit's completion
+record. The collected unit trees are not kept -- their streams are the
+points' ``.log`` files and their deck is the retained ``.spice``.
+
+A capacity refusal (``error.code: batch_no_capacity`` in klt's exit-1 error
+envelope, after ``--wait-for-capacity`` ran out) is :class:`FleetError` with
+that code and starts no instance: it is transient, and the caller reports it
+rather than falling back to a local grid.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import toolchain
+from .corners import PvtPoint, check_unique_artifact_ids
+from .pdk import Pdk
+from .runner import PointResult, absolute_path, classify_output, compose_deck
+from .testbench import Testbench
+
+KLT = "klt"
+
+#: How long a launch refused for fleet capacity is retried with backoff
+#: before the run gives up (the operator rule for every batch submit).
+DEFAULT_CAPACITY_WAIT_S = 600
+
+#: Per-unit wall-clock budget handed to the worker unless the caller sets one.
+DEFAULT_UNIT_TIMEOUT_S = 300
+
+#: ``klt sim`` exit codes that carry the JSON report on stdout: a sweep that
+#: completed (0), one whose declared limit failed (3; a deck list is never
+#: graded, so it does not produce it) and one not to be trusted as a verdict
+#: (4). Exit 1 writes no report: the JSON error envelope is the last document
+#: on stderr. Exit 2 is argparse's usage diagnostic.
+REPORT_EXIT_CODES = (0, 3, 4)
+
+#: Directory (under the root that holds ``frozen/``) for the report, klt's
+#: transcript and the units' completion records.
+FLEET_DIRNAME = "fleet"
+
+#: klt collects each unit's tree here before its streams are normalized into
+#: the points' logs; removed afterwards.
+COLLECT_DIRNAME = "out"
+
+_ENGINE_RE = re.compile(r"ngspice-(\d+)\s*:\s*(.+)")
+
+
+class FleetError(RuntimeError):
+    """The grid did not run on the fleet, or what ran is not usable evidence.
+
+    ``code`` is ``batch_no_capacity`` (transient: the launch was refused and
+    nothing was computed), ``no_report`` (klt exited without a report),
+    ``deck`` (a composed deck could not be made portable, or the worker ran
+    another deck), ``units`` (the unit list or collected files do not match
+    the submitted grid) or ``provenance`` (the worker's PDK could not be
+    established). ``envelope`` is klt's parsed exit-1 error document when
+    there is one.
+    """
+
+    def __init__(self, code: str, message: str, envelope: dict | None = None):
+        super().__init__(message)
+        self.code = code
+        self.envelope = envelope
+
+
+@dataclass
+class FleetRun:
+    """One submitted grid: its judged points and where they ran."""
+
+    results: list[PointResult]
+    report: dict
+    report_path: Path | None = None
+    transcript: str = ""
+    provenance: dict = field(default_factory=dict)
+
+
+def portable_deck(deck_text: str, tb: Testbench, pdk: Pdk, fragment_ref: str,
+                  sections: int) -> str:
+    """``deck_text`` (from :func:`runner.compose_deck`) with every target the
+    worker must resolve itself.
+
+    Exactly three substitutions, each counted: the design include (once), the
+    model library (once per corner section) and the frozen fragment (once,
+    to ``fragment_ref`` -- its path relative to the deck). A deck that still
+    names an absolute path in an ``.include`` / ``.lib`` target afterwards is
+    refused: klt would reject it before launch, or the worker would look for
+    a path it does not have.
+    """
+    root = f"$PDK_ROOT/{pdk.variant}"
+
+    def swap(text: str, old: str, new: str, expected: int, what: str) -> str:
+        found = text.count(old)
+        if found != expected:
+            raise FleetError(
+                "deck",
+                f"{what}: expected {expected} occurrence(s) of {old!r} in the composed "
+                f"deck, found {found}; refusing to submit a deck whose targets are "
+                "not the ones compose_deck emitted",
+            )
+        return text.replace(old, new)
+
+    if pdk.design_include is not None:
+        deck_text = swap(
+            deck_text, f'"{absolute_path(pdk.design_include)}"',
+            f'"{root}/{pdk.design_include_rel}"', 1, "design include",
+        )
+    deck_text = swap(
+        deck_text, f'"{absolute_path(pdk.model_lib)}"',
+        f'"{root}/{pdk.model_lib_rel}"', sections, "model library",
+    )
+    deck_text = swap(
+        deck_text, f'"{absolute_path(tb.include_path)}"',
+        f'"{fragment_ref}"', 1, "frozen fragment include",
+    )
+    for lineno, line in enumerate(deck_text.splitlines(), start=1):
+        fields = line.strip().split()
+        if fields and fields[0].lower() in (".include", ".inc", ".lib", ".library") \
+                and len(fields) > 1:
+            target = fields[1].strip("\"'")
+            if target.startswith(("/", "~/")) or ".." in target.split("/"):
+                raise FleetError(
+                    "deck",
+                    f"line {lineno} names an include target the worker cannot stage "
+                    f"from the deck's directory: {line.strip()}",
+                )
+    return deck_text
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _engine_version_line(report: dict) -> str:
+    """The worker's engine banner in the shape :func:`runner.ngspice_version`
+    returns locally (``ngspice-47 : Circuit level simulation program``), else
+    the report's bare version, else ``unknown``."""
+    simulator = (_remote(report).get("worker_environment") or {}).get("simulator") or {}
+    for line in str(simulator.get("version_banner") or "").splitlines():
+        match = _ENGINE_RE.search(line)
+        if match:
+            return f"ngspice-{match.group(1)} : {match.group(2).strip()}"
+    environment = report.get("environment") or {}
+    version = environment.get("engine_version") if environment.get("engine_host") == "worker" else None
+    return f"ngspice-{version}" if version else "unknown"
+
+
+def _remote(report: dict) -> dict:
+    return (report.get("environment") or {}).get("remote") or {}
+
+
+def _worker_pdk(report: dict) -> dict:
+    return _remote(report).get("worker_environment", {}).get("pdk") or {}
+
+
+def check_provenance(report: dict, pdk: Pdk, *, allow_drift: bool = False,
+                     pins: dict | None = None) -> dict:
+    """The run's fleet provenance, after establishing what the worker ran.
+
+    Raises :class:`FleetError` (``provenance``) unless the report carries a
+    worker-observed PDK stamp whose scope is ``executed``, for the harness's
+    own variant at the harness's own resolved revision -- the revision the
+    local pin preflight already holds to ``sim/toolchain.json``.
+    """
+    remote = _remote(report)
+    worker = _worker_pdk(report)
+    stamp = worker.get("stamp_text")
+    problems = []
+    if not worker or not stamp:
+        problems.append("the report carries no worker-observed PDK stamp")
+    else:
+        if worker.get("models_staged") or worker.get("stamp_scope") != "executed":
+            problems.append(
+                "the worker's PDK stamp does not stand for the executed models "
+                f"(stamp_scope {worker.get('stamp_scope')!r}, models_staged "
+                f"{worker.get('models_staged')!r}; expected scope 'executed')"
+            )
+        if worker.get("variant") != pdk.variant:
+            problems.append(
+                f"the worker ran variant {worker.get('variant')!r}, the harness "
+                f"resolved {pdk.variant!r}"
+            )
+        if stamp != pdk.version:
+            problems.append(
+                f"the worker's PDK revision is {stamp!r}, the pinned install is "
+                f"{pdk.version!r}"
+            )
+    if problems:
+        raise FleetError(
+            "provenance",
+            "the fleet run is not evidence of the pinned toolchain: " + "; ".join(problems),
+        )
+    engine = _engine_version_line(report)
+    pins = toolchain.load_pins() if pins is None else pins
+    drifts = toolchain.check(stamp, engine, sys.version.split()[0], pins)
+    if drifts and not allow_drift:
+        raise FleetError("toolchain_drift", "; ".join(map(str, drifts)))
+    environment = report.get("environment") or {}
+    return {
+        "runner": "klt sim deck list, backend batch",
+        "job_id": remote.get("job_id"),
+        "provider": remote.get("provider"),
+        "instance_type": remote.get("instance_type"),
+        "region": remote.get("region"),
+        "spot": remote.get("spot"),
+        "max_workers": environment.get("max_workers"),
+        "klt_version": environment.get("klt_version"),
+        "runner_klt_version": remote.get("runner_klt_version"),
+        "engine_version": engine,
+        "toolchain": toolchain.summary(drifts, pins, allowed=allow_drift),
+        "worker_pdk_variant": worker.get("variant"),
+        "worker_pdk_root": worker.get("root"),
+        "worker_pdk_stamp_sha256": worker.get("stamp_sha256"),
+        "worker_pdk_stamp_text": stamp,
+        "remote_elapsed_seconds": remote.get("elapsed_seconds"),
+    }
+
+
+def _unit_file(outdir: Path, unit_id: str, filename: str) -> Path:
+    """Locate a klt artifact under its submitted unit, rejecting redirected paths."""
+    try:
+        expected = outdir.parent.resolve() / outdir.name / unit_id / filename
+        resolved = expected.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise FleetError("units", f"unit {unit_id}: cannot resolve {filename}") from exc
+    if resolved != expected:
+        raise FleetError("units", f"unit {unit_id}: redirected {filename} in collection")
+    return expected
+
+
+def _unit_output(outdir: Path, unit: dict) -> str:
+    """Read the validated unit's klt streams, stdout then stderr."""
+    unit_id = unit["id"]
+    paths = []
+    for key in ("stdout", "stderr"):
+        rel = unit.get(key)
+        if rel is None and unit.get("status") != "pass":
+            continue
+        filename = f"{key}.bin"
+        if rel != f"{unit_id}/{filename}":
+            raise FleetError("units", f"unit {unit_id}: expected {key} at {unit_id}/{filename}")
+        path = _unit_file(outdir, unit_id, filename)
+        if path.is_file():
+            paths.append(path)
+        elif unit.get("status") == "pass":
+            raise FleetError("units", f"unit {unit_id}: missing collected {filename}")
+    return "\n".join(path.read_bytes().decode("utf-8", errors="replace") for path in paths)
+
+
+def _keep_unit_records(outdir: Path, kept: Path, ids: list[str]) -> None:
+    """Keep each unit's completion record in this grid's directory and drop the
+    rest of the collected trees (their streams are the points' logs, their
+    deck the retained ``.spice``)."""
+    for unit_id in ids:
+        record = _unit_file(outdir, unit_id, "unit.json")
+        if record.is_file():
+            kept.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(record, kept / f"{unit_id}.json")
+    shutil.rmtree(outdir, ignore_errors=True)
+
+
+def _reported_units(report: dict, expected: set[str]) -> dict[str, dict]:
+    """Match each submitted deck to exactly one reported unit before grading."""
+    rows = report.get("units")
+    if not isinstance(rows, list):
+        raise FleetError("units", "fleet report must contain a list of units")
+    units = {}
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+            raise FleetError("units", "fleet unit has no valid id")
+        unit_id = row["id"]
+        if unit_id not in expected:
+            raise FleetError("units", f"unexpected fleet unit id {unit_id!r}")
+        if unit_id in units:
+            raise FleetError("units", f"duplicate fleet unit id {unit_id!r}")
+        units[unit_id] = row
+    missing = expected.difference(units)
+    if missing:
+        raise FleetError("units", f"missing fleet units: {', '.join(sorted(missing))}")
+    return units
+
+
+def run_grid_fleet(
+    tb: Testbench,
+    pdk: Pdk,
+    points: list[PvtPoint],
+    workdir: Path,
+    log_dir: Path | None = None,
+    timeout_s: int = DEFAULT_UNIT_TIMEOUT_S,
+    capacity_wait_s: int = DEFAULT_CAPACITY_WAIT_S,
+    max_workers: int | None = None,
+    deck_prefix: str = "",
+    extra_subckts=None,
+    klt: str = KLT,
+    allow_drift: bool = False,
+) -> FleetRun:
+    """Run every PVT point as one ``klt sim`` deck-list job on the batch fleet.
+
+    The decks are written next to the frozen fragment's ``frozen/`` directory
+    (the root the caller froze into: a recorded run's evidence bundle, or a
+    scratch workspace), so each deck's ``.include "frozen/<name>"`` resolves
+    on this host to the frozen copy klt then stages into its unit;
+    ``deck_prefix`` keeps two grids sharing that root (a selftest's normal and
+    sabotaged runs) from colliding. ``log_dir`` -- where each point's raw
+    output lands as ``<corner-id>.log`` with the deck that ran beside it as
+    ``<corner-id>.spice`` -- is ``workdir`` unless given, the same contract as
+    :func:`runner.run_point`.
+
+    The frozen fragment (``tb.include_path``, set by :func:`testbench.freeze`)
+    must already exist. Results come back in ``points`` order. Raises
+    :class:`FleetError` when the grid did not run (capacity refusal, no
+    report, unusable provenance); a unit that ran and failed is a ``failed``
+    point, as it is locally.
+    """
+    check_unique_artifact_ids(points)
+    workdir = absolute_path(workdir)
+    log_dir = workdir if log_dir is None else absolute_path(log_dir)
+    fragment = absolute_path(tb.include_path)
+    root = fragment.parent.parent
+    fragment_ref = fragment.relative_to(root).as_posix()
+
+    fleet_dir = root / FLEET_DIRNAME
+    outdir = fleet_dir / f"{deck_prefix}{COLLECT_DIRNAME}"
+    report_path = fleet_dir / f"{deck_prefix}report.json"
+    transcript_path = fleet_dir / f"{deck_prefix}klt-stderr.txt"
+    request_path = root / f"{deck_prefix}fleet-request.json"
+    fleet_dir.mkdir(parents=True, exist_ok=True)
+
+    deck_texts: dict[str, str] = {}
+    decks: list[dict] = []
+    for point in points:
+        deck_text = portable_deck(
+            compose_deck(tb, pdk, point, extra_subckts=extra_subckts),
+            tb, pdk, fragment_ref, len(point.corner.sections),
+        )
+        name = f"{deck_prefix}{point.corner_id}.spice"
+        (root / name).write_text(deck_text)
+        deck_texts[point.corner_id] = deck_text
+        decks.append(
+            {"id": point.corner_id, "deck": name, "outputs": [], "timeout_s": timeout_s}
+        )
+    request: dict = {
+        "backend": "batch",
+        "models": {"pdk": pdk.variant},
+        "decks": decks,
+        "batch": {"capacity_wait_s": capacity_wait_s},
+    }
+    if max_workers:
+        request["options"] = {"max_workers": max_workers}
+    request_path.write_text(json.dumps(request, indent=2) + "\n")
+
+    argv = [
+        klt, "sim", str(request_path), "--backend", "batch", "--format", "json",
+        "--wait-for-capacity", str(capacity_wait_s),
+        "-o", str(outdir), "--report-out", str(report_path),
+    ]
+    proc = subprocess.run(argv, capture_output=True, text=True, check=False)
+    transcript = proc.stderr
+    transcript_path.write_text(transcript)
+    report: dict | None = None
+    if proc.returncode in REPORT_EXIT_CODES and proc.stdout.strip():
+        try:
+            report = json.loads(proc.stdout)
+        except ValueError as exc:
+            raise FleetError("no_report", f"klt sim stdout is not JSON: {exc}") from exc
+    elif report_path.is_file() and report_path.stat().st_size:
+        report = json.loads(report_path.read_text())
+    if report is None:
+        envelope = None
+        start = re.search(r"(?m)^\{", transcript)
+        if start is not None:
+            try:
+                envelope, _ = json.JSONDecoder().raw_decode(transcript[start.start():])
+            except ValueError:
+                envelope = None
+        code = str(((envelope or {}).get("error") or {}).get("code") or "no_report")
+        raise FleetError(
+            code, f"klt sim exited {proc.returncode} without a report: "
+            f"{transcript.strip()[-2000:]}", envelope,
+        )
+    if report.get("mode") != "decks":
+        raise FleetError("no_report", f"not a deck-list report: {report.get('mode')!r}")
+
+    provenance = check_provenance(report, pdk, allow_drift=allow_drift)
+    provenance["capacity_wait_s"] = capacity_wait_s
+
+    units = _reported_units(report, set(deck_texts))
+    log_dir.mkdir(parents=True, exist_ok=True)
+    results: list[PointResult] = []
+    for point in points:
+        deck_text = deck_texts[point.corner_id]
+        kept_deck = log_dir / f"{point.corner_id}.spice"
+        if kept_deck != root / f"{deck_prefix}{point.corner_id}.spice":
+            kept_deck.write_text(deck_text)
+        log_path = log_dir / f"{point.corner_id}.log"
+        unit = units[point.corner_id]
+        digest = unit.get("deck_sha256")
+        if unit.get("status") == "pass" and not digest:
+            raise FleetError("deck", f"unit {point.corner_id}: missing deck_sha256")
+        if digest and digest != _sha256(deck_text.encode("utf-8")):
+            raise FleetError(
+                "deck",
+                f"unit {point.corner_id}: the worker ran deck sha256 "
+                f"{unit['deck_sha256']}, the harness composed "
+                f"{_sha256(deck_text.encode('utf-8'))}",
+            )
+        output = _unit_output(outdir, unit)
+        if unit.get("timed_out"):
+            output += f"\nTIMEOUT after {timeout_s}s on the fleet worker\n"
+        log_path.write_text(output)
+        result = classify_output(
+            tb, point, output, unit.get("exit_code"),
+            float(unit.get("duration_s") or 0.0),
+            deck=kept_deck.name, log=log_path.name,
+            deck_path=kept_deck, log_path=log_path,
+        )
+        diagnostics = "; ".join(
+            f"{d.get('code')}: {d.get('message', '')}".strip(": ")
+            for d in (unit.get("diagnostics") or [])
+        )
+        if unit.get("status") != "pass" and result.status == "ok":
+            result.status = "failed"
+            result.message = f"klt sim unit {unit.get('status')}: {diagnostics}"
+        elif diagnostics and result.message:
+            result.message += f"; klt sim: {diagnostics}"
+        results.append(result)
+    _keep_unit_records(outdir, fleet_dir / f"{deck_prefix}units", list(units))
+    return FleetRun(
+        results=results, report=report, report_path=report_path,
+        transcript=transcript, provenance=provenance,
+    )
+
+
+def fleet_lines(run: FleetRun, base: Path) -> list[str]:
+    """The fleet provenance as Markdown evidence bullets for a record.
+
+    ``base`` is the experiment directory: file references are relative to
+    it, never absolute host paths.
+    """
+    p = run.provenance
+
+    def ref(path: Path | None) -> str:
+        if path is None:
+            return "(not kept)"
+        try:
+            return absolute_path(path).relative_to(absolute_path(base)).as_posix()
+        except ValueError:
+            return path.name
+
+    lines = [
+        f"- **Simulation host**: batch fleet, `klt sim` deck list (job `{p.get('job_id')}`, "
+        f"{p.get('instance_type')}, {p.get('provider')})",
+        f"- **Worker engine**: {p.get('engine_version')}",
+        f"- **Worker PDK stamp**: `{p.get('worker_pdk_stamp_text')}` "
+        f"(sha256 `{p.get('worker_pdk_stamp_sha256')}`, variant {p.get('worker_pdk_variant')}, "
+        "scope of the executed models, equal to the pinned install)",
+    ]
+    if run.report_path is not None:
+        lines.append(
+            f"- **Fleet report**: `{ref(run.report_path)}` -- every unit's deck sha256, "
+            "duration and diagnostic; decks as submitted are the retained per-point "
+            "`.spice` files"
+        )
+    return lines

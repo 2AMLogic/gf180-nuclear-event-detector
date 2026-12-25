@@ -52,6 +52,15 @@ MOS measure moves would pass the selftest even if its diode or resistor
 sections were silently stuck at typical, which is exactly the failure the
 family bundles exist to rule out.
 
+**Added for this block — off-host execution (`fleet.py`, this repository).**
+`runner.py` is unchanged in behaviour: the judgement of one finished ngspice
+invocation moved into `runner.classify_output` so that a local subprocess
+and the fleet executor share one rule. `cli.py` gained `--backend
+local|batch` on `run` and `selftest` (`fleet.run_grid_fleet` composes the
+same decks, submits them as one `klt sim` deck-list job and checks the
+worker's PDK stamp against the pinned revision) and the per-experiment
+`summarize.py` hook. See `sim/README.md`, "Where the grid runs".
+
 **Modified for this PDK — the one sanctioned edit, grown to cover every
 family.** `corners.py` keeps the generic corner *names* `tt`/`ff`/`ss`/`fs`/
 `sf`, but each corner is now a bundle of one `.lib` section per device
@@ -180,8 +189,10 @@ stderr and exits 1. A recorded run still writes its error record first.
   Numeric fields are validated when the manifest loads, with errors naming
   the field: `nominal_supply_v` must be a finite number > 0;
   `supply_tolerance` a finite fraction with 0 <= tol < 1; `temperatures_c` a
-  non-empty array of finite numbers; every `checks` limit (`min`, `max`,
-  `*_spread_pct`, `*_spread_pct_by_axis` values) a finite number. Booleans,
+  non-empty array of finite numbers; every `checks` limit (`min`, `min_exclusive`,
+  `max`, `*_spread_pct`, `*_spread_pct_by_axis` values) a finite number.
+  Values equal to `min` or `max` pass those bounds. A value must be strictly
+  greater than `min_exclusive` to pass that bound. Booleans,
   strings, `NaN` and `Infinity` are rejected. A measurement that parses to a
   nonfinite value (e.g. `1e999`) fails its simulation point; the log is kept.
   A `tb.json` that declares the same key twice — at the top level, in a

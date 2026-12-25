@@ -1,0 +1,482 @@
+"""The design benches under sim/ (tb_standby, tb_sense_bias) are current and sound.
+
+No simulator and no PDK: these pin the contract sim/bench_common.py sets out
+-- a committed bench fragment is the committed detector subcircuit plus the
+committed generator, the manifests load through the harness schema, and the
+fleet executor rewrites exactly the targets it claims to.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+
+REPO = Path(__file__).resolve().parent.parent.parent
+SIM = REPO / "sim"
+sys.path.insert(0, str(SIM))
+
+import bench_common as bc  # noqa: E402
+from harness import cli, fleet, report, testbench  # noqa: E402
+from harness.corners import CORNERS, PvtPoint  # noqa: E402
+from harness.runner import PointResult, compose_deck  # noqa: E402
+
+BENCHES = ("tb_standby", "tb_sense_bias")
+
+
+def _load(bench: str, name: str):
+    spec = importlib.util.spec_from_file_location(
+        f"{bench}_{name}", SIM / bench / f"{name}.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class GeneratedBenches(unittest.TestCase):
+    def test_check_exits_zero_for_both_benches(self):
+        for bench in BENCHES:
+            with self.subTest(bench=bench):
+                done = subprocess.run(
+                    [sys.executable, str(SIM / bench / "generate.py"), "--check"],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_fragment_embeds_the_detector_verbatim_and_names_its_digest(self):
+        detector = bc.detector_text()
+        for bench in BENCHES:
+            with self.subTest(bench=bench):
+                fragment = (SIM / bench / "testbench" / f"{bench}.spice").read_text()
+                self.assertIn(detector.rstrip("\n"), fragment)
+                self.assertIn(f"sha256 {bc.sha256(detector)}", fragment.splitlines()[3])
+                self.assertEqual(fragment.count(".subckt gf180_nuclear_event_detector "), 1)
+                self.assertEqual(fragment.count(".ends gf180_nuclear_event_detector"), 1)
+
+    def test_a_changed_detector_makes_the_fragments_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            changed = Path(tmp) / "detector.spice"
+            changed.write_text(bc.detector_text().replace("w=10u l=1.5u nf=1 m=6", "w=11u l=1.5u nf=1 m=6", 1))
+            original = bc.DETECTOR
+            bc.DETECTOR = changed
+            try:
+                for bench in BENCHES:
+                    module = _load(bench, "generate")
+                    for path, text in module.files().items():
+                        with self.subTest(bench=bench, path=path.name):
+                            # the manifest names no detector bytes; the fragment does
+                            expected = "matches" if path.suffix == ".json" else "STALE"
+                            self.assertEqual(bc.write_or_check(path, text, True), expected)
+            finally:
+                bc.DETECTOR = original
+
+    def test_manifests_load_through_the_harness_schema(self):
+        for bench in BENCHES:
+            with self.subTest(bench=bench):
+                tb = testbench.load(SIM / bench)
+                self.assertEqual(tb.name, bench)
+                self.assertEqual(tb.nominal_supply_v, 5.0)
+                self.assertEqual(tb.corners, ("mos",))
+                self.assertTrue(any(cmd.startswith("tran ") for cmd in tb.analyses))
+                self.assertGreater(len(tb.measure), 50)
+                self.assertTrue(all(name in tb.measure for name in tb.checks))
+
+    def test_every_detector_instance_follows_the_port_order(self):
+        for bench in BENCHES:
+            fragment = (SIM / bench / "testbench" / f"{bench}.spice").read_text()
+            for line in fragment.splitlines():
+                if line.startswith("x") and line.endswith(bc.SUBCKT):
+                    with self.subTest(bench=bench, line=line):
+                        self.assertEqual(len(line.split()), len(bc.PORTS) + 2)
+
+    def test_dc_reverse_bias_excludes_zero_and_includes_the_supply(self):
+        point = PvtPoint(corner=CORNERS["tt"], temp_c=27, vdd=5)
+        for bench in BENCHES:
+            tb = testbench.load(SIM / bench)
+            ratios = [name for name in tb.measure if name.startswith("vsenser_")]
+            self.assertTrue(ratios)
+            checks = {name: tb.checks[name] for name in ratios}
+            for value, passes in ((-0.01, False), (0, False), (1e-30, True),
+                                  (1, True), (1.01, False)):
+                with self.subTest(bench=bench, ratio=value):
+                    result = PointResult(point, status="ok", measurements=dict.fromkeys(ratios, value))
+                    failures = report.evaluate_checks(checks, [result], {})
+                    self.assertEqual({f["measurement"] for f in failures}, set() if passes else set(ratios))
+
+
+class StandbyBench(unittest.TestCase):
+    def setUp(self):
+        self.gen = _load("tb_standby", "generate")
+
+    def test_settings_span_the_active_range_with_both_endpoints(self):
+        table = self.gen.setting_table()
+        self.assertEqual(len(table), 23)
+        self.assertEqual(table[0][1], 1e5)
+        self.assertEqual(table[-1][1], 1e3)
+        self.assertAlmostEqual(table[0][2], 10.0)
+        self.assertAlmostEqual(table[-1][2], 1000.0)
+        currents = [iset for _t, _r, iset in table]
+        self.assertEqual(currents, sorted(currents))
+        self.assertEqual(len({self.gen._tag(i) for i in currents}), len(table))
+
+    def test_margin_expression_is_record_0008(self):
+        lines = self.gen.analyses()
+        for i, (_, _, iset) in enumerate(self.gen.setting_table()):
+            self.assertIn(f"let margin{i} = 500 + ({iset:.6g} - 10) - ivddend{i}*1e6", lines)
+            tag = self.gen._tag(iset)
+            self.assertIn(f"settled{i} gt 0", self.gen.measures()[f"budgetmiss_{tag}"])
+            self.assertEqual(self.gen.checks()[f"settled_{tag}"]["min"], 1)
+
+    def test_current_and_node_ranges_are_checked_after_latch_initialization(self):
+        fragment = (SIM / "tb_standby" / "testbench" / "tb_standby.spice").read_text()
+        self.assertIn("ccset0 cset0 0 10p", fragment)
+        self.assertIn(".ic v(x0.q)=0 v(x0.qb)=4.5", fragment)
+        self.assertIn("vs0 vsrc0 0 PWL(0 4.5 1u 4.5 201u {vdd_val})", fragment)
+        self.assertEqual(self.gen.measures()["vsenser_i10"], "senseend0/vddend0")
+        lines = self.gen.analyses()
+        for vec in ("i(vv0)", "v(sense0)", "v(rset0)", "v(x0.vref)", "v(flag0)", "v(cset0)"):
+            target = f" pp {vec} from={self.gen.WINDOW_START} to={self.gen.T_STOP}"
+            self.assertTrue(any(cmd.endswith(target) for cmd in lines), target)
+
+
+class SenseBiasBench(unittest.TestCase):
+    def setUp(self):
+        self.gen = _load("tb_sense_bias", "generate")
+
+    def test_sweep_covers_both_ends_of_both_ranges_at_every_peak(self):
+        tags = [tag for tag, *_ in self.gen.instances()]
+        self.assertEqual(len(tags), 12)
+        self.assertEqual(len(set(tags)), 12)
+        self.assertEqual(
+            sorted((tr, td) for *_x, tr, td in self.gen.instances()),
+            [("0.1n", "1u")] * 3 + [("0.1n", "5n")] * 3 + [("1n", "1u")] * 3
+            + [("1n", "5n")] * 3,
+        )
+        self.assertEqual(sorted({peak for _t, _p, peak, *_ in self.gen.instances()}),
+                         ["100u", "10u", "1m"])
+
+    def test_pulse_source_is_the_double_exponential_scaled_to_its_peak(self):
+        fragment = (SIM / "tb_sense_bias" / "testbench" / "tb_sense_bias.spice").read_text()
+        self.assertIn(".param t0=300n", fragment)
+        self.assertIn(
+            "bph0 ph0 0 I='time<t0 ? 0 : ipk0/kk0*(exp(-(time-t0)/td0)-exp(-(time-t0)/tr0))'",
+            fragment,
+        )
+        self.assertIn("vph0 sense0 ph0 0", fragment)
+
+    @unittest.skipUnless(shutil.which("ngspice"), "ngspice is needed for the waveform regression")
+    def test_reset_peak_and_prepulse_charge_are_excluded(self):
+        # A 9 V reset excursion, a 1 V baseline, then a 1 ns ramp to 2 V
+        # at onset. Use the production measurements on this analytic waveform.
+        wave = "PWL(0 9 20n 9 21n 1 299.999n 1 300n 1 301n 2 3.3u 2)"
+        commands = self.gen.pulse_measurements(0)
+        commands[0] = "let mirror0 = v(sense0)"
+        deck = [
+            "window regression", f"vs sense0 0 {wave}", f"ifake 0 ph {wave}",
+            "vph0 ph 0 0", f"vf flag0 0 {wave}", ".subckt comparator a",
+            "ep cmpp 0 a 0 1", "en cmpn 0 a 0 1", "et trig 0 a 0 1", ".ends",
+            "x0 sense0 comparator", ".control", "tran 1n 3.3u", *commands,
+            "print baseline0 trighi0 qmirror0", "quit", ".endc", ".end",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "window.spice"
+            path.write_text("\n".join(deck) + "\n")
+            done = subprocess.run(["ngspice", "-b", str(path)], capture_output=True,
+                                  text=True, check=True, timeout=10)
+        self.assertRegex(done.stdout, r"baseline0\s*=\s*1[.]0+e\+00")
+        self.assertRegex(done.stdout, r"trighi0\s*=\s*2[.]0+e\+00")
+        self.assertRegex(done.stdout, r"qmirror0\s*=\s*2[.]9995[0-9]*e-06")
+
+    def test_transfer_criterion_is_graded_and_the_peak_ratio_is_not(self):
+        checks = self.gen.checks()
+        self.assertEqual(checks["tq_p1000_s0"]["min"], 0.9)
+        self.assertNotIn("tpk_p1000_s0", checks)
+
+    def test_pulse_minimum_requires_positive_voltage(self):
+        tb = testbench.load(SIM / "tb_sense_bias")
+        names = [f"vmin_{tag}" for tag, *_ in self.gen.instances()]
+        checks = {name: tb.checks[name] for name in names}
+        point = PvtPoint(corner=CORNERS["tt"], temp_c=27, vdd=5)
+        for voltage, passes in ((-0.0005, False), (0, False), (0.0005, True)):
+            with self.subTest(voltage=voltage):
+                result = PointResult(point, status="ok", measurements=dict.fromkeys(names, voltage))
+                failures = report.evaluate_checks(checks, [result], {})
+                self.assertEqual({f["measurement"] for f in failures}, set() if passes else set(names))
+
+
+class FleetDeck(unittest.TestCase):
+    def _deck(self, tmp: Path):
+        fragment = tmp / "tb.spice"
+        fragment.write_text("v1 1 0 1\n")
+        (tmp / "frozen").mkdir()
+        frozen = tmp / "frozen" / "tb.spice"
+        frozen.write_text(fragment.read_text())
+        manifest = tmp / "tb.json"
+        manifest.write_text(json.dumps({
+            "name": "t", "netlist": "tb.spice", "nominal_supply_v": 5.0,
+            "temperatures_c": [27], "measure": {"a": "v(1)"}, "checks": {"a": {"min": 0}},
+        }))
+        tb = testbench.load(manifest)
+        tb.frozen_netlist = frozen
+        pdk = SimpleNamespace(
+            name="gf180", version="open_pdks abc", variant="gf180mcuD",
+            design_include=tmp / "design.ngspice",
+            design_include_rel="libs.tech/ngspice/design.ngspice",
+            model_lib=tmp / "sm141064.ngspice", model_lib_rel="libs.tech/ngspice/sm141064.ngspice",
+        )
+        point = PvtPoint(corner=CORNERS["tt"], temp_c=27.0, vdd=5.0)
+        return compose_deck(tb, pdk, point), tb, pdk, point
+
+    def test_targets_become_worker_resolvable_and_nothing_else_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deck, tb, pdk, point = self._deck(Path(tmp))
+            portable = fleet.portable_deck(deck, tb, pdk, "frozen/tb.spice", 6)
+            self.assertIn('.include "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/design.ngspice"', portable)
+            self.assertEqual(
+                portable.count('.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice"'), 6)
+            self.assertIn('.include "frozen/tb.spice"', portable)
+            self.assertNotIn(str(tmp), portable)
+            stripped = [
+                line for line in portable.splitlines()
+                if line.split()[:1] and line.split()[0].lower() in (".include", ".lib")
+            ]
+            self.assertEqual(len(stripped), 8)
+            def body(text):
+                return [ln for ln in text.splitlines()
+                        if not ln.lstrip().startswith((".include", ".lib"))]
+            self.assertEqual(body(portable), body(deck))
+
+    def test_a_deck_with_an_unexpected_target_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deck, tb, pdk, point = self._deck(Path(tmp))
+            with self.assertRaises(fleet.FleetError) as caught:
+                fleet.portable_deck(deck.replace(".lib ", ".lib "), tb, pdk, "frozen/tb.spice", 5)
+            self.assertEqual(caught.exception.code, "deck")
+            with self.assertRaises(fleet.FleetError) as caught:
+                fleet.portable_deck(deck, tb, pdk, "/etc/passwd", 6)
+            self.assertEqual(caught.exception.code, "deck")
+
+    def test_provenance_requires_the_pinned_revision_for_the_executed_models(self):
+        pdk = SimpleNamespace(variant="gf180mcuD", version="open_pdks abc")
+        good = {"environment": {"remote": {"worker_environment": {"pdk": {
+            "stamp_text": "open_pdks abc", "variant": "gf180mcuD",
+            "stamp_scope": "executed", "models_staged": False, "stamp_sha256": "00",
+        }}, "job_id": "j"}, "engine_version": "47", "engine_host": "worker", "max_workers": 2}}
+        pins = {"ngspice_min_major": 46, "pdk_version": pdk.version}
+        self.assertTrue(fleet.check_provenance(good, pdk, pins=pins)["toolchain"]["conforms"])
+        for version, host in (("45", "worker"), ("47", "submit")):
+            old = json.loads(json.dumps(good))
+            old["environment"].update(engine_version=version, engine_host=host)
+            with self.assertRaises(fleet.FleetError) as caught:
+                fleet.check_provenance(old, pdk, pins=pins)
+            self.assertEqual(caught.exception.code, "toolchain_drift")
+            qualified = fleet.check_provenance(old, pdk, pins=pins, allow_drift=True)
+            self.assertFalse(qualified["toolchain"]["conforms"])
+            self.assertEqual(qualified["toolchain"]["drift"][0]["tool"], "ngspice")
+        bad = json.loads(json.dumps(good))
+        bad["environment"]["remote"]["worker_environment"]["pdk"]["stamp_text"] = "open_pdks zz"
+        with self.assertRaises(fleet.FleetError) as caught:
+            fleet.check_provenance(bad, pdk)
+        self.assertEqual(caught.exception.code, "provenance")
+        staged = json.loads(json.dumps(good))
+        staged["environment"]["remote"]["worker_environment"]["pdk"]["stamp_scope"] = "image"
+        with self.assertRaises(fleet.FleetError):
+            fleet.check_provenance(staged, pdk)
+        with self.assertRaises(fleet.FleetError):
+            fleet.check_provenance({"environment": {}}, pdk)
+
+    def test_successful_unit_requires_its_deck_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, tb, pdk, point = self._deck(Path(tmp))
+            report = {"mode": "decks", "units": [{"id": point.corner_id, "status": "pass"}]}
+            proc = subprocess.CompletedProcess([], 0, json.dumps(report), "")
+            with mock.patch.object(fleet, "check_provenance", return_value={}), \
+                    mock.patch.object(fleet.subprocess, "run", return_value=proc), \
+                    self.assertRaisesRegex(fleet.FleetError, "missing deck_sha256"):
+                fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
+
+    def test_ambiguous_or_incomplete_unit_lists_are_refused_before_grading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, tb, pdk, point = self._deck(Path(tmp))
+            passed = {"id": point.corner_id, "status": "pass"}
+            failed = {"id": point.corner_id, "status": "fail"}
+            for units, reason in (([failed, passed], "duplicate"), ([passed, failed], "duplicate"),
+                                  ([passed, {"id": "extra"}], "unexpected"), ([], "missing"),
+                                  ([{}], "id"), (None, "list")):
+                response = json.dumps({"mode": "decks", "units": units})
+                proc = subprocess.CompletedProcess([], 0, response, "")
+                with self.subTest(units=units), mock.patch.object(fleet, "check_provenance", return_value={}), \
+                        mock.patch.object(fleet.subprocess, "run", return_value=proc), \
+                        self.assertRaisesRegex(fleet.FleetError, reason):
+                    fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
+
+    def test_unit_output_binds_both_streams_to_the_submitted_unit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outdir = Path(tmp)
+            unit = {"id": "tt", "status": "pass", "stdout": "tt/stdout.bin", "stderr": "tt/stderr.bin"}
+            (outdir / "tt").mkdir()
+            (outdir / "tt/stdout.bin").write_bytes(b"measurement")
+            (outdir / "tt/stderr.bin").write_bytes(b"diagnostic")
+            self.assertEqual(fleet._unit_output(outdir, unit), "measurement\ndiagnostic")
+            for stream in ("stdout", "stderr"):
+                with self.subTest(stream=stream), self.assertRaisesRegex(fleet.FleetError, f"expected {stream}"):
+                    fleet._unit_output(outdir, {**unit, stream: f"ff/{stream}.bin"})
+            (outdir / "tt/stderr.bin").unlink()
+            with self.assertRaisesRegex(fleet.FleetError, "missing collected stderr"):
+                fleet._unit_output(outdir, unit)
+
+    def test_unit_files_must_resolve_to_their_own_collection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outdir = Path(tmp)
+            (outdir / "tt").mkdir()
+            (outdir / "ff").symlink_to(outdir / "tt", target_is_directory=True)
+            for name in ("stdout.bin", "stderr.bin", "unit.json"):
+                with self.subTest(file=name), self.assertRaisesRegex(fleet.FleetError, "redirected"):
+                    fleet._unit_file(outdir, "ff", name)
+            (outdir / "tt/stdout.bin").symlink_to("stderr.bin")
+            with self.assertRaisesRegex(fleet.FleetError, "redirected stdout"):
+                fleet._unit_file(outdir, "tt", "stdout.bin")
+
+    def test_selftest_keeps_both_sets_of_unit_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _, tb, pdk, point = self._deck(root)
+
+            def collect(argv, **kwargs):
+                request = json.loads(Path(argv[2]).read_text())
+                unit_dir = Path(argv[argv.index("-o") + 1]) / point.corner_id
+                unit_dir.mkdir(parents=True)
+                (unit_dir / "unit.json").write_text(json.dumps(request["decks"][0]))
+                data = {"mode": "decks", "units": [{"id": point.corner_id, "status": "fail"}]}
+                return subprocess.CompletedProcess(argv, 4, json.dumps(data), "")
+
+            for name in ("normal", "sabotaged"):
+                with mock.patch.object(fleet, "check_provenance", return_value={}), \
+                        mock.patch.object(fleet.subprocess, "run", side_effect=collect):
+                    fleet.run_grid_fleet(tb, pdk, [point], root, log_dir=root / name, deck_prefix=f"{name}-")
+            for name in ("normal", "sabotaged"):
+                path = root / "fleet" / f"{name}-units" / f"{point.corner_id}.json"
+                self.assertEqual(json.loads(path.read_text())["deck"], f"{name}-{point.corner_id}.spice")
+
+    def test_recorded_fleet_failure_retains_marker_and_exit_code(self):
+        for code, expected_rc in (("batch_no_capacity", 4), ("provenance", 1),
+                                  ("toolchain_drift", 3)):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp:
+                exp = Path(tmp) / "bench"
+                shutil.copytree(SIM / "smoke-5v" / "testbench", exp / "testbench")
+                with mock.patch.object(cli, "_resolve_pdk", return_value=object()), \
+                        mock.patch.object(cli, "_toolchain_preflight", return_value=("", {})), \
+                        mock.patch.object(cli, "run_grid_fleet",
+                                          side_effect=fleet.FleetError(code, "test")), \
+                        redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                    rc = cli.main(["run", str(exp), "--backend", "batch"])
+                self.assertEqual(rc, expected_rc)
+                marker, = exp.glob("corners/*/INCOMPLETE")
+                self.assertIn(code, marker.read_text())
+                self.assertFalse(list(exp.glob("records/*.md")))
+
+    def test_the_engine_banner_is_read_from_the_worker(self):
+        report = {"environment": {"remote": {"worker_environment": {"simulator": {
+            "version_banner": "**\n** ngspice-47 : Circuit level simulation program\n** C\n",
+        }}}, "engine_version": "47"}}
+        self.assertEqual(fleet._engine_version_line(report),
+                         "ngspice-47 : Circuit level simulation program")
+        self.assertEqual(fleet._engine_version_line({"environment": {"engine_version": "46", "engine_host": "worker"}},
+                                                    ), "ngspice-46")
+
+
+class Summaries(unittest.TestCase):
+    def _results(self, names, value):
+        return [
+            PointResult(point=PvtPoint(corner=CORNERS["tt"], temp_c=27.0, vdd=5.0),
+                        status="ok", measurements={n: value(n) for n in names})
+        ]
+
+    def test_standby_table_reports_minimum_setting_and_unverified_intervals(self):
+        gen = _load("tb_standby", "generate")
+        hook = _load("tb_standby", "summarize")
+        table = gen.setting_table()
+        def limit(iset):
+            return 500 + (iset - 10)
+
+        def value(name):
+            kind, tag = name.rsplit("_i", 1)
+            iset = next(i for _t, _r, i in table if gen._tag(i) == f"i{tag}")
+            if kind == "settled":
+                return float(iset < 1000)
+            if kind == "vflagr":
+                return 1.0
+            if kind == "ivdd":
+                # non-monotone between the first two settings only
+                return 400.0 if iset == 10 else 100.0 + iset
+            if kind == "margin":
+                return limit(iset) - (400.0 if iset == 10 else 100.0 + iset)
+
+        lines = hook.summarize({}, self._results(list(gen.measures()), value), None)
+        row = next(ln for ln in lines if ln.startswith("| `tt_27c_5.00v`"))
+        cells = [c.strip() for c in row.strip("|").split("|")]
+        self.assertEqual(cells[2], "100k")
+        self.assertEqual(cells[3], "10.0")
+        self.assertEqual(cells[5], "400.0")
+        self.assertEqual(cells[-1], "22")
+        self.assertIn("1k unsettled", cells[-2])
+        text = "\n".join(lines)
+        self.assertIn("All 22 open intervals at each point are unverified", text)
+        self.assertIn("margin 100.0 uA at R_set 100k on `tt_27c_5.00v`", text)
+
+    def test_sense_bias_table_names_the_pulses_missing_a_bound(self):
+        gen = _load("tb_sense_bias", "generate")
+        hook = _load("tb_sense_bias", "summarize")
+        tags = [tag for tag, *_ in gen.instances()]
+
+        def value(name):
+            kind, tag = name.rsplit("_", 2)[0], "_".join(name.rsplit("_", 2)[1:])
+            if kind == "tq":
+                return 0.5 if tag == "p1000_s0" else 1.0
+            if kind == "vmin":
+                if tag == "p10_s0":
+                    return 0.0
+                if tag == "p10_s1":
+                    return 0.0005
+                return -0.7 if tag.startswith("p1000") else 3.0
+            if kind == "vmaxr":
+                return 1.2 if tag == "p1000_s1" else 0.8
+            if kind == "vsenser":
+                return 0.78
+            return 0.0
+
+        results = self._results([f"{k}_{t}" for k in ("tq", "vmin", "vmaxr", "vsenser") for t in tags], value)
+        tb = testbench.load(SIM / "tb_sense_bias")
+        failures = report.evaluate_checks(tb.checks, results, {}, allow_unswept_axes=True)
+        lines = hook.summarize({"checks": {"failures": failures}}, results, tb)
+        row = next(ln for ln in lines if ln.startswith("| `tt_27c_5.00v`"))
+        self.assertIn("| 0.500 | p1000_s0 | -0.700 | p1000_s0 | 1.200 | p1000_s1 |", row)
+        self.assertIn("| p10_s0, p1000_s0, p1000_s1, p1000_s2, p1000_s3 |", row)
+        self.assertIn("**Lowest sensing-node voltage on the grid**: -0.700 V", "\n".join(lines))
+
+
+class SelftestSummary(unittest.TestCase):
+    def test_partial_logs_cannot_certify_a_negative_control(self):
+        from harness import selftest_summary
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            (ws / "normal").mkdir()
+            (ws / "sabotaged").mkdir()
+            for corner in ("tt", "ff"):
+                (ws / "normal" / f"{corner}_27c_5.00v.log").write_text("m_a = 1.0\n")
+            with self.assertRaisesRegex(ValueError, "no validated selftest result"):
+                selftest_summary.summary(ws)
+
+
+if __name__ == "__main__":
+    unittest.main()
