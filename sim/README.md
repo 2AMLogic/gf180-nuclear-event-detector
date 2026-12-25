@@ -69,6 +69,13 @@ PDK needed). Under the hood the CLI is the generic harness:
   `spec/decisions/0004-flag-output.md`, and `gm_cj.sh`, cited by
   `spec/decisions/0003-speed.md`, `0001-sensing-element.md` and `0006-immunity.md`). One `ngspice -b` per call; not
   testbenches and not grid runs.
+- `mc_model_check/` — Monte Carlo **model check**, not a claim about the
+  detector: two matched 6 V NMOS and one poly resistor show that global and
+  local variation each act in the joint-population model setup (see its
+  README). Run through `klt sim`; graded by `check.py`. **No record is
+  committed yet, so the grading path is unexercised:** the tests that grade a
+  record, including the negative controls, are skipped. A green test run is
+  not a passing model check.
 
 - `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
