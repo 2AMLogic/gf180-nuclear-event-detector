@@ -8,6 +8,7 @@ if they drift from this script. Usage, from the repository root::
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -26,6 +27,11 @@ CASES = {
 BASE_SEED = 101
 SAMPLES = 20
 SEEDS = list(range(BASE_SEED, BASE_SEED + SAMPLES))
+
+# The open_pdks revision pinned in sim/toolchain.json, and the sha256 of the
+# one-line SOURCES marker that carries it: the stamp a worker reports.
+PDK_VERSION = json.loads((HERE.parent / "toolchain.json").read_text())["pdk_version"]
+PDK_STAMP_SHA256 = hashlib.sha256(f"{PDK_VERSION}\n".encode()).hexdigest()
 
 SECTIONS = ["statistical", "res_statistical"]
 TEMPERATURE_C = 27
@@ -59,6 +65,7 @@ def request(case: str) -> dict:
             "pdk": "gf180mcuD",
             "lib": "libs.tech/ngspice/sm141064.ngspice",
             "param_file": "libs.tech/ngspice/design.ngspice",
+            "pdk_expect": {"stamp_sha256": PDK_STAMP_SHA256},
         },
         "corners": {
             "process": [{"name": "joint", "sections": SECTIONS}],

@@ -18,12 +18,13 @@ input.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sys
 from pathlib import Path
 
-from .generate import CASES, SEEDS
+from .generate import CASES, HERE, PDK_STAMP_SHA256, SEEDS, TEMPERATURE_C, request
 
 # One tolerance for "repeats", "agrees" and "varies". It applies to v_gate1,
 # v_gate2, v_gate_diff and v_res, in volts.
@@ -50,6 +51,51 @@ REQUIREMENTS = {
 
 class InputError(Exception):
     """A report is missing or is not the run this checker grades."""
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def bind(report: dict, case: str) -> None:
+    """Refuse a report that is not a fleet run of the committed ``case`` request.
+
+    The report does not name the model sections; they are fixed by the
+    committed request, which the tests hold to ``generate.py``.
+    """
+    env = report.get("environment") or {}
+    if env.get("netlist_sha256") != _sha256(HERE / f"{case}.spice"):
+        raise InputError(f"netlist digest is not that of {case}.spice")
+    closure = {entry.get("sha256") for entry in env.get("netlist_closure") or []}
+    if _sha256(HERE / "circuit.spice") not in closure:
+        raise InputError("netlist closure does not hold the committed circuit.spice")
+    wanted = request(case)["monte_carlo"]
+    seen = env.get("monte_carlo") or {}
+    for key, value in wanted.items():
+        if seen.get(key) != value:
+            raise InputError(f"monte_carlo.{key} is {seen.get(key)!r}, not {value!r}")
+    worker = (env.get("remote") or {}).get("worker_environment") or {}
+    stamp = (worker.get("pdk") or {}).get("stamp_sha256")
+    if stamp != PDK_STAMP_SHA256:
+        raise InputError(f"worker PDK stamp {stamp!r} is not the pinned revision")
+    for corner in report.get("corners") or []:
+        where = (corner.get("process"), corner.get("temperature_c"))
+        if where != ("joint", TEMPERATURE_C):
+            raise InputError(f"corner {where} is not the requested one")
+
+
+def check_same_setup(reports: dict[str, dict]) -> None:
+    """All runs read the same model files, and the replay is a second job."""
+    for key in ("models_lib_sha256", "models_param_file_sha256"):
+        seen = {(r["environment"]).get(key) for r in reports.values()}
+        if len(seen) != 1 or None in seen:
+            raise InputError(f"{key} differs between runs or is missing: {seen}")
+    jobs = [
+        reports[name]["environment"]["remote"].get("job_id")
+        for name in ("both_on", "replay")
+    ]
+    if None in jobs or jobs[0] == jobs[1]:
+        raise InputError(f"replay is not a second job: job ids {jobs}")
 
 
 def samples(report: dict) -> dict[int, dict[str, float]]:
@@ -103,7 +149,7 @@ def grade_switches(case: str, run: dict[int, dict[str, float]]) -> list[str]:
     failures = []
     for name, wanted in zip(("sw_global", "sw_mismatch"), CASES[case]):
         seen = sorted({v[name] for v in run.values()})
-        if seen != [wanted]:
+        if not all(abs(value - wanted) <= TOLERANCE_V for value in seen):
             failures.append(f"{case}: {name} evaluated to {seen}, not {wanted}")
     return failures
 
@@ -127,12 +173,16 @@ def check(runs: dict[str, dict]) -> list[str]:
 
 def load(record_dir: Path) -> dict[str, dict]:
     runs = {}
+    reports = {}
     for case in (*CASES, "replay"):
         path = record_dir / f"{case}.json"
         try:
-            runs[case] = samples(json.loads(path.read_text()))
+            reports[case] = json.loads(path.read_text())
+            bind(reports[case], "both_on" if case == "replay" else case)
+            runs[case] = samples(reports[case])
         except (OSError, ValueError, KeyError, InputError) as exc:
             raise InputError(f"{path}: {exc}") from exc
+    check_same_setup(reports)
     return runs
 
 

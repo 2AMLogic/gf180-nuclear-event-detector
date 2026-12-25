@@ -4,7 +4,10 @@
   "models": {
     "pdk": "gf180mcuD",
     "lib": "libs.tech/ngspice/sm141064.ngspice",
-    "param_file": "libs.tech/ngspice/design.ngspice"
+    "param_file": "libs.tech/ngspice/design.ngspice",
+    "pdk_expect": {
+      "stamp_sha256": "4bce2141f3d03d3d84e2ea53fa295a4c05a975546e843503fb6ffcebcb908e19"
+    }
   },
   "corners": {
     "process": [

@@ -16,8 +16,9 @@ any statistical run of rows 2 and 4 can count.
 
 The model setup is that of the joint population: `design.ngspice`, then the
 `statistical` and `res_statistical` sections of `sm141064.ngspice`, then the
-two switches. The PDK revision is the one pinned in `sim/toolchain.json`,
-enforced on the worker with `require_pdk_match`.
+two switches. The PDK revision is the one pinned in `sim/toolchain.json`:
+each request declares that revision's stamp in `models.pdk_expect` with
+`require_pdk_match`, and `check.py` refuses a report whose worker stamp differs.
 
 | request | `sw_stat_global` | `sw_stat_mismatch` |
 |---|---|---|
@@ -51,7 +52,13 @@ directory as `both_off.json`, `global_only.json`, `mismatch_only.json`,
 python3 -m sim.mc_model_check.check sim/mc_model_check/records/<record-id>
 ```
 
-Records are append-only, as elsewhere under `sim/`.
+`check.py` also refuses a report whose netlist digests or `monte_carlo`
+settings are not the committed ones, or a replay that is the same job as
+`both_on`. The report does not name the model sections; they are fixed by the
+committed requests.
+
+Records are append-only, as elsewhere under `sim/`. **No record is committed
+yet, so nothing here shows that either variation source acts.**
 
 ## Grading
 
@@ -67,12 +74,12 @@ with the range measured with both switches off.
 
 ## Limits of this check
 
-- **Resistor local variation is not covered.** The PDK's poly resistor has no
-  local term (its sigma ships disabled), see
-  `spec/decisions/0004-flag-output.md`.
+- **Resistor local variation is expected not to be covered.**
+  `spec/decisions/0004-flag-output.md` documents that the poly resistor's local
+  term ships disabled. The first record is to confirm it; `check.py` reports it.
 - **Departure from the spec: the reports are not graded with `klt yield`.**
   The requirements are about spread across seeds, which `klt yield`'s
   per-sample `min`/`max` limits cannot express; `check.py` grades them. The
-  tool gap is filed on `2AMLogic/klayout-tools`.
+  tool gap is filed as `2AMLogic/klayout-tools#11144`.
 - It covers the MOS and resistor families only, at one temperature, one
   current and one geometry.

@@ -55,6 +55,58 @@ class LatestRecord(unittest.TestCase):
         self.assertIn("0004-flag-output", check.summary(self.runs))
 
 
+def fleet_report(case: str, job_id: str = "job-a") -> dict:
+    """The fields ``check.bind`` reads, as a matching fleet report has them."""
+    return {
+        "environment": {
+            "netlist_sha256": check._sha256(generate.HERE / f"{case}.spice"),
+            "netlist_closure": [
+                {"sha256": check._sha256(generate.HERE / "circuit.spice")}
+            ],
+            "monte_carlo": dict(generate.request(case)["monte_carlo"]),
+            "models_lib_sha256": "lib",
+            "models_param_file_sha256": "param",
+            "remote": {
+                "job_id": job_id,
+                "worker_environment": {
+                    "pdk": {"stamp_sha256": generate.PDK_STAMP_SHA256}
+                },
+            },
+        },
+        "corners": [{"process": "joint", "temperature_c": generate.TEMPERATURE_C}],
+    }
+
+
+class Binding(unittest.TestCase):
+    def test_matching_report_is_accepted(self):
+        check.bind(fleet_report("global_only"), "global_only")
+
+    def test_report_of_another_case_is_refused(self):
+        with self.assertRaisesRegex(check.InputError, "netlist digest"):
+            check.bind(fleet_report("both_off"), "global_only")
+
+    def test_other_pdk_revision_is_refused(self):
+        report = fleet_report("both_on")
+        pdk = report["environment"]["remote"]["worker_environment"]["pdk"]
+        pdk["stamp_sha256"] = "0" * 64
+        with self.assertRaisesRegex(check.InputError, "PDK stamp"):
+            check.bind(report, "both_on")
+
+    def test_other_seed_mode_is_refused(self):
+        report = fleet_report("both_on")
+        report["environment"]["monte_carlo"]["seed_mode"] = "derived"
+        with self.assertRaisesRegex(check.InputError, "seed_mode"):
+            check.bind(report, "both_on")
+
+    def test_copied_report_is_not_a_replay(self):
+        reports = {
+            "both_on": fleet_report("both_on"),
+            "replay": fleet_report("both_on"),
+        }
+        with self.assertRaisesRegex(check.InputError, "second job"):
+            check.check_same_setup(reports)
+
+
 class IncompleteReports(unittest.TestCase):
     def test_empty_report_is_refused(self):
         with self.assertRaises(check.InputError):
