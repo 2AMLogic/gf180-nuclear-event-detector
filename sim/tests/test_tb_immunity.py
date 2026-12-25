@@ -1,5 +1,6 @@
 """PDK-free regressions for the ``tb_immunity`` power-up bench and checker."""
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -66,6 +67,23 @@ class DeckTest(unittest.TestCase):
         self.assertEqual(tran.split()[2], "0.0115")
         self.assertTrue(tran.endswith(" uic"))
 
+    def test_request_stages_netlists_by_include_not_declared_inputs(self):
+        # A declared input that the deck includes makes the fleet report
+        # ``stamp_scope: "image"``, which ``record`` refuses.
+        pdk = SimpleNamespace(variant="v", model_lib_rel="m", design_include_rel="d")
+        with tempfile.TemporaryDirectory() as tmp:
+            request = json.loads(powerup.write_decks(Path(tmp), pdk).read_text())
+            for entry in request["decks"]:
+                self.assertNotIn("inputs", entry)
+                deck = Path(tmp) / entry["deck"]
+                relative = [line.split('"')[1] for line in deck.read_text().splitlines()
+                            if line.startswith(".include") and "$PDK_ROOT" not in line]
+                self.assertEqual(len(relative), 1)
+                self.assertTrue((deck.parent / relative[0]).is_file())
+            self.assertEqual(request["options"]["max_workers"], powerup.MAX_WORKERS)
+            with self.assertRaises(SystemExit):
+                powerup.write_decks(Path(tmp), pdk, "p")
+
     def test_control_netlists_only_add_the_forcing_resistor(self):
         text = powerup.DETECTOR.read_text()
         for rail in powerup.CONTROLS.values():
@@ -115,9 +133,11 @@ class RecordTest(unittest.TestCase):
             (work / "decks").mkdir(parents=True)
             out.mkdir()
             rows = []
+            detector_sha = hashlib.sha256(powerup.DETECTOR.read_bytes()).hexdigest()
             for uid in sorted(ran) + [refused]:
                 (work / "decks" / f"{uid}.spice").write_text(uid)
                 rows.append({"id": uid, "status": "pass" if uid in ran else "error",
+                             "include_sha256": {"detector.spice": detector_sha},
                              "stdout": f"{uid}/stdout.bin", "stderr": f"{uid}/stderr.bin"})
                 if uid in ran:
                     (work / "out" / uid).mkdir(parents=True)
@@ -140,9 +160,18 @@ class RecordTest(unittest.TestCase):
             self.assertIn("1 fail, 179 error, of 180", text)
             self.assertIn(f"- `{refused}`: unit status 'error'", text)
             self.assertIn("job-ran", text)
+            self.assertIn("reported per submission: not reported", text)
             waves = out / "corners" / path.stem / "waves"
             self.assertEqual([w.name for w in waves.iterdir()],
                              ["p_1ms_10uA_tt_27c_5.00v.csv.gz"])
+
+            rows[0]["include_sha256"] = {"detector.spice": "0" * 64}
+            (work / "report.json").write_text(json.dumps(
+                {"units": rows, "environment": {"remote": {"shards": shards}}}))
+            with mock.patch.object(powerup, "HERE", Path(tmp) / "other"), \
+                    mock.patch.object(powerup.toolchain, "check", return_value=[]), \
+                    self.assertRaisesRegex(SystemExit, "differs from this checkout"):
+                powerup.record([work], pdk)
 
     def test_passing_units_without_a_worker_stamp_are_refused(self):
         report = {"units": [{"id": "a", "status": "pass"}], "environment": {"remote": {

@@ -60,6 +60,10 @@ CONCURRENT_JOBS = 5
 #: Stated wall bound of one job (the serial sum of unit timeouts overstates it:
 #: units run concurrently on the job instance).
 JOB_TIMEOUT_S = 3480
+#: Requested pool per job. A runner may use fewer; the record states what it
+#: reported. A 1 ms unit took 27 s on a dispatch worker, so 73 units fit in
+#: ``JOB_TIMEOUT_S`` even if run one at a time at that speed (about 2000 s).
+MAX_WORKERS = 8
 WAVE_COLUMNS = ("t_s", "vdd_v", "latch_q_v", "vref_v", "cset_v", "flag_v", "vth_v")
 MEASURES = ("ovmax", "rmin", "vddmin", "vddmax", "vrefend", "tlast")
 #: Negative and positive controls: a resistor added inside a scratch copy of
@@ -163,8 +167,10 @@ def write_decks(work: Path, pdk, kinds: str = "pfc") -> Path:
         path = work / "decks" / f"{unit['id']}.spice"
         path.write_text(deck(unit, pdk.variant, pdk.model_lib_rel, pdk.design_include_rel),
                         encoding="utf-8")
-        entry = {"id": unit["id"], "deck": f"decks/{path.name}",
-                 "inputs": [f"decks/{unit['netlist']}"]}
+        # No ``inputs``: klt stages the relative ``.include`` next to the deck
+        # itself. Declaring it would turn the worker's PDK ``stamp_scope`` into
+        # "image", which :func:`provenance` refuses.
+        entry = {"id": unit["id"], "deck": f"decks/{path.name}"}
         if unit["kind"] == "p":
             entry["outputs"] = ["wave.txt"]
         entries.append(entry)
@@ -172,10 +178,14 @@ def write_decks(work: Path, pdk, kinds: str = "pfc") -> Path:
         "backend": "batch",
         "models": {"pdk": pdk.variant},
         "decks": entries,
-        "options": {"timeout_s": UNIT_TIMEOUT_S},
+        "options": {"timeout_s": UNIT_TIMEOUT_S, "max_workers": MAX_WORKERS},
         "batch": {"job_timeout_s": JOB_TIMEOUT_S},
     }
     path = work / "request.json"
+    if path.is_file():
+        old = [e["id"] for e in json.loads(path.read_text(encoding="utf-8"))["decks"]]
+        if old != [e["id"] for e in entries]:
+            raise SystemExit(f"{path} lists other units: use a separate --work directory")
     path.write_text(json.dumps(request, indent=1) + "\n", encoding="utf-8")
     return path
 
@@ -318,7 +328,7 @@ def provenance(report: dict, pdk) -> dict:
             raise SystemExit("toolchain drift: " + "; ".join(map(str, drift)))
         engines.add(engine)
         jobs.append({k: job.get(k) for k in ("job_id", "instance_type", "region", "spot",
-                                             "runner_klt_version")})
+                                             "runner_klt_version", "pool_diagnostic")})
     return {"pdk": pdk.version, "variant": pdk.variant, "engines": sorted(engines), "jobs": jobs}
 
 
@@ -346,11 +356,15 @@ def collect(works: list[Path], pdk) -> tuple[dict, dict, str | None]:
         if not any(row.get("status") == "pass" for row in report["units"]):
             continue
         mine = provenance(report, pdk)
+        # A split report carries the first shard's pool here; a shard whose pool
+        # differs from the request also says so in its own ``pool_diagnostic``.
+        mine["max_workers"] = [(report.get("environment") or {}).get("max_workers")]
         klt_version = (report.get("environment") or {}).get("klt_version")
         if prov is None:
             prov = mine
         else:
             prov["jobs"] += mine["jobs"]
+            prov["max_workers"] += mine["max_workers"]
             prov["engines"] = sorted(set(prov["engines"]) | set(mine["engines"]))
     if prov is None:
         raise SystemExit("no unit ran in any submission: there is nothing to record")
@@ -370,6 +384,12 @@ def record(works: list[Path], pdk) -> Path:
         for path in sorted((work / "decks").iterdir()):
             shutil.copyfile(path, raw / "decks" / path.name)
 
+    detector = DETECTOR.read_text(encoding="utf-8")
+    netlists = {"detector.spice": detector}
+    for control, rail in CONTROLS.items():
+        netlists[f"{control}.spice"] = forced_netlist(detector, rail)
+    netlist_sha = {k: hashlib.sha256(v.encode()).hexdigest() for k, v in netlists.items()}
+
     results = {}
     for unit in units():
         uid = unit["id"]
@@ -384,6 +404,12 @@ def record(works: list[Path], pdk) -> Path:
             expected = hashlib.sha256((work / "decks" / f"{uid}.spice").read_bytes()).hexdigest()
             if row.get("deck_sha256") and row["deck_sha256"] != expected:
                 raise SystemExit(f"{uid}: the worker ran a different deck")
+            # The netlist under test reaches the worker as a staged include,
+            # which ``deck_sha256`` does not cover.
+            ran = (row.get("include_sha256") or {}).get(unit["netlist"])
+            if status == "pass" and ran != netlist_sha[unit["netlist"]]:
+                raise SystemExit(f"{uid}: the worker's {unit['netlist']} is unverified "
+                                 f"or differs from this checkout: {ran}")
         (raw / "logs" / f"{uid}.log").write_text(log, encoding="utf-8")
         result = grade(status, log, RAMPS[unit["ramp"]] + POST_RAMP_S)
         if row and status != "pass":
@@ -406,7 +432,8 @@ def record(works: list[Path], pdk) -> Path:
     (raw / "fleet.json").write_text(json.dumps({
         "klt_version": klt_version,
         "provenance": prov,
-        "units": [{k: u.get(k) for k in ("id", "status", "deck_sha256", "duration_s")}
+        "units": [{k: u.get(k) for k in ("id", "status", "deck_sha256", "include_sha256",
+                                         "duration_s")}
                   for _, u in reported.values()],
     }, indent=1) + "\n", encoding="utf-8")
     detector_sha = hashlib.sha256(DETECTOR.read_bytes()).hexdigest()
@@ -487,8 +514,10 @@ def render(record_id, now, results, prov, detector_sha) -> str:
                 f"| {_num(max(highs, default=None))} "
                 f"| {_num(max(edges, default=None))} |")
     errors = [f"- `{uid}`: {r['reason']}" for uid, r in results.items() if r["verdict"] == "error"]
-    jobs = "\n".join(f"- `{j['job_id']}` ({j['instance_type']}, {j['region']})"
-                     for j in prov["jobs"])
+    jobs = "\n".join(
+        f"- `{j['job_id']}` ({j['instance_type']}, {j['region']})"
+        + (f"; pool: {j['pool_diagnostic'].get('message')}" if j.get("pool_diagnostic") else "")
+        for j in prov["jobs"])
 
     return "\n".join([
         f"# {record_id}",
@@ -575,6 +604,8 @@ def render(record_id, now, results, prov, detector_sha) -> str:
         "",
         f"- Detector netlist SHA-256: `{detector_sha}`",
         f"- PDK: `{prov['variant']}` `{prov['pdk']}`; engine {', '.join(prov['engines'])}",
+        f"- Worker pool: {MAX_WORKERS} requested; reported per submission: "
+        f"{', '.join(str(n or 'not reported') for n in prov['max_workers'])}",
         "- Fleet jobs (`klt sim` deck list, backend batch):",
         jobs,
         "",
