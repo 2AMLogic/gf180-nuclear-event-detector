@@ -112,7 +112,7 @@ def grid_request() -> dict:
         "corners": _pvt_corners(),
         "analysis_steps": steps,
         "options": {"timeout_s": 1200, "keep_artifacts": True},
-        "batch": {"job_timeout_s": 5400},
+        "batch": {"job_timeout_s": 3600},
     }
 
 
