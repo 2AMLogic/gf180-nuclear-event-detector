@@ -283,11 +283,19 @@ def decimate(rows: list[list[float]], delta_v: float = 0.05) -> list[list[float]
 
 
 def _jobs(report: dict) -> list[dict]:
-    """The per-job ``environment.remote`` blocks of a single or split run."""
+    """The per-job ``environment.remote`` blocks of a single or split run.
+
+    A shard of a split run that has no worker stamp and no passing unit (a
+    refused launch) is left out: its units are graded ``error``, so no number
+    in the record depends on it.
+    """
     remote = (report.get("environment") or {}).get("remote") or {}
-    if remote.get("shards"):
-        return [s.get("remote") or {} for s in remote["shards"]]
-    return [remote]
+    if not remote.get("shards"):
+        return [remote]
+    passed = {r["id"] for r in report["units"] if r.get("status") == "pass"}
+    return [s.get("remote") or {} for s in remote["shards"]
+            if (s.get("remote") or {}).get("worker_environment")
+            or passed.intersection(s.get("unit_ids") or [])]
 
 
 def provenance(report: dict, pdk) -> dict:
@@ -370,7 +378,8 @@ def record(works: list[Path], pdk) -> Path:
         if row:
             status = row.get("status")
             for stream in ("stdout", "stderr"):
-                if row.get(stream):
+                # A unit that never launched names files that were never written.
+                if row.get(stream) and (work / "out" / row[stream]).is_file():
                     log += (work / "out" / row[stream]).read_text(errors="replace")
             expected = hashlib.sha256((work / "decks" / f"{uid}.spice").read_bytes()).hexdigest()
             if row.get("deck_sha256") and row["deck_sha256"] != expected:

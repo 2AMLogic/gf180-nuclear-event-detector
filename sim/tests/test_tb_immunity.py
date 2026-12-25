@@ -1,8 +1,12 @@
 """PDK-free regressions for the ``tb_immunity`` power-up bench and checker."""
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "sim" / "tb_immunity"))
@@ -94,6 +98,57 @@ class WaveformTest(unittest.TestCase):
         self.assertIn(rows[500], kept)
         self.assertIn(rows[499], kept)
         self.assertLess(len(kept), 120)
+
+
+class RecordTest(unittest.TestCase):
+    """``record`` end to end on a synthetic split report: one shard ran, one
+    was refused at launch."""
+
+    def test_partial_fleet_run_mints_a_record(self):
+        pdk = SimpleNamespace(version="rev", variant="gf180mcuD")
+        ran = {"p_1ms_10uA_tt_27c_5.00v", "f_1ms_10uA_tt_27c_5.00v"}
+        refused = "p_1ms_10uA_tt_27c_4.50v"
+        # Latch asserted at 2 ms and held: both conditions fail.
+        wave = "0 0 0 0 0 0 0.7\n0.002 5 4.9 1 0 0 0.7\n0.0115 5 4.9 1 0 0 0.7\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            work, out = Path(tmp) / "work", Path(tmp) / "bench"
+            (work / "decks").mkdir(parents=True)
+            out.mkdir()
+            rows = []
+            for uid in sorted(ran) + [refused]:
+                (work / "decks" / f"{uid}.spice").write_text(uid)
+                rows.append({"id": uid, "status": "pass" if uid in ran else "error",
+                             "stdout": f"{uid}/stdout.bin", "stderr": f"{uid}/stderr.bin"})
+                if uid in ran:
+                    (work / "out" / uid).mkdir(parents=True)
+                    (work / "out" / uid / "stdout.bin").write_text(_log(ovmax=4.2, rmin=0.01))
+                    (work / "out" / uid / "wave.txt").write_text(wave)
+            stamp = {"stamp_text": "rev", "variant": "gf180mcuD", "stamp_scope": "executed"}
+            shards = [
+                {"unit_ids": sorted(ran), "remote": {
+                    "job_id": "job-ran", "worker_environment": {
+                        "pdk": stamp, "simulator": {"version_banner": "ngspice-46"}}}},
+                {"unit_ids": [refused], "remote": {"error": "batch_no_capacity"}},
+            ]
+            (work / "report.json").write_text(json.dumps(
+                {"units": rows, "environment": {"remote": {"shards": shards}}}))
+            with mock.patch.object(powerup, "HERE", out), \
+                    mock.patch.object(powerup.toolchain, "check", return_value=[]):
+                path = powerup.record([work], pdk)
+            text = path.read_text()
+            self.assertIn("**Status**: error", text)  # the controls did not run
+            self.assertIn("1 fail, 179 error, of 180", text)
+            self.assertIn(f"- `{refused}`: unit status 'error'", text)
+            self.assertIn("job-ran", text)
+            waves = out / "corners" / path.stem / "waves"
+            self.assertEqual([w.name for w in waves.iterdir()],
+                             ["p_1ms_10uA_tt_27c_5.00v.csv.gz"])
+
+    def test_passing_units_without_a_worker_stamp_are_refused(self):
+        report = {"units": [{"id": "a", "status": "pass"}], "environment": {"remote": {
+            "shards": [{"unit_ids": ["a"], "remote": {}}]}}}
+        with self.assertRaises(SystemExit):
+            powerup.provenance(report, SimpleNamespace(version="rev", variant="v"))
 
 
 if __name__ == "__main__":
