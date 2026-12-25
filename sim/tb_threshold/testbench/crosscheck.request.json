@@ -1,0 +1,108 @@
+{
+  "netlist": "tb_crosscheck.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice",
+    "param_file": "libs.tech/ngspice/design.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      27
+    ]
+  },
+  "analysis_steps": [
+    {
+      "name": "c100p",
+      "analysis": {
+        "kind": "tran",
+        "args": "5u 20.04m"
+      },
+      "alter": {
+        "Ct": 1e-10
+      },
+      "reset": true,
+      "measurements": [
+        {
+          "name": "trig_up",
+          "spice": ".meas tran trig_up when v(ntrig)=0.5 rise=1",
+          "unit": "s"
+        },
+        {
+          "name": "trig_dn",
+          "spice": ".meas tran trig_dn when v(ntrig)=0.5 fall=last",
+          "unit": "s"
+        },
+        {
+          "name": "flag_idle",
+          "unit": "V",
+          "spice": ".meas tran flag_idle find v(nflag) at=2.5m"
+        },
+        {
+          "name": "flag_on",
+          "spice": ".meas tran flag_on when v(nflag)=0.3 fall=1 td=2.5m",
+          "unit": "s"
+        },
+        {
+          "name": "flag_off",
+          "spice": ".meas tran flag_off when v(nflag)=0.3 rise=1 td=2.5m",
+          "unit": "s"
+        }
+      ]
+    },
+    {
+      "name": "c1n",
+      "analysis": {
+        "kind": "tran",
+        "args": "5u 20.04m"
+      },
+      "alter": {
+        "Ct": 1e-09
+      },
+      "reset": true,
+      "measurements": [
+        {
+          "name": "trig_up",
+          "spice": ".meas tran trig_up when v(ntrig)=0.5 rise=1",
+          "unit": "s"
+        },
+        {
+          "name": "trig_dn",
+          "spice": ".meas tran trig_dn when v(ntrig)=0.5 fall=last",
+          "unit": "s"
+        },
+        {
+          "name": "flag_idle",
+          "unit": "V",
+          "spice": ".meas tran flag_idle find v(nflag) at=2.5m"
+        },
+        {
+          "name": "flag_on",
+          "spice": ".meas tran flag_on when v(nflag)=0.3 fall=1 td=2.5m",
+          "unit": "s"
+        },
+        {
+          "name": "flag_off",
+          "spice": ".meas tran flag_off when v(nflag)=0.3 rise=1 td=2.5m",
+          "unit": "s"
+        }
+      ]
+    }
+  ],
+  "options": {
+    "timeout_s": 1800
+  }
+}

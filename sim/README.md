@@ -74,8 +74,34 @@ PDK needed). Under the hood the CLI is the generic harness:
   local variation each act in the joint-population model setup (see its
   README). Run through `klt sim`; graded by `check.py`.
 
-Design testbenches will be added alongside these once design work starts;
-each follows the same `<slug>/testbench/tb.json` + fragment convention.
+- `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
+  falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
+  grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
+  not a `tb.json` fragment; see *Replaying `tb_threshold`*.
+  **The 45-point grid has not been run: there is no grid report or record yet,
+  and row 2 is unmeasured** (the batch fleet refused the launches with
+  `batch_no_capacity`, issue #74). `corners/20261225-105021-ae8cb1a/` holds only
+  the control and the one-corner cross-check, which are not grid evidence.
+
+## Replaying `tb_threshold`
+
+From the repository root, with `<id>` = `<UTC YYYYMMDD-HHMMSS>-<short commit>`:
+
+```bash
+python3 sim/tb_threshold/bench.py requests --check     # requests match bench.py
+cd sim/tb_threshold
+klt sim testbench/grid.request.json --backend batch --require-pdk-match \
+  --wait-for-capacity 600 --report-out "$PWD/corners/<id>/grid.report.json"
+klt sim testbench/control.request.json --backend local \
+  --report-out "$PWD/corners/<id>/control.report.json"
+klt sim testbench/crosscheck.request.json --backend local \
+  --report-out "$PWD/corners/<id>/crosscheck.report.json"
+python3 bench.py record <id>                           # grades and writes records/<id>.md
+```
+
+The grid goes to the batch fleet. The control (an ideal fixture, no PDK) and
+the cross-check (one corner) are single units. `klt sim` does not grade row 2:
+`bench.py` applies the limits, and a missing trip or release is a failure.
 
 ## Records are append-only evidence
 
