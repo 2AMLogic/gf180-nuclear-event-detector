@@ -64,8 +64,20 @@ settings are not the committed ones, or a replay that is the same job as
 `both_on`. The report does not name the model sections; they are fixed by the
 committed requests.
 
-Records are append-only, as elsewhere under `sim/`. **No record is committed
-yet, so nothing here shows that either variation source acts.**
+**When the fleet is full.** A member whose launch is still refused at the end
+of the wait ends `not_launched`, and its job stays queued: cancel it with
+`klt sim --cancel <job id>` (the id is in the aggregate envelope) before
+submitting the request again. `--capacity-retries N` repeats a refused
+member's wait up to N more times, but each repeat queues a new job and cannot
+withdraw the earlier one (klayout-tools#10053), so cancel those too. A report
+that does come back binds to its committed request just the same whichever
+submit produced it, so the record may gather reports from several submits.
+
+Records are append-only, as elsewhere under `sim/`. The first record is
+`records/20261225-222447-d23ae45/` (`record.md` beside the five reports):
+global variation moves the MOS gate voltage and the resistor drop, local
+variation moves the matched-gate difference, and the resistor has no local
+term.
 
 ## Grading
 
@@ -83,7 +95,8 @@ with the range measured with both switches off.
 
 - **Resistor local variation is expected not to be covered.**
   `spec/decisions/0004-flag-output.md` documents that the poly resistor's local
-  term ships disabled. The first record is to confirm it; `check.py` reports it.
+  term ships disabled. The first record confirms it: the resistor drop repeats
+  with mismatch only. `check.py` reports it, and it is not counted as coverage.
 - **Departure from the spec: the reports are not graded with `klt yield`.**
   The requirements are about spread across seeds, which `klt yield`'s
   per-sample `min`/`max` limits cannot express; `check.py` grades them. The
