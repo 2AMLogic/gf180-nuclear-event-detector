@@ -41,7 +41,11 @@ In CI (``GITHUB_ACTIONS`` or ``CI`` set) the event decides, and nothing is
 ever skipped. Revisions and PR metadata travel as environment values, never
 interpolated into a script:
 
-  ``pull_request``   records: base SHA to the checked-out PR merge commit.
+  ``pull_request``   records: the first parent of the checked-out PR merge
+                     commit to that merge commit. HEAD must have exactly two
+                     parents: the second is the PR head SHA, the first is the
+                     event's base SHA or a descendant of it (the base branch
+                     may move before the test merge is computed).
                      claims: messages from merge-base(base, head) to PR head.
                      The PR title and body are read from the event payload at
                      ``GITHUB_EVENT_PATH``, falling back to ``SIGNOFF_PR_TITLE``
@@ -216,6 +220,11 @@ def merge_base(repo: Path, a: str, b: str) -> str | None:
     return os.fsdecode(proc.stdout).strip().splitlines()[0]
 
 
+def is_ancestor(repo: Path, ancestor: str, descendant: str) -> bool:
+    proc = git(repo, "merge-base", "--is-ancestor", ancestor, descendant, allow_no_match=True)
+    return proc.returncode == 0
+
+
 def is_shallow(repo: Path) -> bool:
     proc = git(repo, "rev-parse", "--is-shallow-repository")
     return os.fsdecode(proc.stdout).strip() == "true"
@@ -307,11 +316,15 @@ def ci_revisions(repo: Path, env: dict[str, str], command: str) -> Revisions:
             # actions/checkout checks out GitHub's test merge on pull_request.
             lineage = git(repo, "rev-list", "--parents", "-1", "HEAD").stdout
             merge, *parents = lineage.decode().split()
-            if parents != [base, head]:
+            # The base branch may have moved past the event's base SHA by the
+            # time the test merge was computed, so compare from the merge's own
+            # first parent once it is shown to descend from that SHA.
+            if len(parents) != 2 or parents[1] != head or not is_ancestor(repo, base, parents[0]):
                 raise BaselineError(
-                    f"expected the PR merge of {base} and {head} at HEAD, found {merge}"
+                    f"expected the PR merge of {base} (or a descendant of it) and {head} "
+                    f"at HEAD, found {merge} with parents [{', '.join(parents)}]"
                 )
-            return Revisions(base, merge, "")
+            return Revisions(parents[0], merge, "")
         mb = merge_base(repo, base, head)
         if mb is None:
             hint = " (the clone is shallow: use fetch-depth: 0)" if is_shallow(repo) else ""
