@@ -1,0 +1,2597 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/mc_model_check/both_off.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 20,
+  "passed": 20,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 20,
+    "sim__corner__passed_count": 20,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "af83e621631636d98f9699e24762f46e2227124ea2da2693487fbdb70b3241a0",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/mc_model_check/both_off.spice",
+        "scope": "repo",
+        "sha256": "af83e621631636d98f9699e24762f46e2227124ea2da2693487fbdb70b3241a0"
+      },
+      {
+        "path": "sim/mc_model_check/circuit.spice",
+        "scope": "repo",
+        "sha256": "fb2b08929d22721093dec58566dea2437be59dbee94be68812249916289344a8"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "models_param_file": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_param_file_sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "netlist_identity": "sha256:5fdf8157423fc71f0da1388d0a4a55b30805b21a1eea9fe4218648ce8c105aca",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-d729a9335b53",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 13,
+      "client_submitted_at": "2026-12-26T00:17:50.631682Z",
+      "client_launched_at": "2026-12-26T00:24:30.333621Z",
+      "client_status_terminal_at": "2026-12-26T00:25:02.961390Z",
+      "client_collected_at": "2026-12-26T00:25:04.311020Z",
+      "capacity_wait": {
+        "requested_s": 1500.0,
+        "source": "flag",
+        "waited_s": 137.143,
+        "attempts": 3
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "ff03b0cd401fc69ca85cd2f661d61437e71a0c6c1eb2ff8dfe7df3a70bb5f2f8"
+        },
+        {
+          "sha256": "fb2b08929d22721093dec58566dea2437be59dbee94be68812249916289344a8"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.12.dev16+g9ff9a5764e1a",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "measurements[].expr",
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "gf180mcuD",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match",
+          "expected": {
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67"
+          },
+          "required": true
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set numdgt=12"
+          ],
+          "sha256": "sha256:23b913db0e004728dab63914bb0c3a937d04e7e48f9bce9dfe2a4a4b059f7172"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "joint/novdd/27C/mc0",
+        "joint/novdd/27C/mc1",
+        "joint/novdd/27C/mc2",
+        "joint/novdd/27C/mc3",
+        "joint/novdd/27C/mc4",
+        "joint/novdd/27C/mc5",
+        "joint/novdd/27C/mc6",
+        "joint/novdd/27C/mc7",
+        "joint/novdd/27C/mc8",
+        "joint/novdd/27C/mc9",
+        "joint/novdd/27C/mc10",
+        "joint/novdd/27C/mc11",
+        "joint/novdd/27C/mc12",
+        "joint/novdd/27C/mc13",
+        "joint/novdd/27C/mc14",
+        "joint/novdd/27C/mc15",
+        "joint/novdd/27C/mc16",
+        "joint/novdd/27C/mc17",
+        "joint/novdd/27C/mc18",
+        "joint/novdd/27C/mc19"
+      ],
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 20,
+        "job_unit_count": 20,
+        "per_unit_timeout_s": 120,
+        "overhead_s": 120.0,
+        "job_bound_s": 2520.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 29,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "monte_carlo": {
+      "n": 20,
+      "seed": 101,
+      "vary": "both",
+      "seed_mode": "sequential",
+      "family_mismatch": [
+        {
+          "family": "mosfet",
+          "active": true,
+          "note": "MOS per-instance mismatch (the fets_mm include) is gated by the model-level sw_stat_mismatch switch and scales the per-device delvto/mulu0 terms -- active whenever that switch is set (see docs/cli/sim.md's 'Known-good mismatch mechanisms')."
+        },
+        {
+          "family": "resistor",
+          "active": false,
+          "note": "The poly-resistor subcircuits' per-instance mismatch hook (mis_r, scaling body resistance via `(1 + mis_r * <switch>)`) defaults to a hardcoded 0, and the accompanying Pelgrom-style sigma formula ships commented out in the vendored deck -- resistor mismatch is structurally disabled regardless of sw_stat_mismatch. A run with mismatch enabled samples no resistor variation. See issue #355."
+        }
+      ],
+      "family_mismatch_scan": {
+        "scanned": [
+          "sim/mc_model_check/both_off.spice",
+          "sim/mc_model_check/circuit.spice"
+        ],
+        "not_scanned": []
+      }
+    }
+  },
+  "coverage": {
+    "corners_simulated": 20,
+    "measurements_declared": 6,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"joint/novdd/27C/mc0\",\"sw_global\"]/observation",
+      "measurement:[0,\"joint/novdd/27C/mc0\",\"sw_mismatch\"]/observation",
+      "measurement:[0,\"joint/novdd/27C/mc0\",\"v_gate1\"]/observation",
+      "measurement:[0,\"joint/novdd/27C/mc0\",\"v_gate2\"]/observation",
+      "measurement:[0,\"joint/novdd/27C/mc0\",\"v_gate_diff\"]/observation",
+      "measurement:[0,\"joint/novdd/27C/mc0\",\"v_res\"]/observation",
+      "measurement:[1,\"joint/novdd/27C/mc1\",\"sw_global\"]/observation",
+      "measurement:[1,\"joint/novdd/27C/mc1\",\"sw_mismatch\"]/observation",
+      "measurement:[1,\"joint/novdd/27C/mc1\",\"v_gate1\"]/observation",
+      "measurement:[1,\"joint/novdd/27C/mc1\",\"v_gate2\"]/observation",
+      "measurement:[1,\"joint/novdd/27C/mc1\",\"v_gate_diff\"]/observation",
+      "measurement:[1,\"joint/novdd/27C/mc1\",\"v_res\"]/observation",
+      "measurement:[10,\"joint/novdd/27C/mc10\",\"sw_global\"]/observation",
+      "measurement:[10,\"joint/novdd/27C/mc10\",\"sw_mismatch\"]/observation",
+      "measurement:[10,\"joint/novdd/27C/mc10\",\"v_gate1\"]/observation",
+      "measurement:[10,\"joint/novdd/27C/mc10\",\"v_gate2\"]/observation",
+      "measurement:[10,\"joint/novdd/27C/mc10\",\"v_gate_diff\"]/observation",
+      "measurement:[10,\"joint/novdd/27C/mc10\",\"v_res\"]/observation",
+      "measurement:[11,\"joint/novdd/27C/mc11\",\"sw_global\"]/observation",
+      "measurement:[11,\"joint/novdd/27C/mc11\",\"sw_mismatch\"]/observation",
+      "measurement:[11,\"joint/novdd/27C/mc11\",\"v_gate1\"]/observation",
+      "measurement:[11,\"joint/novdd/27C/mc11\",\"v_gate2\"]/observation",
+      "measurement:[11,\"joint/novdd/27C/mc11\",\"v_gate_diff\"]/observation",
+      "measurement:[11,\"joint/novdd/27C/mc11\",\"v_res\"]/observation",
+      "measurement:[12,\"joint/novdd/27C/mc12\",\"sw_global\"]/observation",
+      "measurement:[12,\"joint/novdd/27C/mc12\",\"sw_mismatch\"]/observation",
+      "measurement:[12,\"joint/novdd/27C/mc12\",\"v_gate1\"]/observation",
+      "measurement:[12,\"joint/novdd/27C/mc12\",\"v_gate2\"]/observation",
+      "measurement:[12,\"joint/novdd/27C/mc12\",\"v_gate_diff\"]/observation",
+      "measurement:[12,\"joint/novdd/27C/mc12\",\"v_res\"]/observation",
+      "measurement:[13,\"joint/novdd/27C/mc13\",\"sw_global\"]/observation",
+      "measurement:[13,\"joint/novdd/27C/mc13\",\"sw_mismatch\"]/observation",
+      "measurement:[13,\"joint/novdd/27C/mc13\",\"v_gate1\"]/observation",
+      "measurement:[13,\"joint/novdd/27C/mc13\",\"v_gate2\"]/observation",
+      "measurement:[13,\"joint/novdd/27C/mc13\",\"v_gate_diff\"]/observation",
+      "measurement:[13,\"joint/novdd/27C/mc13\",\"v_res\"]/observation",
+      "measurement:[14,\"joint/novdd/27C/mc14\",\"sw_global\"]/observation",
+      "measurement:[14,\"joint/novdd/27C/mc14\",\"sw_mismatch\"]/observation",
+      "measurement:[14,\"joint/novdd/27C/mc14\",\"v_gate1\"]/observation",
+      "measurement:[14,\"joint/novdd/27C/mc14\",\"v_gate2\"]/observation",
+      "measurement:[14,\"joint/novdd/27C/mc14\",\"v_gate_diff\"]/observation",
+      "measurement:[14,\"joint/novdd/27C/mc14\",\"v_res\"]/observation",
+      "measurement:[15,\"joint/novdd/27C/mc15\",\"sw_global\"]/observation",
+      "measurement:[15,\"joint/novdd/27C/mc15\",\"sw_mismatch\"]/observation",
+      "measurement:[15,\"joint/novdd/27C/mc15\",\"v_gate1\"]/observation",
+      "measurement:[15,\"joint/novdd/27C/mc15\",\"v_gate2\"]/observation",
+      "measurement:[15,\"joint/novdd/27C/mc15\",\"v_gate_diff\"]/observation",
+      "measurement:[15,\"joint/novdd/27C/mc15\",\"v_res\"]/observation",
+      "measurement:[16,\"joint/novdd/27C/mc16\",\"sw_global\"]/observation",
+      "measurement:[16,\"joint/novdd/27C/mc16\",\"sw_mismatch\"]/observation",
+      "measurement:[16,\"joint/novdd/27C/mc16\",\"v_gate1\"]/observation",
+      "measurement:[16,\"joint/novdd/27C/mc16\",\"v_gate2\"]/observation",
+      "measurement:[16,\"joint/novdd/27C/mc16\",\"v_gate_diff\"]/observation",
+      "measurement:[16,\"joint/novdd/27C/mc16\",\"v_res\"]/observation",
+      "measurement:[17,\"joint/novdd/27C/mc17\",\"sw_global\"]/observation",
+      "measurement:[17,\"joint/novdd/27C/mc17\",\"sw_mismatch\"]/observation",
+      "measurement:[17,\"joint/novdd/27C/mc17\",\"v_gate1\"]/observation",
+      "measurement:[17,\"joint/novdd/27C/mc17\",\"v_gate2\"]/observation",
+      "measurement:[17,\"joint/novdd/27C/mc17\",\"v_gate_diff\"]/observation",
+      "measurement:[17,\"joint/novdd/27C/mc17\",\"v_res\"]/observation",
+      "measurement:[18,\"joint/novdd/27C/mc18\",\"sw_global\"]/observation",
+      "measurement:[18,\"joint/novdd/27C/mc18\",\"sw_mismatch\"]/observation",
+      "measurement:[18,\"joint/novdd/27C/mc18\",\"v_gate1\"]/observation",
+      "measurement:[18,\"joint/novdd/27C/mc18\",\"v_gate2\"]/observation",
+      "measurement:[18,\"joint/novdd/27C/mc18\",\"v_gate_diff\"]/observation",
+      "measurement:[18,\"joint/novdd/27C/mc18\",\"v_res\"]/observation",
+      "measurement:[19,\"joint/novdd/27C/mc19\",\"sw_global\"]/observation",
+      "measurement:[19,\"joint/novdd/27C/mc19\",\"sw_mismatch\"]/observation",
+      "measurement:[19,\"joint/novdd/27C/mc19\",\"v_gate1\"]/observation",
+      "measurement:[19,\"joint/novdd/27C/mc19\",\"v_gate2\"]/observation",
+      "measurement:[19,\"joint/novdd/27C/mc19\",\"v_gate_diff\"]/observation",
+      "measurement:[19,\"joint/novdd/27C/mc19\",\"v_res\"]/observation",
+      "measurement:[2,\"joint/novdd/27C/mc2\",\"sw_global\"]/observation",
+      "measurement:[2,\"joint/novdd/27C/mc2\",\"sw_mismatch\"]/observation",
+      "measurement:[2,\"joint/novdd/27C/mc2\",\"v_gate1\"]/observation",
+      "measurement:[2,\"joint/novdd/27C/mc2\",\"v_gate2\"]/observation",
+      "measurement:[2,\"joint/novdd/27C/mc2\",\"v_gate_diff\"]/observation",
+      "measurement:[2,\"joint/novdd/27C/mc2\",\"v_res\"]/observation",
+      "measurement:[3,\"joint/novdd/27C/mc3\",\"sw_global\"]/observation",
+      "measurement:[3,\"joint/novdd/27C/mc3\",\"sw_mismatch\"]/observation",
+      "measurement:[3,\"joint/novdd/27C/mc3\",\"v_gate1\"]/observation",
+      "measurement:[3,\"joint/novdd/27C/mc3\",\"v_gate2\"]/observation",
+      "measurement:[3,\"joint/novdd/27C/mc3\",\"v_gate_diff\"]/observation",
+      "measurement:[3,\"joint/novdd/27C/mc3\",\"v_res\"]/observation",
+      "measurement:[4,\"joint/novdd/27C/mc4\",\"sw_global\"]/observation",
+      "measurement:[4,\"joint/novdd/27C/mc4\",\"sw_mismatch\"]/observation",
+      "measurement:[4,\"joint/novdd/27C/mc4\",\"v_gate1\"]/observation",
+      "measurement:[4,\"joint/novdd/27C/mc4\",\"v_gate2\"]/observation",
+      "measurement:[4,\"joint/novdd/27C/mc4\",\"v_gate_diff\"]/observation",
+      "measurement:[4,\"joint/novdd/27C/mc4\",\"v_res\"]/observation",
+      "measurement:[5,\"joint/novdd/27C/mc5\",\"sw_global\"]/observation",
+      "measurement:[5,\"joint/novdd/27C/mc5\",\"sw_mismatch\"]/observation",
+      "measurement:[5,\"joint/novdd/27C/mc5\",\"v_gate1\"]/observation",
+      "measurement:[5,\"joint/novdd/27C/mc5\",\"v_gate2\"]/observation",
+      "measurement:[5,\"joint/novdd/27C/mc5\",\"v_gate_diff\"]/observation",
+      "measurement:[5,\"joint/novdd/27C/mc5\",\"v_res\"]/observation",
+      "measurement:[6,\"joint/novdd/27C/mc6\",\"sw_global\"]/observation",
+      "measurement:[6,\"joint/novdd/27C/mc6\",\"sw_mismatch\"]/observation",
+      "measurement:[6,\"joint/novdd/27C/mc6\",\"v_gate1\"]/observation",
+      "measurement:[6,\"joint/novdd/27C/mc6\",\"v_gate2\"]/observation",
+      "measurement:[6,\"joint/novdd/27C/mc6\",\"v_gate_diff\"]/observation",
+      "measurement:[6,\"joint/novdd/27C/mc6\",\"v_res\"]/observation",
+      "measurement:[7,\"joint/novdd/27C/mc7\",\"sw_global\"]/observation",
+      "measurement:[7,\"joint/novdd/27C/mc7\",\"sw_mismatch\"]/observation",
+      "measurement:[7,\"joint/novdd/27C/mc7\",\"v_gate1\"]/observation",
+      "measurement:[7,\"joint/novdd/27C/mc7\",\"v_gate2\"]/observation",
+      "measurement:[7,\"joint/novdd/27C/mc7\",\"v_gate_diff\"]/observation",
+      "measurement:[7,\"joint/novdd/27C/mc7\",\"v_res\"]/observation",
+      "measurement:[8,\"joint/novdd/27C/mc8\",\"sw_global\"]/observation",
+      "measurement:[8,\"joint/novdd/27C/mc8\",\"sw_mismatch\"]/observation",
+      "measurement:[8,\"joint/novdd/27C/mc8\",\"v_gate1\"]/observation",
+      "measurement:[8,\"joint/novdd/27C/mc8\",\"v_gate2\"]/observation",
+      "measurement:[8,\"joint/novdd/27C/mc8\",\"v_gate_diff\"]/observation",
+      "measurement:[8,\"joint/novdd/27C/mc8\",\"v_res\"]/observation",
+      "measurement:[9,\"joint/novdd/27C/mc9\",\"sw_global\"]/observation",
+      "measurement:[9,\"joint/novdd/27C/mc9\",\"sw_mismatch\"]/observation",
+      "measurement:[9,\"joint/novdd/27C/mc9\",\"v_gate1\"]/observation",
+      "measurement:[9,\"joint/novdd/27C/mc9\",\"v_gate2\"]/observation",
+      "measurement:[9,\"joint/novdd/27C/mc9\",\"v_gate_diff\"]/observation",
+      "measurement:[9,\"joint/novdd/27C/mc9\",\"v_res\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"joint/novdd/27C/mc0\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"joint/novdd/27C/mc0\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"joint/novdd/27C/mc0\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"joint/novdd/27C/mc0\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"joint/novdd/27C/mc0\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"joint/novdd/27C/mc0\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"joint/novdd/27C/mc1\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"joint/novdd/27C/mc1\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"joint/novdd/27C/mc1\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"joint/novdd/27C/mc1\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"joint/novdd/27C/mc1\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"joint/novdd/27C/mc1\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"joint/novdd/27C/mc10\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"joint/novdd/27C/mc10\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"joint/novdd/27C/mc10\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"joint/novdd/27C/mc10\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"joint/novdd/27C/mc10\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"joint/novdd/27C/mc10\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"joint/novdd/27C/mc11\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"joint/novdd/27C/mc11\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"joint/novdd/27C/mc11\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"joint/novdd/27C/mc11\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"joint/novdd/27C/mc11\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"joint/novdd/27C/mc11\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"joint/novdd/27C/mc12\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"joint/novdd/27C/mc12\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"joint/novdd/27C/mc12\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"joint/novdd/27C/mc12\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"joint/novdd/27C/mc12\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"joint/novdd/27C/mc12\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"joint/novdd/27C/mc13\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"joint/novdd/27C/mc13\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"joint/novdd/27C/mc13\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"joint/novdd/27C/mc13\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"joint/novdd/27C/mc13\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"joint/novdd/27C/mc13\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"joint/novdd/27C/mc14\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"joint/novdd/27C/mc14\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"joint/novdd/27C/mc14\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"joint/novdd/27C/mc14\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"joint/novdd/27C/mc14\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"joint/novdd/27C/mc14\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"joint/novdd/27C/mc15\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"joint/novdd/27C/mc15\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"joint/novdd/27C/mc15\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"joint/novdd/27C/mc15\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"joint/novdd/27C/mc15\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"joint/novdd/27C/mc15\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"joint/novdd/27C/mc16\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"joint/novdd/27C/mc16\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"joint/novdd/27C/mc16\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"joint/novdd/27C/mc16\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"joint/novdd/27C/mc16\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"joint/novdd/27C/mc16\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"joint/novdd/27C/mc17\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"joint/novdd/27C/mc17\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"joint/novdd/27C/mc17\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"joint/novdd/27C/mc17\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"joint/novdd/27C/mc17\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"joint/novdd/27C/mc17\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"joint/novdd/27C/mc18\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"joint/novdd/27C/mc18\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"joint/novdd/27C/mc18\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"joint/novdd/27C/mc18\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"joint/novdd/27C/mc18\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"joint/novdd/27C/mc18\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"joint/novdd/27C/mc19\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"joint/novdd/27C/mc19\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"joint/novdd/27C/mc19\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"joint/novdd/27C/mc19\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"joint/novdd/27C/mc19\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"joint/novdd/27C/mc19\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"joint/novdd/27C/mc2\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"joint/novdd/27C/mc2\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"joint/novdd/27C/mc2\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"joint/novdd/27C/mc2\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"joint/novdd/27C/mc2\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"joint/novdd/27C/mc2\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"joint/novdd/27C/mc3\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"joint/novdd/27C/mc3\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"joint/novdd/27C/mc3\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"joint/novdd/27C/mc3\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"joint/novdd/27C/mc3\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"joint/novdd/27C/mc3\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"joint/novdd/27C/mc4\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"joint/novdd/27C/mc4\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"joint/novdd/27C/mc4\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"joint/novdd/27C/mc4\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"joint/novdd/27C/mc4\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"joint/novdd/27C/mc4\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"joint/novdd/27C/mc5\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"joint/novdd/27C/mc5\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"joint/novdd/27C/mc5\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"joint/novdd/27C/mc5\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"joint/novdd/27C/mc5\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"joint/novdd/27C/mc5\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"joint/novdd/27C/mc6\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"joint/novdd/27C/mc6\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"joint/novdd/27C/mc6\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"joint/novdd/27C/mc6\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"joint/novdd/27C/mc6\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"joint/novdd/27C/mc6\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"joint/novdd/27C/mc7\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"joint/novdd/27C/mc7\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"joint/novdd/27C/mc7\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"joint/novdd/27C/mc7\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"joint/novdd/27C/mc7\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"joint/novdd/27C/mc7\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"joint/novdd/27C/mc8\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"joint/novdd/27C/mc8\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"joint/novdd/27C/mc8\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"joint/novdd/27C/mc8\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"joint/novdd/27C/mc8\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"joint/novdd/27C/mc8\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"joint/novdd/27C/mc9\",\"sw_global\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"joint/novdd/27C/mc9\",\"sw_mismatch\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"joint/novdd/27C/mc9\",\"v_gate1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"joint/novdd/27C/mc9\",\"v_gate2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"joint/novdd/27C/mc9\",\"v_gate_diff\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"joint/novdd/27C/mc9\",\"v_res\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.12.dev16+g9ff9a5764e1a",
+    "klt_git_commit": "9ff9a5764e1a851bc813c0cbf17bd64e9a45ee85",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@9ff9a5764e1a851bc813c0cbf17bd64e9a45ee85",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:49:35Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:af83e621631636d98f9699e24762f46e2227124ea2da2693487fbdb70b3241a0",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "v_gate1",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.8415860409949,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.8415860409949
+      },
+      "max": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.8415860409949
+      },
+      "monte_carlo": {
+        "n": 20,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 0.8415860409949,
+        "stddev": 0.0,
+        "min": 0.8415860409949,
+        "max": 0.8415860409949,
+        "quantiles": {
+          "p5": 0.8415860409949,
+          "p50": 0.8415860409949,
+          "p95": 0.8415860409949
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "joint/novdd/27C",
+            "n": 20,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.8415860409949,
+            "stddev": 0.0,
+            "min": 0.8415860409949,
+            "max": 0.8415860409949,
+            "quantiles": {
+              "p5": 0.8415860409949,
+              "p50": 0.8415860409949,
+              "p95": 0.8415860409949
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "v_gate2",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.8415860409949,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.8415860409949
+      },
+      "max": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.8415860409949
+      },
+      "monte_carlo": {
+        "n": 20,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 0.8415860409949,
+        "stddev": 0.0,
+        "min": 0.8415860409949,
+        "max": 0.8415860409949,
+        "quantiles": {
+          "p5": 0.8415860409949,
+          "p50": 0.8415860409949,
+          "p95": 0.8415860409949
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "joint/novdd/27C",
+            "n": 20,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.8415860409949,
+            "stddev": 0.0,
+            "min": 0.8415860409949,
+            "max": 0.8415860409949,
+            "quantiles": {
+              "p5": 0.8415860409949,
+              "p50": 0.8415860409949,
+              "p95": 0.8415860409949
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "v_gate_diff",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0
+      },
+      "max": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0
+      },
+      "monte_carlo": {
+        "n": 20,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 0.0,
+        "stddev": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "quantiles": {
+          "p5": 0.0,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "joint/novdd/27C",
+            "n": 20,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.0,
+            "stddev": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "quantiles": {
+              "p5": 0.0,
+              "p50": 0.0,
+              "p95": 0.0
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "v_res",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.5074165100529,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.5074165100529
+      },
+      "max": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.5074165100529
+      },
+      "monte_carlo": {
+        "n": 20,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 0.5074165100529,
+        "stddev": 0.0,
+        "min": 0.5074165100529,
+        "max": 0.5074165100529,
+        "quantiles": {
+          "p5": 0.5074165100529,
+          "p50": 0.5074165100529,
+          "p95": 0.5074165100529
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "joint/novdd/27C",
+            "n": 20,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.5074165100529,
+            "stddev": 0.0,
+            "min": 0.5074165100529,
+            "max": 0.5074165100529,
+            "quantiles": {
+              "p5": 0.5074165100529,
+              "p50": 0.5074165100529,
+              "p95": 0.5074165100529
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "sw_global",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0
+      },
+      "max": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0
+      },
+      "monte_carlo": {
+        "n": 20,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 0.0,
+        "stddev": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "quantiles": {
+          "p5": 0.0,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "joint/novdd/27C",
+            "n": 20,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.0,
+            "stddev": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "quantiles": {
+              "p5": 0.0,
+              "p50": 0.0,
+              "p95": 0.0
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "sw_mismatch",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0
+      },
+      "max": {
+        "corner_id": "joint/novdd/27C/mc0",
+        "value": 0.0
+      },
+      "monte_carlo": {
+        "n": 20,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 0.0,
+        "stddev": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "quantiles": {
+          "p5": 0.0,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "joint/novdd/27C",
+            "n": 20,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.0,
+            "stddev": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "quantiles": {
+              "p5": 0.0,
+              "p50": 0.0,
+              "p95": 0.0
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "joint/novdd/27C/mc0",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.223,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 101,
+        "process_seed": 790509417,
+        "mismatch_seed": 1231292203,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc1",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.176,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 102,
+        "process_seed": 1368311711,
+        "mismatch_seed": 1092811825,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc2",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.176,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 103,
+        "process_seed": 239397981,
+        "mismatch_seed": 388943925,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc3",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.173,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 104,
+        "process_seed": 167045971,
+        "mismatch_seed": 1807803363,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc4",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.18,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 4,
+        "seed": 105,
+        "process_seed": 308672104,
+        "mismatch_seed": 213505466,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc5",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.172,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 5,
+        "seed": 106,
+        "process_seed": 736891602,
+        "mismatch_seed": 1407123398,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc6",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.178,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 6,
+        "seed": 107,
+        "process_seed": 1353715087,
+        "mismatch_seed": 951927966,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc7",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.226,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 7,
+        "seed": 108,
+        "process_seed": 1724930359,
+        "mismatch_seed": 1440063754,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc8",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.068,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 8,
+        "seed": 109,
+        "process_seed": 1558178753,
+        "mismatch_seed": 334657897,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc9",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.068,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 9,
+        "seed": 110,
+        "process_seed": 388018249,
+        "mismatch_seed": 1562184327,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc10",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.067,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 10,
+        "seed": 111,
+        "process_seed": 1847580031,
+        "mismatch_seed": 1862838171,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc11",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.067,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 11,
+        "seed": 112,
+        "process_seed": 989368428,
+        "mismatch_seed": 1417059682,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc12",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.066,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 12,
+        "seed": 113,
+        "process_seed": 885967258,
+        "mismatch_seed": 1778762719,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc13",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.069,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 13,
+        "seed": 114,
+        "process_seed": 693006599,
+        "mismatch_seed": 2086818850,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc14",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.067,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 14,
+        "seed": 115,
+        "process_seed": 1169932744,
+        "mismatch_seed": 1079149026,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc15",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.07,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 15,
+        "seed": 116,
+        "process_seed": 1038227110,
+        "mismatch_seed": 484845338,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc16",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.069,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 16,
+        "seed": 117,
+        "process_seed": 1323368453,
+        "mismatch_seed": 1058555290,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc17",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.067,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 17,
+        "seed": 118,
+        "process_seed": 517902534,
+        "mismatch_seed": 1249507613,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc18",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.069,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 18,
+        "seed": 119,
+        "process_seed": 1886349134,
+        "mismatch_seed": 136425303,
+        "seed_mode": "sequential"
+      }
+    },
+    {
+      "corner_id": "joint/novdd/27C/mc19",
+      "process": "joint",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.069,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "v_gate1",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate2",
+          "value": 0.8415860409949,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_gate_diff",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v_res",
+          "value": 0.5074165100529,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_global",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sw_mismatch",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 19,
+        "seed": 120,
+        "process_seed": 1923180498,
+        "mismatch_seed": 730454277,
+        "seed_mode": "sequential"
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-d729a9335b53",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    },
+    {
+      "code": "mc_no_spread",
+      "severity": "warning",
+      "message": "monte_carlo.vary 'both' sampled identical values for every trusted sample of: v_gate1, v_gate2, v_gate_diff, v_res, sw_global, sw_mismatch. Their stddev is 0 because nothing varied, not because the circuit is matched -- a Monte Carlo floor of 0 passes every check. This request did not set the model-level mismatch switch sw_stat_mismatch; if the deck's own default leaves it off, no per-instance mismatch was sampled. Declare monte_carlo.mismatch_scale: 1 to set it (nominal sigma), or confirm the netlist instantiates a device family it varies.",
+      "measurements": [
+        "v_gate1",
+        "v_gate2",
+        "v_gate_diff",
+        "v_res",
+        "sw_global",
+        "sw_mismatch"
+      ],
+      "mismatch_switch": "sw_stat_mismatch"
+    }
+  ]
+}
