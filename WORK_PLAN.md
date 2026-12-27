@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T17:06:00Z (snapshot; compare against live labels)_
+_Generated: 2026-12-27T13:11:06Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -24,7 +24,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#74**: Add tb_threshold: rising and falling DC trips at 10 uA and 1 mA over the 45-point grid
+_None._
 
 ## Ready
 
@@ -36,7 +36,7 @@ _None._
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-- **#76**: Show that global and local variation each act in the Monte Carlo model setup, as the spec requires — open PR #79 (changes requested)
+_None._
 
 ## In Progress
 
@@ -61,13 +61,11 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#58**: Verify GF180 sensing bias and standby current across the 5 V PVT grid *(curated)*
-- **#74**: Add tb_threshold: rising and falling DC trips at 10 uA and 1 mA over the 45-point grid *(curated)*
-- **#76**: Show that global and local variation each act in the Monte Carlo model setup, as the spec requires *(curated)*
-- **#82**: signoff records check hard-errors when the base branch moved after the event's base.sha *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#80**: Remove unused sim harness extension hooks (register_corner, register_corner_set, load extra_keys) *(hermit)* *(held)*
+- **#85**: Retire the 3.3 V harness smoke bench (sim/smoke), keeping its records *(hermit)* *(held)*
 
 ## Epics
 
@@ -79,13 +77,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 1 |
+| Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 4 |
-| Architect / Hermit proposals | 1 |
+| Curated | 1 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
