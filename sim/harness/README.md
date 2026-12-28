@@ -66,6 +66,9 @@ stderr bytes before parsing measurements. The run record and selftest
 summary identify any collected streams that lacked a worker digest, as in
 the December 16 format. Failed, timed-out and cancelled jobs fail their
 affected points even when a worker report is recovered with measurements.
+The exception is a job or shard marked `failed` only because a deck errored
+(`klt sim` exit 3 or 4, or a shard label over a `done` job): the errored
+decks fail and the completed ones are still graded against their limits.
 
 **Modified for this PDK — the one sanctioned edit, grown to cover every
 family.** `corners.py` keeps the generic corner *names* `tt`/`ff`/`ss`/`fs`/

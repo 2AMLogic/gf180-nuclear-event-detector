@@ -8,6 +8,7 @@ fleet executor rewrites exactly the targets it claims to.
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import hashlib
 import io
@@ -394,6 +395,63 @@ class FleetDeck(unittest.TestCase):
                 self.assertEqual(run.provenance["unhashed_streams"], 2)
                 if state != "done":
                     self.assertIn(state, run.results[0].message)
+
+    def test_an_errored_deck_does_not_hide_another_decks_violation(self):
+        done = {"state": "done", "exit_code": "0"}
+        verdict = {"state": "failed", "exit_code": "4"}
+        for shape, job, shard_state in (
+            ("completed", done, None), ("provider-failed", verdict, None),
+            ("split", done, "failed"), ("split-provider-failed", verdict, "failed"),
+        ):
+            with self.subTest(shape=shape), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                _, tb, pdk, first = self._deck(root)
+                pdk.provenance = lambda: {}
+                second = dataclasses.replace(first, vdd=first.vdd + 0.5)
+                points = [first, second]
+                ids = [p.corner_id for p in points]
+
+                def collect(argv, *, ids=ids, root=root, job=job, shard_state=shard_state, **kwargs):
+                    units = []
+                    for unit_id, status, code, out in (
+                        (ids[0], "pass", 0, b"m_a = 4.5\n"), (ids[1], "error", 2, b""),
+                    ):
+                        unit_dir = Path(argv[argv.index("-o") + 1]) / unit_id
+                        unit_dir.mkdir(parents=True)
+                        (unit_dir / "stdout.bin").write_bytes(out)
+                        (unit_dir / "stderr.bin").write_bytes(b"")
+                        deck = (root / f"{unit_id}.spice").read_bytes()
+                        units.append({"id": unit_id, "status": status, "exit_code": code,
+                                      "deck_sha256": hashlib.sha256(deck).hexdigest(),
+                                      "stdout": f"{unit_id}/stdout.bin",
+                                      "stderr": f"{unit_id}/stderr.bin"})
+                    remote = {"job_id": "mixed", **job}
+                    if shard_state:
+                        remote = {"shards": [{"job_id": "mixed", "state": shard_state,
+                                              "unit_ids": ids, "remote": remote}]}
+                    data = {"mode": "decks", "status": "error", "units": units,
+                            "environment": {"remote": remote}}
+                    Path(argv[argv.index("--report-out") + 1]).write_text(json.dumps(data))
+                    return subprocess.CompletedProcess(argv, 4, "", "")
+
+                with mock.patch.object(fleet, "check_provenance", return_value={}), \
+                        mock.patch.object(fleet.subprocess, "run", side_effect=collect):
+                    run = fleet.run_grid_fleet(tb, pdk, points, root)
+                tb = dataclasses.replace(tb, checks={"a": {"min": 5.0}})
+                record = report.build_record(tb, pdk, points, run.results, "ngspice-47",
+                                             root, "test", "", 0.0, git={}, allow_unswept_axes=True)
+                self.assertEqual(record["status"], "error")
+                self.assertEqual([r.status for r in run.results], ["ok", "failed"])
+                self.assertEqual([(f["value"], f["limit"]) for f in record["checks"]["failures"]],
+                                 [(4.5, 5.0)])
+
+    def test_only_errored_units_can_account_for_a_failed_job(self):
+        units = {"a": {"status": "pass"}, "b": {"status": "error"}}
+        for job in ({"state": "timeout", "exit_code": "4"}, {"state": "cancelled", "exit_code": "4"},
+                    {"state": "failed", "exit_code": "1"}, {"state": "failed"}):
+            with self.subTest(job=job):
+                reasons = fleet._job_failures({"status": "error", "environment": {"remote": job}}, units)
+                self.assertEqual(set(reasons), set(units))
 
     def test_a_nested_job_failure_only_invalidates_its_own_shard(self):
         units = {"a": {"status": "pass"}, "b": {"status": "pass"}}

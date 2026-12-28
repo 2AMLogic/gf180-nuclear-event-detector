@@ -99,6 +99,8 @@ COLLECT_DIRNAME = "out"
 
 # Terminal states from KLT's batch contract that invalidate a job's verdict.
 _FAILED_JOB_STATES = ("failed", "timeout", "cancelled")
+# `klt sim` exits that mean "complete report, a unit or limit did not pass".
+_VERDICT_EXIT_CODES = ("3", "4")
 
 _ENGINE_RE = re.compile(r"ngspice-(\d+)\s*:\s*(.+)")
 
@@ -233,21 +235,41 @@ def _check_capacity(report: dict) -> None:
     )
 
 
+def _unit_failure_accounts_for(state: str, job: dict, rows: list[dict]) -> bool:
+    """Whether errored units explain a job's ``failed`` label.
+
+    ``klt sim`` exits 3 or 4 after writing a complete report with a unit that
+    did not pass; the provider records that job as ``failed``. A split report
+    also labels such a shard ``failed`` while its own job may read ``done``.
+    Those units are already failed individually, so the others keep their
+    grades. A timeout or cancellation is never explained this way, nor is a
+    failure with no unit to account for it.
+    """
+    if state != "failed" or all(row.get("status") == "pass" for row in rows):
+        return False
+    if job.get("state") == "done":
+        return True
+    return job.get("state") == "failed" and str(job.get("exit_code")).strip() in _VERDICT_EXIT_CODES
+
+
 def _job_failures(report: dict, units: dict[str, dict]) -> dict[str, str]:
     """Keep the terminal job result even if a passing worker report was recovered.
 
-    For split grids, a collected shard can still have failed on the worker.
-    One failed unit or shard can explain a generic report-level error; without
-    an attributable source, that error covers the whole grid.
+    A failure that the job's own errored units account for invalidates nothing
+    further (:func:`_unit_failure_accounts_for`). For split grids, a collected
+    shard can still have failed on the worker. One failed unit or shard can
+    explain a generic report-level error; without an attributable source, that
+    error covers the whole grid.
     """
     remote = _remote(report)
     state = remote.get("state")
-    if state in _FAILED_JOB_STATES:
+    if state in _FAILED_JOB_STATES and not _unit_failure_accounts_for(state, remote, list(units.values())):
         return dict.fromkeys(units, f"fleet job {remote.get('job_id')} finished with state {state!r}")
 
     failed = {}
     for shard in remote.get("shards") or []:
-        state = (shard.get("remote") or {}).get("state")
+        job_remote = shard.get("remote") or {}
+        state = job_remote.get("state")
         if state not in _FAILED_JOB_STATES:
             state = shard.get("state")
         if state not in _FAILED_JOB_STATES:
@@ -257,6 +279,8 @@ def _job_failures(report: dict, units: dict[str, dict]) -> dict[str, str]:
         if not ids:
             return dict.fromkeys(units, f"fleet job {job} listed no unit IDs; "
                                  f"the affected points for state {state!r} cannot be isolated")
+        if _unit_failure_accounts_for(state, job_remote, [units[i] for i in ids if i in units]):
+            continue
         failed.update(dict.fromkeys(ids, f"fleet job {job} finished with state {state!r}"))
     if not failed and report.get("status") == "error" and all(
         unit.get("status") == "pass" for unit in units.values()
