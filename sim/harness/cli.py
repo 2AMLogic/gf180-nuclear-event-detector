@@ -73,7 +73,7 @@ from pathlib import Path
 
 from . import HARNESS_VERSION, selftest_summary
 from . import toolchain as toolchain_mod
-from .fleet import FleetError, fleet_lines, run_grid_fleet
+from .fleet import FleetError, FleetSubmission, fleet_lines, run_grid_fleet
 from .corners import (
     Corner,
     CornerSelectionError,
@@ -164,7 +164,7 @@ def _allocate_workspace(parent: Path | str, kind: str) -> Path | None:
         print(f"error: could not create a scratch workspace under {parent}: {exc}",
               file=sys.stderr)
         return None
-    print(f"scratch workspace: {workspace}")
+    print(f"scratch workspace: {workspace}", flush=True)
     return workspace
 
 
@@ -287,7 +287,8 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
     """Run the grid on the selected backend.
 
     Returns ``(results, FleetRun | None)``, or ``(None, FleetError)`` when
-    the fleet did not run it: ``FleetError.code`` says whether that is
+    the fleet did not run it, or ``(None, FleetSubmission)`` after launch.
+    ``FleetError.code`` says whether a failure is
     transient (``batch_no_capacity``) or a failure to establish what ran.
     """
     if getattr(args, "backend", "local") != "batch":
@@ -303,9 +304,14 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
             timeout_s=args.unit_timeout, capacity_wait_s=args.capacity_wait,
             max_workers=args.max_workers, allow_drift=args.allow_toolchain_drift,
             max_units_per_job=getattr(args, "max_units_per_job", None),
+            submit_only=getattr(args, "submit_only", False), attach_from=getattr(args, "attach_from", None),
         )
     except FleetError as exc:
         return None, exc
+    if isinstance(run, FleetSubmission):
+        label = deck_prefix.rstrip("-") or "grid"
+        print(f"submitted {label} jobs: {', '.join(run.job_ids)} (receipt {run.receipt_path})", flush=True)
+        return None, run
     p = run.provenance
     print(f"fleet: job {p.get('job_id')} on {p.get('instance_type')}: worker "
           f"{p.get('engine_version')}, worker PDK stamp {p.get('worker_pdk_stamp_text')}")
@@ -396,7 +402,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     if workdir is None:
         return 1
-    if args.no_write:
+    if args.no_write or getattr(args, "submit_only", False):
         # Disposable run: decks, logs and the frozen inputs stay in the
         # workspace, nothing is reserved or recorded.
         if not _freeze_inputs(tb, workdir / FROZEN_DIRNAME):
@@ -442,6 +448,8 @@ def _simulate_and_record(
     snapshot and record. Returns the exit code, or ``None`` if a reserved
     record could not be written."""
     results, fleet = _execute(args, tb, pdk, points, workdir, log_dir=log_dir)
+    if isinstance(fleet, FleetSubmission):
+        return 0
     if results is None:
         if log_dir is not None:
             mark_incomplete(log_dir, f"fleet run did not happen: {fleet.code}")
@@ -656,10 +664,11 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         (normal_results, normal_fleet), (sabotaged_results, sabotaged_fleet) = pool.map(
             _grid, (normal_points, sabotaged_points), ("normal", "sabotaged")
         )
-    if normal_results is None:
-        return _fleet_failure(normal_fleet)
-    if sabotaged_results is None:
-        return _fleet_failure(sabotaged_fleet)
+    for outcome in (normal_fleet, sabotaged_fleet):
+        if isinstance(outcome, FleetError):
+            return _fleet_failure(outcome)
+    if isinstance(normal_fleet, FleetSubmission) and isinstance(sabotaged_fleet, FleetSubmission):
+        return 0
 
     # One evaluation of each finished grid -- the same analyze_grid a
     # recorded run reads. The completeness check, the sensitivity verdict
@@ -820,6 +829,11 @@ def _backend_arguments(sub: argparse.ArgumentParser) -> None:
                      help="local: one ngspice -b per point here (default). batch: the "
                           "same decks as one klt sim deck-list job on the SPICE batch "
                           "fleet; a capacity refusal is transient and never falls back")
+    execution = sub.add_mutually_exclusive_group()
+    execution.add_argument("--submit-only", action="store_true",
+                           help="batch only: save the launch receipts in scratch and return before collection")
+    execution.add_argument("--attach-from", type=Path, metavar="WORKSPACE",
+                           help="batch only: collect the jobs in a previous workspace with the same bench and options")
     sub.add_argument("--unit-timeout", type=_int_at_least(1), default=300,
                      help="batch only: per-point wall-clock budget on the worker (s)")
     sub.add_argument("--capacity-wait", type=_int_at_least(0), default=600,
@@ -836,6 +850,8 @@ def _backend_arguments(sub: argparse.ArgumentParser) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if (getattr(args, "submit_only", False) or getattr(args, "attach_from", None)) and args.backend != "batch":
+        parser.error("--submit-only and --attach-from require --backend batch")
     return args.func(args)
 
 

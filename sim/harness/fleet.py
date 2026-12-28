@@ -76,7 +76,8 @@ DEFAULT_CAPACITY_WAIT_S = 600
 DEFAULT_UNIT_TIMEOUT_S = 300
 
 #: Stated whole-job wall bound of each job of a split grid: the fleet's
-#: default job ceiling. klt refuses a split whose serial bound exceeds it.
+#: default job ceiling. With an explicit job_timeout_s, KLT uses this wall
+#: budget even when the sum of the concurrent units' timeouts exceeds it.
 SPLIT_JOB_TIMEOUT_S = 3600
 
 #: ``klt sim`` exit codes that carry the JSON report on stdout: a sweep that
@@ -227,18 +228,26 @@ def _check_capacity(report: dict) -> None:
     )
 
 
-def _job_failures(report: dict, units: dict[str, dict]) -> set[str]:
-    """Unit ids whose job failed although the unit itself may read ``pass`` (a
-    worker can be killed after its last unit record, before its job report)."""
-    failed: set[str] = set()
+def _job_failures(report: dict, units: dict[str, dict]) -> dict[str, str]:
+    """Explain which otherwise successful units their job invalidated.
+
+    One failed unit can explain a report-level error. Other successful units
+    keep their measurements and status unless a shard failure implicates them.
+    With no attributable unit or shard, the report error covers the whole grid.
+    """
+    failed = {}
     for shard in _remote(report).get("shards") or []:
         if shard.get("state") == "failed":
-            failed.update(shard.get("unit_ids") or units)
-    # An errored report that no unit or shard accounts for taints every unit.
+            job = shard.get("job_id") or shard.get("index")
+            ids = shard.get("unit_ids")
+            if not ids:
+                return dict.fromkeys(units, f"failed fleet job {job} listed no unit IDs; "
+                                     "the affected points cannot be isolated")
+            failed.update(dict.fromkeys(ids, f"the fleet job {job} that ran this unit failed"))
     if not failed and report.get("status") == "error" and all(
         unit.get("status") == "pass" for unit in units.values()
     ):
-        failed.update(units)
+        return dict.fromkeys(units, "the fleet report failed with no identified unit or shard failure")
     return failed
 
 
@@ -401,6 +410,124 @@ def _reported_units(report: dict, expected: set[str]) -> dict[str, dict]:
     return units
 
 
+@dataclass
+class FleetSubmission:
+    """A launch receipt. Only a collected FleetRun contains measurements."""
+
+    job_ids: list[str]
+    receipt_path: Path
+
+
+def _job_id(row: dict) -> str:
+    value = row.get("job_id") if isinstance(row, dict) else None
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", value):
+        raise FleetError("receipt", "missing or invalid fleet job ID")
+    return value
+
+
+def _submission(receipt: dict, path: Path, shard_map: Path) -> FleetSubmission:
+    if not isinstance(receipt, dict) or receipt.get("status") != "submitted":
+        raise FleetError("receipt", "klt did not return a submission receipt")
+    if receipt.get("sharded") is True:
+        shards = receipt.get("shards")
+        if not isinstance(shards, list) or not shards or not shard_map.is_file():
+            raise FleetError("receipt", "split submit returned no shards or durable shard map")
+        ids = [_job_id(row) for row in shards]
+    else:
+        ids = [_job_id(receipt)]
+    return FleetSubmission(ids, path)
+
+
+def _attach_target(source: Path, root: Path, request_path: Path, tb: Testbench,
+                   prefix: str) -> str:
+    """Use the saved identity only with the request and bench that produced it."""
+    try:
+        for name in (tb.netlist.name, "tb.json"):
+            if (source / "frozen" / name).read_bytes() != (root / "frozen" / name).read_bytes():
+                raise FleetError("attach", f"frozen {name} differs from the submission")
+        if json.loads((source / request_path.name).read_bytes()) != json.loads(request_path.read_bytes()):
+            raise FleetError("attach", f"{request_path.name} differs; repeat the submitted grid and batch options")
+        # KLT updates shard states during attach. Give this collection its own
+        # map so an interrupted collection can be repeated from the original.
+        fleet_dir = source / FLEET_DIRNAME
+        shard_map = fleet_dir / f"{prefix}{COLLECT_DIRNAME}" / "batch-shards.json"
+        if shard_map.is_file():
+            target = root / FLEET_DIRNAME / f"{prefix}attach" / shard_map.name
+            target.parent.mkdir()
+            shutil.copyfile(shard_map, target)
+            return str(target)
+        receipt = fleet_dir / f"{prefix}submission.json"
+        if receipt.is_file():
+            return _submission(json.loads(receipt.read_bytes()), receipt, shard_map).job_ids[0]
+        # The client may have stopped after KLT saved its receipt but before
+        # the harness received stdout. Older blocking jobs can also have one.
+        native_receipt = shard_map.with_name("batch-receipt.json")
+        if native_receipt.is_file():
+            return _job_id(json.loads(native_receipt.read_bytes()))
+        # A finished, unsplit blocking run retained its job ID in the report.
+        saved_report = fleet_dir / f"{prefix}report.json"
+        if saved_report.is_file():
+            report = json.loads(saved_report.read_bytes())
+            if not isinstance(report, dict) or report.get("mode") != "decks":
+                raise FleetError("attach", f"{saved_report} is not a deck-list report")
+            remote = _remote(report)
+            if not remote.get("shards"):
+                return _job_id(remote)
+        raise FleetError("attach", f"{source}: no saved job receipt or shard map for {request_path.name}")
+    except (OSError, ValueError) as exc:
+        raise FleetError("attach", f"cannot read the submission in {source}: {exc}") from exc
+
+
+def _verify_attached_unit(outdir: Path, unit_id: str, digest: str,
+                          fragment_ref: str, fragment_hash: str) -> None:
+    """The deck digest only covers the include *path*. Bind its executed bytes too."""
+    path = _unit_file(outdir, unit_id, "unit.json")
+    try:
+        record = json.loads(path.read_bytes())
+        key = record["key"]
+        if (record["result"]["id"] != unit_id or key["deck_sha256"] != digest
+                or key["includes"] != {fragment_ref: fragment_hash} or key["inputs"] != {}):
+            raise ValueError("unit, deck or included fragment differs")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise FleetError("provenance", f"cannot verify attached unit {unit_id}: {exc}") from exc
+
+
+def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None) -> tuple[dict, str]:
+    """Keep launch diagnostics live on disk so an interrupted client can recover."""
+    with transcript_path.open("w") as log:
+        try:
+            proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=log, text=True, check=False)
+        except OSError as exc:
+            raise FleetError("no_report", f"could not start klt sim: {exc}") from exc
+    transcript = transcript_path.read_text(errors="replace")
+    data = None
+    if proc.returncode in REPORT_EXIT_CODES and proc.stdout.strip():
+        data = proc.stdout
+    elif report_path is not None and report_path.is_file() and report_path.stat().st_size:
+        data = report_path.read_text()
+    if data is None:
+        envelope = None
+        start = re.search(r"(?m)^\{", transcript)
+        if start is not None:
+            try:
+                envelope, _ = json.JSONDecoder().raw_decode(transcript[start.start():])
+            except ValueError:
+                pass
+        error = envelope.get("error") if isinstance(envelope, dict) else None
+        code = str(error.get("code") or "no_report") if isinstance(error, dict) else "no_report"
+        raise FleetError(code, f"klt sim exited {proc.returncode} without a report: "
+                        f"{transcript.strip()[-2000:]}", envelope)
+    try:
+        response = json.loads(data)
+    except ValueError as exc:
+        raise FleetError("no_report", f"klt sim response is not JSON: {exc}") from exc
+    if not isinstance(response, dict):
+        raise FleetError("no_report", "klt response is not an object")
+    if report_path is None and proc.returncode:
+        raise FleetError("receipt", f"klt submit exited {proc.returncode}; see {transcript_path}")
+    return response, transcript
+
+
 def run_grid_fleet(
     tb: Testbench,
     pdk: Pdk,
@@ -415,7 +542,9 @@ def run_grid_fleet(
     klt: str = KLT,
     allow_drift: bool = False,
     max_units_per_job: int | None = None,
-) -> FleetRun:
+    submit_only: bool = False,
+    attach_from: Path | None = None,
+) -> FleetRun | FleetSubmission:
     """Run every PVT point as one ``klt sim`` deck-list job on the batch fleet.
 
     The decks are written next to the frozen fragment's ``frozen/`` directory
@@ -428,18 +557,26 @@ def run_grid_fleet(
     ``<corner-id>.spice`` -- is ``workdir`` unless given, the same contract as
     :func:`runner.run_point`.
 
+    With ``submit_only``, return a launch receipt in the scratch workspace.
+    With ``attach_from``, read the original identity there and grade the
+    worker output in this invocation's own workspace.
+
     The frozen fragment (``tb.include_path``, set by :func:`testbench.freeze`)
     must already exist. Results come back in ``points`` order. Raises
     :class:`FleetError` when the grid did not run (capacity refusal, no
     report, unusable provenance); a unit that ran and failed is a ``failed``
     point, as it is locally.
     """
+    if submit_only and attach_from is not None:
+        raise FleetError("attach", "choose either submission or collection")
     check_unique_artifact_ids(points)
     workdir = absolute_path(workdir)
     log_dir = workdir if log_dir is None else absolute_path(log_dir)
     fragment = absolute_path(tb.include_path)
     root = fragment.parent.parent
     fragment_ref = fragment.relative_to(root).as_posix()
+    if attach_from is not None and attach_from.resolve() == root.resolve():
+        raise FleetError("attach", "collection needs a fresh destination outside the submission workspace")
 
     fleet_dir = root / FLEET_DIRNAME
     outdir = fleet_dir / f"{deck_prefix}{COLLECT_DIRNAME}"
@@ -474,46 +611,37 @@ def run_grid_fleet(
         request["options"] = {"max_workers": max_workers}
     request_path.write_text(json.dumps(request, indent=2) + "\n")
 
-    argv = [
-        klt, "sim", str(request_path), "--backend", "batch", "--format", "json",
-        "--wait-for-capacity", str(capacity_wait_s),
-        "-o", str(outdir), "--report-out", str(report_path),
-    ]
-    proc = subprocess.run(argv, capture_output=True, text=True, check=False)
-    transcript = proc.stderr
-    transcript_path.write_text(transcript)
-    report: dict | None = None
-    if proc.returncode in REPORT_EXIT_CODES and proc.stdout.strip():
-        try:
-            report = json.loads(proc.stdout)
-        except ValueError as exc:
-            raise FleetError("no_report", f"klt sim stdout is not JSON: {exc}") from exc
-    elif report_path.is_file() and report_path.stat().st_size:
-        report = json.loads(report_path.read_text())
-    if report is None:
-        envelope = None
-        start = re.search(r"(?m)^\{", transcript)
-        if start is not None:
-            try:
-                envelope, _ = json.JSONDecoder().raw_decode(transcript[start.start():])
-            except ValueError:
-                envelope = None
-        code = str(((envelope or {}).get("error") or {}).get("code") or "no_report")
-        raise FleetError(
-            code, f"klt sim exited {proc.returncode} without a report: "
-            f"{transcript.strip()[-2000:]}", envelope,
-        )
+    argv = [klt, "sim", str(request_path), "--backend", "batch", "--format", "json", "-o", str(outdir)]
+    if attach_from is not None:
+        target = _attach_target(attach_from, root, request_path, tb, deck_prefix)
+        argv.extend(["--attach", target])
+    else:
+        argv.extend(["--wait-for-capacity", str(capacity_wait_s)])
+    if submit_only:
+        argv.append("--submit-only")
+    else:
+        argv.extend(["--report-out", str(report_path)])
+    report, transcript = _invoke_klt(argv, transcript_path, None if submit_only else report_path)
+    if submit_only:
+        receipt = fleet_dir / f"{deck_prefix}submission.json"
+        receipt.write_text(json.dumps(report, indent=2) + "\n")
+        return _submission(report, receipt, outdir / "batch-shards.json")
     if report.get("mode") != "decks":
         raise FleetError("no_report", f"not a deck-list report: {report.get('mode')!r}")
 
     _check_capacity(report)
+    if attach_from is not None and _remote(report).get("unfinished_shards"):
+        raise FleetError("attach", "the shard map still has unfinished jobs; see the retained fleet report")
     provenance = check_provenance(report, pdk, allow_drift=allow_drift)
     provenance["capacity_wait_s"] = capacity_wait_s
+    if attach_from is not None:
+        provenance["collection"] = "attached"
 
     units = _reported_units(report, set(deck_texts))
     job_failed = _job_failures(report, units)
     log_dir.mkdir(parents=True, exist_ok=True)
     results: list[PointResult] = []
+    fragment_hash = tb.netlist_sha256
     for point in points:
         deck_text = deck_texts[point.corner_id]
         kept_deck = log_dir / f"{point.corner_id}.spice"
@@ -524,13 +652,17 @@ def run_grid_fleet(
         digest = unit.get("deck_sha256")
         if unit.get("status") == "pass" and not digest:
             raise FleetError("deck", f"unit {point.corner_id}: missing deck_sha256")
-        if digest and digest != _sha256(deck_text.encode("utf-8")):
+        expected_digest = _sha256(deck_text.encode("utf-8"))
+        if digest and digest != expected_digest:
             raise FleetError(
                 "deck",
                 f"unit {point.corner_id}: the worker ran deck sha256 "
                 f"{unit['deck_sha256']}, the harness composed "
-                f"{_sha256(deck_text.encode('utf-8'))}",
+                f"{expected_digest}",
             )
+        if attach_from is not None:
+            _verify_attached_unit(outdir, point.corner_id, expected_digest,
+                                  fragment_ref, fragment_hash)
         output = _unit_output(outdir, unit)
         if unit.get("timed_out"):
             output += f"\nTIMEOUT after {timeout_s}s on the fleet worker\n"
@@ -551,9 +683,10 @@ def run_grid_fleet(
         elif diagnostics and result.message:
             result.message += f"; klt sim: {diagnostics}"
         # Measurements stay on the result for diagnosis; the status does not pass.
-        if point.corner_id in job_failed and result.status == "ok":
-            result.status = "failed"
-            result.message = "the fleet job that ran this unit failed"
+        if point.corner_id in job_failed:
+            if result.status == "ok":
+                result.status = "failed"
+            result.message = "; ".join(filter(None, [result.message, job_failed[point.corner_id]]))
         results.append(result)
     _keep_unit_records(outdir, fleet_dir / f"{deck_prefix}units", list(units))
     return FleetRun(
@@ -586,6 +719,9 @@ def fleet_lines(run: FleetRun, base: Path) -> list[str]:
         f"(sha256 `{p.get('worker_pdk_stamp_sha256')}`, variant {p.get('worker_pdk_variant')}, "
         "scope of the executed models, equal to the pinned install)",
     ]
+    if p.get("collection") == "attached":
+        lines.append("- **Collection**: attached to previously submitted jobs. The record start time, "
+                     "wall time and Git revision describe collection and grading.")
     if run.report_path is not None:
         lines.append(
             f"- **Fleet report**: `{ref(run.report_path)}` -- every unit's deck sha256, "

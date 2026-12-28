@@ -359,6 +359,21 @@ class FleetDeck(unittest.TestCase):
             self.assertEqual(run.results[0].status, "failed")
             self.assertIn("job", run.results[0].message)
 
+    def test_failure_with_unknown_units_explains_why_every_point_failed(self):
+        units = {"a": {"status": "pass"}, "b": {"status": "pass"}}
+        report = {"environment": {"remote": {"shards": [
+            {"job_id": "worker-1", "state": "failed", "unit_ids": []},
+        ]}}}
+        reasons = fleet._job_failures(report, units)
+        self.assertEqual(set(reasons), set(units))
+        self.assertIn("worker-1 listed no unit IDs", reasons["a"])
+
+    def test_one_failed_unit_explains_a_report_error(self):
+        units = {"a": {"status": "pass"}, "b": {"status": "timeout"}}
+        self.assertEqual(fleet._job_failures({"status": "error"}, units), {})
+        units["b"]["status"] = "pass"
+        self.assertEqual(set(fleet._job_failures({"status": "error"}, units)), set(units))
+
     def test_a_job_refused_for_capacity_is_a_capacity_refusal(self):
         with tempfile.TemporaryDirectory() as tmp:
             tb, pdk, point, proc = self._collect_split(
@@ -431,6 +446,130 @@ class FleetDeck(unittest.TestCase):
             for name in ("normal", "sabotaged"):
                 path = root / "fleet" / f"{name}-units" / f"{point.corner_id}.json"
                 self.assertEqual(json.loads(path.read_text())["deck"], f"{name}-{point.corner_id}.spice")
+
+    def test_submit_and_collect_from_a_previous_workspace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            submitted = Path(tmp) / "first"
+            collected = Path(tmp) / "later"
+            submitted.mkdir()
+            collected.mkdir()
+            _, tb, pdk, point = self._deck(submitted)
+            _, current_tb, current_pdk, _ = self._deck(collected)
+            for root in (submitted, collected):
+                shutil.copyfile(root / "tb.json", root / "frozen" / "tb.json")
+
+            def launch(argv, **kwargs):
+                self.assertIn("--submit-only", argv)
+                self.assertNotIn("--attach", argv)
+                return subprocess.CompletedProcess(argv, 0, json.dumps(
+                    {"status": "submitted", "job_id": "klt-sim-original"}), "")
+
+            def attach(argv, **kwargs):
+                self.assertEqual(argv[argv.index("--attach") + 1], "klt-sim-original")
+                self.assertNotIn("--submit-only", argv)
+                self.assertNotIn("--wait-for-capacity", argv)
+                uid = point.corner_id
+                unit_dir = Path(argv[argv.index("-o") + 1]) / uid
+                unit_dir.mkdir(parents=True)
+                digest = hashlib.sha256((submitted / f"{uid}.spice").read_bytes()).hexdigest()
+                unit = {"id": uid, "status": "pass", "exit_code": 0, "deck_sha256": digest,
+                        "stdout": f"{uid}/stdout.bin", "stderr": f"{uid}/stderr.bin"}
+                key = {"deck_sha256": digest, "inputs": {}, "includes": {"frozen/tb.spice": tb.netlist_sha256}}
+                (unit_dir / "unit.json").write_text(json.dumps({"key": key, "result": unit}))
+                (unit_dir / "stdout.bin").write_bytes(b"m_a = 2\n")
+                (unit_dir / "stderr.bin").write_bytes(b"")
+                report = {"status": "pass", "mode": "decks", "units": [unit]}
+                return subprocess.CompletedProcess(argv, 0, json.dumps(report), "")
+
+            with mock.patch.object(fleet.subprocess, "run", side_effect=launch):
+                receipt = fleet.run_grid_fleet(tb, pdk, [point], submitted, submit_only=True)
+            self.assertEqual(receipt.job_ids, ["klt-sim-original"])
+            self.assertFalse((submitted / f"{point.corner_id}.log").exists())
+            with mock.patch.object(fleet.subprocess, "run", side_effect=attach), \
+                    mock.patch.object(fleet, "check_provenance", return_value={}):
+                result = fleet.run_grid_fleet(current_tb, current_pdk, [point], collected, attach_from=submitted)
+            self.assertEqual(result.results[0].status, "ok")
+            self.assertEqual(result.results[0].measurements, {"a": 2})
+            self.assertTrue((collected / "fleet" / "units" / f"{point.corner_id}.json").is_file())
+
+            (submitted / "frozen" / "tb.json").write_text("{}")
+            with mock.patch.object(fleet.subprocess, "run") as klt, \
+                    self.assertRaisesRegex(fleet.FleetError, "frozen tb.json differs"):
+                fleet.run_grid_fleet(current_tb, current_pdk, [point], collected, attach_from=submitted)
+            klt.assert_not_called()
+
+    def test_attach_verifies_the_fragment_used_by_the_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "point").mkdir()
+            (out / "point/unit.json").write_text(json.dumps({
+                "key": {"includes": {"frozen/tb.spice": "previous"}, "deck_sha256": "same", "inputs": {}},
+                "result": {"id": "point"},
+            }))
+            with self.assertRaisesRegex(fleet.FleetError, "included fragment differs"):
+                fleet._verify_attached_unit(out, "point", "same", "frozen/tb.spice", "current")
+
+    def test_attach_copies_the_original_shard_map_including_for_selftests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp) / "submitted", Path(tmp) / "new"
+            for root in (src, dst):
+                root.mkdir()
+                _, tb, _, _ = self._deck(root)
+                shutil.copyfile(root / "tb.json", root / "frozen" / "tb.json")
+                (root / "fleet").mkdir()
+            for prefix in ("", "normal-", "sabotaged-"):
+                name = f"{prefix}fleet-request.json"
+                for root in (src, dst):
+                    (root / name).write_text("{}")
+                original = src / "fleet" / f"{prefix}out" / "batch-shards.json"
+                original.parent.mkdir()
+                original.write_text(json.dumps({"label": prefix}))
+                target = Path(fleet._attach_target(src, dst, dst / name, tb, prefix))
+                self.assertEqual(target.read_bytes(), original.read_bytes())
+                target.write_text("collected")
+                self.assertEqual(json.loads(original.read_text()), {"label": prefix})
+            (src / name).write_text('{"decks": []}')
+            with self.assertRaisesRegex(fleet.FleetError, "differs; repeat"):
+                fleet._attach_target(src, dst, dst / name, tb, prefix)
+
+    def test_submit_only_writes_no_record_or_selftest_verdict(self):
+        for command in ("run", "selftest"):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as tmp:
+                exp = Path(tmp) / "bench"
+                shutil.copytree(SIM / "smoke-5v" / "testbench", exp / "testbench")
+                with mock.patch.object(cli, "_resolve_pdk", return_value=object()), \
+                        mock.patch.object(cli, "_toolchain_preflight", return_value=("", {})), \
+                        mock.patch.object(cli, "run_grid_fleet", return_value=fleet.FleetSubmission(
+                            ["test-job"], Path("receipt"))) as submit, \
+                        redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                    rc = cli.main([command, str(exp), "--backend", "batch", "--submit-only"])
+                self.assertEqual(rc, 0)
+                prefixes = {call.kwargs["deck_prefix"] for call in submit.call_args_list}
+                self.assertEqual(prefixes, {"normal-", "sabotaged-"} if command == "selftest" else {""})
+                self.assertTrue(all(call.kwargs["submit_only"] for call in submit.call_args_list))
+                self.assertFalse((exp / "records").exists())
+                self.assertFalse((exp / "corners").exists())
+                self.assertFalse(list(exp.rglob("selftest-result.md")))
+
+    def test_partial_selftest_submission_returns_the_failure_and_keeps_its_peer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exp = Path(tmp) / "bench"
+            shutil.copytree(SIM / "smoke-5v" / "testbench", exp / "testbench")
+
+            def submit(*args, deck_prefix, **kwargs):
+                if deck_prefix == "sabotaged-":
+                    raise fleet.FleetError("batch_no_capacity", "no slot")
+                return fleet.FleetSubmission(["normal-job"], Path("saved-receipt"))
+
+            output = io.StringIO()
+            with mock.patch.object(cli, "_resolve_pdk", return_value=object()), \
+                    mock.patch.object(cli, "_toolchain_preflight", return_value=("", {})), \
+                    mock.patch.object(cli, "run_grid_fleet", side_effect=submit), \
+                    redirect_stderr(output), redirect_stdout(output):
+                rc = cli.main(["selftest", str(exp), "--backend", "batch", "--submit-only"])
+            self.assertEqual(rc, 4)
+            self.assertIn("normal-job", output.getvalue())
+            self.assertFalse(list(exp.rglob("selftest-result.md")))
 
     def test_recorded_fleet_failure_retains_marker_and_exit_code(self):
         for code, expected_rc in (("batch_no_capacity", 4), ("provenance", 1),

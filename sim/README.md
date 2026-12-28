@@ -86,6 +86,8 @@ PDK needed). Under the hood the CLI is the generic harness:
   the control and the one-corner cross-check, which are not grid evidence.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
+Their December 16 records grade the archived versions. Issue #58 tracks the
+two corrected 45-point grids and their two-corner selftests.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -175,7 +177,7 @@ record then lists every job. A successful
 `selftest` saves `selftest-result.md` in the printed workspace. Use
 `python3 -m sim.harness.selftest_summary <workspace>` to print it for the
 new record's companion. Older workspaces without this validated result
-require a fresh selftest.
+require collection or a fresh selftest.
 
 `run` mints a new append-only record under `<bench>/records/` and exits with
 the record's verdict (0 for `pass` or `characterized`, 1 for `fail` or
@@ -183,6 +185,56 @@ the record's verdict (0 for `pass` or `characterized`, 1 for `fail` or
 never edited; a rerun after a design change mints a new one with
 `--supersedes <prior record id>`. On a host that is meant to simulate, drop
 `--backend batch` to run the same decks locally.
+
+### Collecting jobs in a later session
+
+On a batch submit host, set `bench` to either design bench. These two commands
+return after launch. Each prints its scratch workspace and job IDs. Keep each
+workspace on persistent storage, including its `frozen/` and `fleet/` trees.
+`--workdir DIR` selects the parent directory.
+
+```bash
+bench=sim/tb_standby
+batch=(--backend batch --max-workers 8 --unit-timeout 1200 --max-units-per-job 8)
+python3 -m sim.harness.cli run "$bench" "${batch[@]}" --submit-only
+python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff --submit-only
+```
+
+In the collection session, repeat the bench and batch options. Set
+`grid_workspace` and `selftest_workspace` to the two paths printed at
+submission. The grid command writes the superseding record. The selftest
+command grades both its normal and sabotaged jobs and prints a **new**
+workspace containing the validated `selftest-result.md`.
+
+```bash
+python3 -m sim.harness.cli run "$bench" "${batch[@]}" --attach-from "$grid_workspace" \
+  --supersedes 20261216-014222-8d697b7
+python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff \
+  --attach-from "$selftest_workspace"
+```
+
+Collection uses KLT's `--attach` and starts zero jobs. It checks the original
+frozen manifest, fragment and request, then verifies each worker's deck and
+included-fragment digests. The normal worker PDK and engine checks still apply.
+A previous blocking run can be collected from its `corners/<record-id>/` bundle
+(run) or scratch workspace (selftest) if its job receipt or shard map survives.
+An unfinished shard prevents a record. The KLT transcript in `fleet/` and the
+original shard map identify launches that still need attention.
+
+For an interrupted **split detached submission**, repeat KLT's submission
+against the original request and output directory to launch the remaining
+eligible shards. For example, from the submission workspace:
+
+```bash
+klt sim fleet-request.json --backend batch --format json --submit-only \
+  --wait-for-capacity 600 -o fleet/out
+```
+
+For a selftest use the corresponding `normal-fleet-request.json` with
+`fleet/normal-out`, or `sabotaged-fleet-request.json` with `fleet/sabotaged-out`.
+The split request specifies a 3,600 s wall-time budget per job. KLT uses
+that explicit budget even when the sum of the concurrent units' timeouts
+is larger.
 
 ## Replaying `tb_threshold`
 
