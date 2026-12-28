@@ -377,7 +377,7 @@ def _unit_output(outdir: Path, unit: dict) -> str:
     return "\n".join(path.read_bytes().decode("utf-8", errors="replace") for path in paths)
 
 
-def _keep_unit_records(outdir: Path, kept: Path, ids: list[str]) -> None:
+def _keep_unit_records(outdir: Path, kept: Path, ids: list[str], saved_map: Path) -> None:
     """Keep each unit's completion record in this grid's directory and drop the
     rest of the collected trees (their streams are the points' logs, their
     deck the retained ``.spice``)."""
@@ -386,6 +386,10 @@ def _keep_unit_records(outdir: Path, kept: Path, ids: list[str]) -> None:
         if record.is_file():
             kept.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(record, kept / f"{unit_id}.json")
+    shard_map = _unit_file(outdir, "", "batch-shards.json")
+    if shard_map.is_file():
+        saved_map.parent.mkdir(exist_ok=True)
+        shutil.copyfile(shard_map, saved_map)
     shutil.rmtree(outdir, ignore_errors=True)
 
 
@@ -450,9 +454,13 @@ def _attach_target(source: Path, root: Path, request_path: Path, tb: Testbench,
         # KLT updates shard states during attach. Give this collection its own
         # map so an interrupted collection can be repeated from the original.
         fleet_dir = source / FLEET_DIRNAME
-        shard_map = fleet_dir / f"{prefix}{COLLECT_DIRNAME}" / "batch-shards.json"
+        original_out = fleet_dir / f"{prefix}{COLLECT_DIRNAME}"
+        saved_map = Path(f"{prefix}attach") / "batch-shards.json"
+        shard_map = original_out / "batch-shards.json"
+        if not shard_map.is_file():
+            shard_map = fleet_dir / saved_map
         if shard_map.is_file():
-            target = root / FLEET_DIRNAME / f"{prefix}attach" / shard_map.name
+            target = root / FLEET_DIRNAME / saved_map
             target.parent.mkdir()
             shutil.copyfile(shard_map, target)
             return str(target)
@@ -461,7 +469,7 @@ def _attach_target(source: Path, root: Path, request_path: Path, tb: Testbench,
             return _submission(json.loads(receipt.read_bytes()), receipt, shard_map).job_ids[0]
         # The client may have stopped after KLT saved its receipt but before
         # the harness received stdout. Older blocking jobs can also have one.
-        native_receipt = shard_map.with_name("batch-receipt.json")
+        native_receipt = original_out / "batch-receipt.json"
         if native_receipt.is_file():
             return _job_id(json.loads(native_receipt.read_bytes()))
         # A finished, unsplit blocking run retained its job ID in the report.
@@ -688,7 +696,8 @@ def run_grid_fleet(
                 result.status = "failed"
             result.message = "; ".join(filter(None, [result.message, job_failed[point.corner_id]]))
         results.append(result)
-    _keep_unit_records(outdir, fleet_dir / f"{deck_prefix}units", list(units))
+    _keep_unit_records(outdir, fleet_dir / f"{deck_prefix}units", list(units),
+                       fleet_dir / f"{deck_prefix}attach" / "batch-shards.json")
     return FleetRun(
         results=results, report=report, report_path=report_path,
         transcript=transcript, provenance=provenance,

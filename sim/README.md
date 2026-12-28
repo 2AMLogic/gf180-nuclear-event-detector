@@ -223,7 +223,7 @@ original shard map identify launches that still need attention.
 
 For an interrupted **split detached submission**, repeat KLT's submission
 against the original request and output directory to launch the remaining
-eligible shards. For example, from the submission workspace:
+eligible shards. Run this example from the submission workspace.
 
 ```bash
 klt sim fleet-request.json --backend batch --format json --submit-only \

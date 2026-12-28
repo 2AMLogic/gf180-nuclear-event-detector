@@ -436,6 +436,7 @@ class FleetDeck(unittest.TestCase):
                 unit_dir = Path(argv[argv.index("-o") + 1]) / point.corner_id
                 unit_dir.mkdir(parents=True)
                 (unit_dir / "unit.json").write_text(json.dumps(request["decks"][0]))
+                (unit_dir.parent / "batch-shards.json").write_text(json.dumps({"grid": unit_dir.parent.name}))
                 data = {"mode": "decks", "units": [{"id": point.corner_id, "status": "fail"}]}
                 return subprocess.CompletedProcess(argv, 4, json.dumps(data), "")
 
@@ -446,6 +447,8 @@ class FleetDeck(unittest.TestCase):
             for name in ("normal", "sabotaged"):
                 path = root / "fleet" / f"{name}-units" / f"{point.corner_id}.json"
                 self.assertEqual(json.loads(path.read_text())["deck"], f"{name}-{point.corner_id}.spice")
+                saved_map = root / "fleet" / f"{name}-attach" / "batch-shards.json"
+                self.assertEqual(json.loads(saved_map.read_text()), {"grid": f"{name}-out"})
 
     def test_submit_and_collect_from_a_previous_workspace(self):
         with tempfile.TemporaryDirectory() as tmp:
