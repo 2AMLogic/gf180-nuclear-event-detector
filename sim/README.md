@@ -178,9 +178,9 @@ negative controls, and `--max-units-per-job 8`, which splits a grid into
 concurrent fleet jobs of at most eight points under the fleet's 3,600 s job
 ceiling; the record then lists every job. The unit timeout is per bench.
 `tb_sense_bias` fits 1,200 s (slowest point 433 s). The corrected `tb_standby`
-does not: ten of its 45 points, all at 5.00 V or 5.50 V, ran past 1,200 s and
-the slowest (`fs_125c_5.50v`) took 2,224 s, so it needs the 3,400 s timeout
-shown (a 1,200 s attempt left those ten as timeouts). For a correction, append
+does not: ten of its 45 points ran past 1,200 s (two at 4.50 V, three at
+5.00 V, five at 5.50 V) and the slowest (`fs_125c_5.50v`) took 2,224 s, so it
+needs the 3,400 s timeout shown. For a correction, append
 `--supersedes <id of the record being replaced>` to each `run` command. A
 successful `selftest` saves `selftest-result.md` in the printed workspace. Use
 `python3 -m sim.harness.selftest_summary <workspace>` to print it for the
@@ -215,8 +215,10 @@ command grades both its normal and sabotaged jobs and prints a **new**
 workspace containing the validated `selftest-result.md`.
 
 ```bash
+# the record being replaced; for tb_sense_bias: 20261228-123012-631d066
+prior_record=20261228-133613-631d066
 python3 -m sim.harness.cli run "$bench" "${batch[@]}" --attach-from "$grid_workspace" \
-  --supersedes <record being replaced>
+  --supersedes "$prior_record"
 python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff \
   --attach-from "$selftest_workspace"
 ```
