@@ -1,0 +1,14 @@
+* tb_threshold: DC rising and falling trips of the captured detector (target-spec row 2).
+* Circuit body for `klt sim`; the request owns models, corners, temperature and sweeps.
+* Iph is the forced photocurrent, positive from SENSE to ground (record 0002).
+* TRIG is the hysteretic comparator output, upstream of the stretcher latch and timer.
+.include "../../../design/gf180_nuclear_event_detector.spice"
+Vdd vdd 0 5
+Rset rset 0 100k
+Vtest test 0 0
+Ct cset 0 100p
+Rpu vdd flag 10k
+Cl flag 0 10p
+XDUT vdd 0 sense rset test cset flag gf180_nuclear_event_detector
+Iph sense 0 0
+Bntrig ntrig 0 V = v(xdut.trig)/v(vdd)

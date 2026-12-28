@@ -764,6 +764,75 @@ class RecordsCheckTests(ScratchRepoTestCase):
         self.assertEqual(status, 2, out + err)
         self.assertIn("merge", err)
 
+    def moved_base_repo(self) -> tuple[ScratchRepo, str, str, str]:
+        """(repo, event base, newer main tip, PR head), with HEAD on ``main``."""
+        repo = self.records_repo()
+        repo.git("checkout", "-q", "-b", "feature")
+        repo.write("README.md", "Feature notes.\n")
+        head = repo.commit("Write feature notes", "README.md")
+        repo.git("checkout", "-q", "main")
+        event_base = repo.head
+        repo.write("measurements/records/latest.txt", "A new record on main.\n")
+        tip = repo.commit("Archive a measurement", "measurements")
+        return repo, event_base, tip, head
+
+    def pr_records(self, repo: ScratchRepo, base: str, head: str) -> tuple[int, str, str]:
+        env = ci_env("pull_request", SIGNOFF_PR_BASE_SHA=base, SIGNOFF_PR_HEAD_SHA=head)
+        return run_check(["records", "--repo", str(repo.root)], env)
+
+    def test_ci_merge_on_a_moved_base_compares_from_the_first_parent(self) -> None:
+        repo, event_base, tip, head = self.moved_base_repo()
+        repo.git("merge", "-q", "--no-ff", "--no-edit", head)
+
+        status, out, err = self.pr_records(repo, event_base, head)
+
+        self.assertEqual(status, 0, out + err)
+        self.assertIn(f"{tip[:12]} -> {repo.head[:12]}", out)
+        self.assertIn("4 record(s) in base unchanged; 0 record(s) added", out)
+
+    def test_ci_merge_protects_records_added_after_the_event_base(self) -> None:
+        record = "measurements/records/latest.txt"
+        for change in ("modified", "deleted"):
+            with self.subTest(change=change):
+                self.scratch = self.scratch / change
+                repo, event_base, _tip, head = self.moved_base_repo()
+                repo.git("merge", "-q", "--no-ff", "--no-commit", head)
+                if change == "modified":
+                    repo.write(record, "rewritten\n")
+                else:
+                    (repo.root / record).unlink()
+                repo.git("add", "-A", "--", record)
+                repo.commit_staged("Merge, altering a record")
+
+                status, out, err = self.pr_records(repo, event_base, head)
+
+                self.assertEqual(status, 1, out + err)
+                self.assertIn(f"{change}: {record}", out)
+
+    def test_ci_merge_with_the_wrong_lineage_fails_closed(self) -> None:
+        repo, event_base, tip, head = self.moved_base_repo()
+        repo.git("merge", "-q", "--no-ff", "--no-edit", head)
+        unrelated = repo.git("commit-tree", "-m", "unrelated", f"{tip}^{{tree}}").strip()
+        cases = {
+            "second parent is not the PR head": (event_base, event_base),
+            "first parent does not descend from the base": (unrelated, head),
+            "first parent is older than the base": (repo.head, head),
+        }
+        for name, (base, pr_head) in cases.items():
+            with self.subTest(name):
+                status, out, err = self.pr_records(repo, base, pr_head)
+                self.assertEqual(status, 2, out + err)
+                self.assertIn("expected the PR merge", err)
+
+        extra = repo.git("commit-tree", "-m", "extra", f"{tip}^{{tree}}").strip()
+        octopus = repo.git(
+            "commit-tree", "-p", tip, "-p", head, "-p", extra, "-m", "octopus", "HEAD^{tree}"
+        ).strip()
+        repo.git("reset", "-q", "--hard", octopus)
+        status, out, err = self.pr_records(repo, event_base, head)
+        self.assertEqual(status, 2, out + err)
+        self.assertIn("expected the PR merge", err)
+
     def test_ci_without_revisions_fails_closed(self) -> None:
         repo = self.records_repo()
 

@@ -8,9 +8,34 @@ _None yet._
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #84**: fix(signoff): accept a PR merge whose base moved past the event base SHA
+- **PR #86**: sim(mc_model_check): commit the first variation-source model-check record
+- **Issue #82** (closed): signoff records check hard-errors when the base branch moved after the event's base.sha
+- **Issue #76** (closed): Show that global and local variation each act in the Monte Carlo model setup, as the spec requires
+
+### 2026-12-25
+
+- **PR #79**: feat(sim): add the variation-source model check bench (no record yet)
+- **PR #81**: feat(sim): add tb_threshold bench (row 2 DC trips)
+- **PR #78**: sim: tb_immunity power-up bench (row 6, record 0006)
+- **Issue #75** (closed): Check that FLAG stays released through 1 ms and 100 ms supply ramps at both threshold settings
+- **Issue #74** (closed): Add tb_threshold: rising and falling DC trips at 10 uA and 1 mA over the 45-point grid
+
+### 2026-12-21
+
+- **PR #69**: docs: write the roadmap
+
+### 2026-12-17
+
+- **PR #67**: Bump Repo Skills 0.27.8 -> 0.29.20
+
 ### 2026-12-16
 
+- **PR #65**: test: route native xschem exports through klt netlist
 - **PR #62**: feat(design): capture detector schematic and attest T1 design sources
+- **Issue #63** (closed): Route the native xschem export in design/tests through klt netlist
 - **Issue #57** (closed): Capture the 5 V GF180 detector schematic and attest T1 design sources
 
 ### 2026-12-15

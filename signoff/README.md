@@ -297,7 +297,7 @@ Updates to the same PR can cancel an earlier run.
 
 | Event | Protected records | Commit messages | PR metadata |
 | --- | --- | --- | --- |
-| `pull_request` (opened, synchronize, reopened, edited) | Target tip to the checked-out merge result. The merge parents must match the event’s base and head SHAs in order. | `merge-base(base, head)..head` | The event payload's `pull_request.title` and `.body`, falling back to `SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` |
+| `pull_request` (opened, synchronize, reopened, edited) | The checked-out merge result’s first parent (the target tip) to the merge result. The merge must have exactly two parents: the second is the event’s head SHA, the first is the event’s base SHA or a descendant of it (the base branch may have moved since the event). | `merge-base(base, head)..head` | The event payload's `pull_request.title` and `.body`, falling back to `SIGNOFF_PR_TITLE` / `SIGNOFF_PR_BODY` |
 | `push` to `main` | Event’s `before` and `after` trees | `before..after` | Not applicable |
 
 An unsupported event, missing or unusable revision, or missing PR metadata

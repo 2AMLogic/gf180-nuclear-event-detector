@@ -69,9 +69,23 @@ PDK needed). Under the hood the CLI is the generic harness:
   `spec/decisions/0004-flag-output.md`, and `gm_cj.sh`, cited by
   `spec/decisions/0003-speed.md`, `0001-sensing-element.md` and `0006-immunity.md`). One `ngspice -b` per call; not
   testbenches and not grid runs.
+- `mc_model_check/` — Monte Carlo **model check**, not a claim about the
+  detector: two matched 6 V NMOS and one poly resistor show that global and
+  local variation each act in the joint-population model setup (see its
+  README). Run through `klt sim`; graded by `check.py`. The record
+  `records/20261225-222447-d23ae45/` passes: global and local variation each
+  act, and the resistor has no local term. The tests grade that record,
+  negative controls included.
+- `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
+  falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
+  grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
+  not a `tb.json` fragment; see *Replaying `tb_threshold`*.
+  **The 45-point grid has not been run: there is no grid report or record yet,
+  and row 2 is unmeasured** (the batch fleet refused the launches with
+  `batch_no_capacity`, issue #74). `corners/20261225-105021-ae8cb1a/` holds only
+  the control and the one-corner cross-check, which are not grid evidence.
 
-Design testbenches follow the same `<slug>/testbench/tb.json` + fragment
-convention and are generated (next section):
+The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -167,6 +181,26 @@ the record's verdict (0 for `pass` or `characterized`, 1 for `fail` or
 never edited; a rerun after a design change mints a new one with
 `--supersedes <prior record id>`. On a host that is meant to simulate, drop
 `--backend batch` to run the same decks locally.
+
+## Replaying `tb_threshold`
+
+From the repository root, with `<id>` = `<UTC YYYYMMDD-HHMMSS>-<short commit>`:
+
+```bash
+python3 sim/tb_threshold/bench.py requests --check     # requests match bench.py
+cd sim/tb_threshold
+klt sim testbench/grid.request.json --backend batch --require-pdk-match \
+  --wait-for-capacity 600 --report-out "$PWD/corners/<id>/grid.report.json"
+klt sim testbench/control.request.json --backend local \
+  --report-out "$PWD/corners/<id>/control.report.json"
+klt sim testbench/crosscheck.request.json --backend local \
+  --report-out "$PWD/corners/<id>/crosscheck.report.json"
+python3 bench.py record <id>                           # grades and writes records/<id>.md
+```
+
+The grid goes to the batch fleet. The control (an ideal fixture, no PDK) and
+the cross-check (one corner) are single units. `klt sim` does not grade row 2:
+`bench.py` applies the limits, and a missing trip or release is a failure.
 
 ## Records are append-only evidence
 

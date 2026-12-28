@@ -35,6 +35,12 @@ designed and verified by AI agents — an **analog** block.
 
 The generic core in `sim/harness/` covers PDK resolution and corner sweeps; [gf180-comparator](https://github.com/2AMLogic/gf180-comparator) is the worked example of a comparator extension to copy.
 
+## Direction
+
+Where this project is going, and what is next, is in [`ROADMAP.md`](ROADMAP.md).
+Read it before proposing or planning work. `WORK_PLAN.md` is a generated
+snapshot of the tracker, not direction.
+
 <!-- BEGIN LOOM ORCHESTRATION -->
 This repository uses [Loom](https://github.com/rjwalters/loom) for AI-powered development orchestration — see the Loom repository for the full guide (roles, labels, worktrees, configuration). When installed, Loom also writes a locally-substituted copy of that guide to `.loom/CLAUDE.md`.
 
@@ -42,7 +48,7 @@ Work is coordinated through `loom:` labels on issues and pull requests, and the 
 <!-- END LOOM ORCHESTRATION -->
 
 <!-- BEGIN REPO-SKILLS -->
-This repository has [Repo Skills](https://github.com/2AMLogic/repo) v0.27.8 installed —
+This repository has [Repo Skills](https://github.com/2AMLogic/repo) v0.29.20 installed —
 general repository hygiene and environment commands invoked as `/repo:<command>`. Run
 `/repo:help` for the command list, or see `.claude/skills/repo/SKILL.md` for the full
 guide. Hygiene commands apply safe, reversible fixes by default and report each

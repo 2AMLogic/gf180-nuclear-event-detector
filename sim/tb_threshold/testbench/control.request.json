@@ -1,0 +1,78 @@
+{
+  "netlist": "control_fixture.spice",
+  "engine": "ngspice",
+  "analysis_steps": [
+    {
+      "name": "u10_nominal_fine_up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 3e-05 5e-09"
+      },
+      "alter": {
+        "Rset": 100000.0,
+        "Vk": 1.0
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        }
+      ]
+    },
+    {
+      "name": "u10_skewed_fine_up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 3e-05 5e-09"
+      },
+      "alter": {
+        "Rset": 100000.0,
+        "Vk": 0.6666666666666666
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        }
+      ]
+    },
+    {
+      "name": "m1_nominal_fine_up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 0.003 5e-07"
+      },
+      "alter": {
+        "Rset": 1000.0,
+        "Vk": 1.0
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        }
+      ]
+    },
+    {
+      "name": "m1_skewed_fine_up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 0.003 5e-07"
+      },
+      "alter": {
+        "Rset": 1000.0,
+        "Vk": 0.6666666666666666
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
+          "unit": "V"
+        }
+      ]
+    }
+  ]
+}

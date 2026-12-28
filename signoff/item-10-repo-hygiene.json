@@ -58,7 +58,7 @@
         "role": "hygiene",
         "path": "signoff/check.py",
         "passed": true,
-        "content_hash": "sha256:16458855752b5d96989e424fdfc39cdadf6a68d5490794b5044fe53dfdddf303"
+        "content_hash": "sha256:22a80671c925b93e9f112cca848a4d5c04f0d9afa12fe61ff89f6a77818b6764"
       },
       {
         "check": "present",

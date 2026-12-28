@@ -1,0 +1,13 @@
+* tb_threshold cross-check: slow transient triangle of the photocurrent at 10 uA.
+* Records TRIG (comparator) and FLAG (stretcher) crossings for two timing capacitors.
+.include "../../../design/gf180_nuclear_event_detector.spice"
+Vdd vdd 0 5
+Rset rset 0 100k
+Vtest test 0 0
+Ct cset 0 100p
+Rpu vdd flag 10k
+Cl flag 0 10p
+XDUT vdd 0 sense rset test cset flag gf180_nuclear_event_detector
+Iph sense 0 pwl(0 0 20u 0 10.02m 30u 10.03m 30u 20.03m 0 20.04m 0)
+Bntrig ntrig 0 V = v(xdut.trig)/v(vdd)
+Bnflag nflag 0 V = v(flag)/v(vdd)
