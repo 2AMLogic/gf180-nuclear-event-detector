@@ -169,7 +169,9 @@ python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch --max-workers 8
 
 The commands above use the eight workers, 1,200-second unit timeout and
 two-corner negative controls from the original runs. For a correction, append
-`--supersedes 20261216-014222-8d697b7` to each `run` command. A successful
+`--supersedes 20261216-014222-8d697b7` to each `run` command. `--max-units-per-job 8` splits a grid
+into concurrent fleet jobs of at most eight points, which shortens the wait; the
+record then lists every job. A successful
 `selftest` saves `selftest-result.md` in the printed workspace. Use
 `python3 -m sim.harness.selftest_summary <workspace>` to print it for the
 new record's companion. Older workspaces without this validated result

@@ -75,6 +75,10 @@ DEFAULT_CAPACITY_WAIT_S = 600
 #: Per-unit wall-clock budget handed to the worker unless the caller sets one.
 DEFAULT_UNIT_TIMEOUT_S = 300
 
+#: Stated whole-job wall bound of each job of a split grid: the fleet's
+#: default job ceiling. klt refuses a split whose serial bound exceeds it.
+SPLIT_JOB_TIMEOUT_S = 3600
+
 #: ``klt sim`` exit codes that carry the JSON report on stdout: a sweep that
 #: completed (0), one whose declared limit failed (3; a deck list is never
 #: graded, so it does not produce it) and one not to be trusted as a verdict
@@ -208,8 +212,14 @@ def check_provenance(report: dict, pdk: Pdk, *, allow_drift: bool = False,
     worker-observed PDK stamp whose scope is ``executed``, for the harness's
     own variant at the harness's own resolved revision -- the revision the
     local pin preflight already holds to ``sim/toolchain.json``.
+
+    A grid split across jobs (``environment.remote.shards[]``) must satisfy
+    this for every job, and every job must have run the same engine and
+    stamp; ``job_id`` then lists them all.
     """
     remote = _remote(report)
+    if "shards" in remote:
+        return _split_provenance(report, pdk, allow_drift=allow_drift, pins=pins)
     worker = _worker_pdk(report)
     stamp = worker.get("stamp_text")
     problems = []
@@ -261,6 +271,32 @@ def check_provenance(report: dict, pdk: Pdk, *, allow_drift: bool = False,
         "worker_pdk_stamp_text": stamp,
         "remote_elapsed_seconds": remote.get("elapsed_seconds"),
     }
+
+
+def _split_provenance(report: dict, pdk: Pdk, *, allow_drift: bool,
+                      pins: dict | None) -> dict:
+    shards = _remote(report).get("shards")
+    if not isinstance(shards, list) or not shards:
+        raise FleetError("provenance", "split report lists no jobs")
+    jobs = []
+    for shard in shards:
+        remote = shard.get("remote") if isinstance(shard, dict) else None
+        if not remote:
+            raise FleetError("provenance", "a job of the split grid reports no worker facts")
+        # engine_version/engine_host of the merged report are not this job's.
+        one = {"environment": {**report["environment"], "engine_host": None,
+                               "remote": {"job_id": shard.get("job_id"), **remote}}}
+        jobs.append(check_provenance(one, pdk, allow_drift=allow_drift, pins=pins))
+    for key in ("engine_version", "worker_pdk_stamp_sha256", "instance_type"):
+        values = {str(job[key]) for job in jobs}
+        if key != "instance_type" and len(values) != 1:
+            raise FleetError("provenance", f"jobs of the split grid differ in {key}: {values}")
+    merged = dict(jobs[0])
+    for key in ("job_id", "instance_type"):
+        merged[key] = ", ".join(dict.fromkeys(str(job[key]) for job in jobs))
+    elapsed = [j["remote_elapsed_seconds"] for j in jobs if j["remote_elapsed_seconds"]]
+    merged["remote_elapsed_seconds"] = max(elapsed, default=None)
+    return merged
 
 
 def _unit_file(outdir: Path, unit_id: str, filename: str) -> Path:
@@ -340,6 +376,7 @@ def run_grid_fleet(
     extra_subckts=None,
     klt: str = KLT,
     allow_drift: bool = False,
+    max_units_per_job: int | None = None,
 ) -> FleetRun:
     """Run every PVT point as one ``klt sim`` deck-list job on the batch fleet.
 
@@ -392,6 +429,9 @@ def run_grid_fleet(
         "decks": decks,
         "batch": {"capacity_wait_s": capacity_wait_s},
     }
+    if max_units_per_job:
+        request["batch"]["max_units_per_job"] = max_units_per_job
+        request["batch"]["job_timeout_s"] = SPLIT_JOB_TIMEOUT_S
     if max_workers:
         request["options"] = {"max_workers": max_workers}
     request_path.write_text(json.dumps(request, indent=2) + "\n")

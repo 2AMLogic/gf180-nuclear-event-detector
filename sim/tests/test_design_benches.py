@@ -294,6 +294,28 @@ class FleetDeck(unittest.TestCase):
         with self.assertRaises(fleet.FleetError):
             fleet.check_provenance({"environment": {}}, pdk)
 
+    def test_every_job_of_a_split_grid_must_prove_what_it_ran(self):
+        pdk = SimpleNamespace(variant="gf180mcuD", version="open_pdks abc")
+        pins = {"ngspice_min_major": 46, "pdk_version": pdk.version}
+
+        def job(job_id, stamp=pdk.version, engine=47):
+            return {"job_id": job_id, "remote": {"worker_environment": {
+                "simulator": {"version_banner": f"** ngspice-{engine} : Circuit level"},
+                "pdk": {"stamp_text": stamp, "variant": pdk.variant, "stamp_sha256": stamp,
+                        "stamp_scope": "executed", "models_staged": False}}}}
+
+        def check(*shards):
+            report = {"environment": {"remote": {"shards": list(shards)}}}
+            return fleet.check_provenance(report, pdk, pins=pins)
+
+        self.assertEqual(check(job("a"), job("b"))["job_id"], "a, b")
+        for bad in (job("b", stamp="open_pdks zz"), job("b", engine=48),
+                    {"job_id": "b", "state": "lost"}):
+            with self.assertRaises(fleet.FleetError):
+                check(job("a"), bad)
+        with self.assertRaises(fleet.FleetError):
+            check()
+
     def test_successful_unit_requires_its_deck_digest(self):
         with tempfile.TemporaryDirectory() as tmp:
             _, tb, pdk, point = self._deck(Path(tmp))

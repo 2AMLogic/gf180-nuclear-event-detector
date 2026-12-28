@@ -68,6 +68,7 @@ import hashlib
 import importlib.util
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import HARNESS_VERSION, selftest_summary
@@ -301,6 +302,7 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
             tb, pdk, points, workdir, log_dir=log_dir, deck_prefix=deck_prefix,
             timeout_s=args.unit_timeout, capacity_wait_s=args.capacity_wait,
             max_workers=args.max_workers, allow_drift=args.allow_toolchain_drift,
+            max_units_per_job=getattr(args, "max_units_per_job", None),
         )
     except FleetError as exc:
         return None, exc
@@ -649,10 +651,13 @@ def cmd_selftest(args: argparse.Namespace) -> int:
             )
         return run_grid(tb, pdk, grid_points, workdir / name, jobs=args.jobs), None
 
-    normal_results, normal_fleet = _grid(normal_points, "normal")
+    # The two grids are independent; on the fleet they are submitted together.
+    with ThreadPoolExecutor(2 if args.backend == "batch" else 1) as pool:
+        (normal_results, normal_fleet), (sabotaged_results, sabotaged_fleet) = pool.map(
+            _grid, (normal_points, sabotaged_points), ("normal", "sabotaged")
+        )
     if normal_results is None:
         return _fleet_failure(normal_fleet)
-    sabotaged_results, sabotaged_fleet = _grid(sabotaged_points, "sabotaged")
     if sabotaged_results is None:
         return _fleet_failure(sabotaged_fleet)
 
@@ -820,6 +825,9 @@ def _backend_arguments(sub: argparse.ArgumentParser) -> None:
     sub.add_argument("--capacity-wait", type=_int_at_least(0), default=600,
                      help="batch only: how long a launch refused for fleet capacity is "
                           "retried with backoff (s), the operator rule for every submit")
+    sub.add_argument("--max-units-per-job", type=_int_at_least(1), default=None,
+                     help="batch only: split the grid into concurrent fleet jobs of at "
+                          "most this many points")
     sub.add_argument("--max-workers", type=_int_at_least(1), default=None,
                      help="batch only: worker-pool size to request; the worker clamps it "
                           "to its own bound and the report records the pool that ran")
