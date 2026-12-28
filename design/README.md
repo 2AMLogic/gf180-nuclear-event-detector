@@ -144,9 +144,10 @@ until `V_ref` exists, so the latch comes out of a power-up reset (`Q` low,
 
 ## Status of this capture
 
-This is the first capture of the design. **No ratified row is verified by
-it.** Nothing under `design/` is evidence: the benches that grade the rows do
-not exist yet (#58 brings `tb_sense_bias` and `tb_standby`; the rest follow).
+This is the first capture of the design. For rows 1, 7 and 8,
+`sim/tb_sense_bias` and `sim/tb_standby` grade the detector. Their December 16
+records describe the earlier pulse window and standby sweep. Issue #58 tracks
+the full-grid measurements and negative controls for the corrected benches.
 The design is expected to iterate against those records, and a miss found by
 a bench is recorded and handled through its row's fallback path, never by
 editing the spec.

@@ -76,7 +76,6 @@ PDK needed). Under the hood the CLI is the generic harness:
   `records/20261225-222447-d23ae45/` passes: global and local variation each
   act, and the resistor has no local term. The tests grade that record,
   negative controls included.
-
 - `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
@@ -85,6 +84,157 @@ PDK needed). Under the hood the CLI is the generic harness:
   and row 2 is unmeasured** (the batch fleet refused the launches with
   `batch_no_capacity`, issue #74). `corners/20261225-105021-ae8cb1a/` holds only
   the control and the one-corner cross-check, which are not grid evidence.
+
+The standby and sensing-bias benches use a generated manifest and SPICE fragment.
+Their December 16 records grade the archived versions. Issue #58 tracks the
+two corrected 45-point grids and their two-corner selftests.
+
+- `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
+  current at 23 `R_set` settings. The bench checks settling over its final
+  50 µs and grades the budget at settled settings with FLAG released. It
+  refines the original sweep near the smallest margin and a bias transition.
+  Every interval between samples is unverified.
+- `tb_sense_bias/` — row 1 (record 0001): the junction's quiescent reverse
+  bias and capacitance, and the modelled photocurrent pulse (three peaks of
+  the threshold range, both ends of the rise and decay ranges) measured at
+  the mirror input, with the comparator-input response.
+
+## Design benches are generated, and embed the detector
+
+The harness refuses `.include` in a bench fragment (it owns every include),
+so a design bench cannot pull in `design/gf180_nuclear_event_detector.spice`.
+Each bench's `generate.py` embeds that derived subcircuit verbatim in its
+fragment, followed by the bench's own stimulus, fixture and ammeters, and
+writes the manifest beside it:
+
+```bash
+python3 sim/tb_standby/generate.py            # rewrite tb.json and the fragment
+python3 sim/tb_sense_bias/generate.py --check # exit 0 if current, 1 if stale
+```
+
+`--check` re-derives both files from the committed detector netlist and
+compares byte for byte (`sim/tests/test_design_benches.py` pins it, no
+simulator needed), so both benches consume one source, and a schematic edit
+that is re-derived without regenerating the benches fails CI. The fragment's
+header carries the detector file's SHA-256; the harness freezes the fragment
+into each record's bundle and snapshots it, so a record names the subcircuit
+it ran.
+
+Each bench may also carry a `summarize.py`: a `summarize(record, results,
+tb)` hook whose Markdown lines the CLI appends to the record's Evidence
+section, computed from the same results the verdict was read from (the
+per-point margin and pulse tables). Its own SHA-256 is recorded beside them.
+
+## Where the grid runs
+
+`run` and `selftest` take `--backend local|batch`. `local` (the default, and
+what `smoke.sh` and CI use) runs one `ngspice -b` per point in process.
+`batch` (`sim/harness/fleet.py`) composes the same decks and submits the
+whole grid as one `klt sim` deck-list job on the SPICE batch fleet, then
+judges each returned unit by the same rule as a local point:
+
+```bash
+python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
+```
+
+Only the targets the worker must resolve itself are made portable -- the PDK
+`.include`/`.lib` lines become `$PDK_ROOT/<variant>/...` and the frozen
+fragment's path becomes `frozen/<name>`; anything else is refused before
+upload, and the report's per-unit deck digest is checked against the retained
+deck. A record from a fleet run names the job, the instance, the worker's
+engine and its PDK stamp. The stamp must cover the executed models and match
+the locally resolved PDK revision. Both batch commands check the worker's
+engine against the ngspice pin. An explicit drift override records the
+version discrepancy. `klt sim`'s own `--require-pdk-match`
+is not used, because a deck-list unit that includes a file of its own is
+reported not comparable under it. `--capacity-wait` (default 600 s) bounds a
+launch refused for capacity; a refusal is transient (exit 4) and never falls
+back to a local grid. The request as submitted, `klt`'s report and
+transcript, and each unit's completion record are kept beside the points'
+logs (`fleet-request.json`, `fleet/`). The report must contain exactly one
+unit per submitted deck. A batch selftest stores its completion records in
+`fleet/normal-units/` and `fleet/sabotaged-units/`.
+
+## Replay the design benches
+
+From the repository root with the pinned ngspice and PDK (`sim/toolchain.json`,
+`sim/pdk.json`):
+
+```bash
+python3 sim/tb_standby/generate.py --check && python3 sim/tb_sense_bias/generate.py --check
+python3 -m sim.harness.cli selftest sim/tb_standby --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch --max-workers 8 --unit-timeout 1200
+```
+
+The commands above use the eight workers, 1,200-second unit timeout and
+two-corner negative controls from the original runs. For a correction, append
+`--supersedes 20261216-014222-8d697b7` to each `run` command. `--max-units-per-job 8` splits a grid
+into concurrent fleet jobs of at most eight points, which shortens the wait; the
+record then lists every job. A successful
+`selftest` saves `selftest-result.md` in the printed workspace. Use
+`python3 -m sim.harness.selftest_summary <workspace>` to print it for the
+new record's companion. Older workspaces without this validated result
+require collection or a fresh selftest.
+
+`run` mints a new append-only record under `<bench>/records/` and exits with
+the record's verdict (0 for `pass` or `characterized`, 1 for `fail` or
+`error`): a failing record is evidence and is committed as such. A record is
+never edited; a rerun after a design change mints a new one with
+`--supersedes <prior record id>`. On a host that is meant to simulate, drop
+`--backend batch` to run the same decks locally.
+
+### Collecting jobs in a later session
+
+On a batch submit host, set `bench` to either design bench. These two commands
+return after launch. Each prints its scratch workspace and job IDs. Keep each
+workspace on persistent storage, including its `frozen/` and `fleet/` trees.
+`--workdir DIR` selects the parent directory.
+
+```bash
+bench=sim/tb_standby
+batch=(--backend batch --max-workers 8 --unit-timeout 1200 --max-units-per-job 8)
+python3 -m sim.harness.cli run "$bench" "${batch[@]}" --submit-only
+python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff --submit-only
+```
+
+In the collection session, repeat the bench and batch options. Set
+`grid_workspace` and `selftest_workspace` to the two paths printed at
+submission. The grid command writes the superseding record. The selftest
+command grades both its normal and sabotaged jobs and prints a **new**
+workspace containing the validated `selftest-result.md`.
+
+```bash
+python3 -m sim.harness.cli run "$bench" "${batch[@]}" --attach-from "$grid_workspace" \
+  --supersedes 20261216-014222-8d697b7
+python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff \
+  --attach-from "$selftest_workspace"
+```
+
+Collection uses KLT's `--attach` and starts zero jobs. It checks the original
+frozen manifest, fragment and request, then verifies each worker's deck and
+included-fragment digests. The normal worker PDK and engine checks still apply.
+A previous blocking run can be collected from its `corners/<record-id>/` bundle
+(run) or scratch workspace (selftest) if its job receipt or shard map survives.
+An unfinished shard prevents a record. The KLT transcript in `fleet/` and the
+original shard map identify launches that still need attention.
+
+For an interrupted **split detached submission**, repeat KLT's submission
+against the original request and output directory to launch the remaining
+eligible shards. Run this example from the submission workspace.
+
+```bash
+klt sim fleet-request.json --backend batch --format json --submit-only \
+  --wait-for-capacity 600 -o fleet/out
+```
+
+For a selftest use the corresponding `normal-fleet-request.json` with
+`fleet/normal-out`, or `sabotaged-fleet-request.json` with `fleet/sabotaged-out`.
+The split request specifies a 3,600 s wall-time budget per job. KLT uses
+that explicit budget even when the sum of the concurrent units' timeouts
+is larger.
 
 ## Replaying `tb_threshold`
 
