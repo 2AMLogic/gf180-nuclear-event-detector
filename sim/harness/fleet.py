@@ -201,7 +201,45 @@ def _remote(report: dict) -> dict:
 
 
 def _worker_pdk(report: dict) -> dict:
-    return _remote(report).get("worker_environment", {}).get("pdk") or {}
+    return (_remote(report).get("worker_environment") or {}).get("pdk") or {}
+
+
+def _check_capacity(report: dict) -> None:
+    """A split grid with a job refused for capacity is a capacity refusal,
+    even when other jobs ran: name which ran and which were refused."""
+    rows = report.get("units")
+    refused = {
+        row.get("id") for row in (rows if isinstance(rows, list) else [])
+        if isinstance(row, dict) and any(
+            d.get("code") == "batch_no_capacity" for d in row.get("diagnostics") or []
+        )
+    }
+    if not refused:
+        return
+    ran, not_run = [], []
+    for shard in _remote(report).get("shards") or []:
+        label = f"shard {shard.get('index')} (job {shard.get('job_id')})"
+        (not_run if refused.intersection(shard.get("unit_ids") or []) else ran).append(label)
+    raise FleetError(
+        "batch_no_capacity",
+        f"{len(refused)} unit(s) refused for fleet capacity; refused: "
+        f"{', '.join(not_run) or 'the job'}; ran: {', '.join(ran) or 'none'}",
+    )
+
+
+def _job_failures(report: dict, units: dict[str, dict]) -> set[str]:
+    """Unit ids whose job failed although the unit itself may read ``pass`` (a
+    worker can be killed after its last unit record, before its job report)."""
+    failed: set[str] = set()
+    for shard in _remote(report).get("shards") or []:
+        if shard.get("state") == "failed":
+            failed.update(shard.get("unit_ids") or units)
+    # An errored report that no unit or shard accounts for taints every unit.
+    if not failed and report.get("status") == "error" and all(
+        unit.get("status") == "pass" for unit in units.values()
+    ):
+        failed.update(units)
+    return failed
 
 
 def check_provenance(report: dict, pdk: Pdk, *, allow_drift: bool = False,
@@ -468,10 +506,12 @@ def run_grid_fleet(
     if report.get("mode") != "decks":
         raise FleetError("no_report", f"not a deck-list report: {report.get('mode')!r}")
 
+    _check_capacity(report)
     provenance = check_provenance(report, pdk, allow_drift=allow_drift)
     provenance["capacity_wait_s"] = capacity_wait_s
 
     units = _reported_units(report, set(deck_texts))
+    job_failed = _job_failures(report, units)
     log_dir.mkdir(parents=True, exist_ok=True)
     results: list[PointResult] = []
     for point in points:
@@ -510,6 +550,10 @@ def run_grid_fleet(
             result.message = f"klt sim unit {unit.get('status')}: {diagnostics}"
         elif diagnostics and result.message:
             result.message += f"; klt sim: {diagnostics}"
+        # Measurements stay on the result for diagnosis; the status does not pass.
+        if point.corner_id in job_failed and result.status == "ok":
+            result.status = "failed"
+            result.message = "the fleet job that ran this unit failed"
         results.append(result)
     _keep_unit_records(outdir, fleet_dir / f"{deck_prefix}units", list(units))
     return FleetRun(

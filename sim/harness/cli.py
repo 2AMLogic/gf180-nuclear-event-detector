@@ -316,9 +316,9 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
 
 def _fleet_failure(exc: FleetError) -> int:
     if exc.code == "batch_no_capacity":
-        print("error: the batch fleet refused the launch for capacity after the "
-              "wait budget (batch_no_capacity); nothing was simulated. Transient: "
-              "resubmit later, or raise --capacity-wait.", file=sys.stderr)
+        print("error: the batch fleet refused a launch for capacity after the "
+              "wait budget (batch_no_capacity); no result was recorded. Transient: "
+              f"resubmit later, or raise --capacity-wait. {exc}", file=sys.stderr)
         return EXIT_FLEET_CAPACITY
     print(f"error: the grid did not run on the batch fleet ({exc.code}): {exc}",
           file=sys.stderr)

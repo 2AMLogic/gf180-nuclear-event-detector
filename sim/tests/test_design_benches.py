@@ -9,6 +9,7 @@ fleet executor rewrites exactly the targets it claims to.
 from __future__ import annotations
 
 import importlib.util
+import hashlib
 import io
 import json
 import shutil
@@ -325,6 +326,48 @@ class FleetDeck(unittest.TestCase):
                     mock.patch.object(fleet.subprocess, "run", return_value=proc), \
                     self.assertRaisesRegex(fleet.FleetError, "missing deck_sha256"):
                 fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
+
+    def _collect_split(self, tmp: Path, shard_state: str, diagnostics: list):
+        """Run a one-point grid whose report says a second job went wrong."""
+        deck, tb, pdk, point = self._deck(tmp)
+        digest = hashlib.sha256(fleet.portable_deck(
+            deck, tb, pdk, "frozen/tb.spice", len(point.corner.sections)).encode()).hexdigest()
+        report = {
+            "mode": "decks", "status": "error",
+            "units": [{"id": point.corner_id, "status": "error" if diagnostics else "pass",
+                       "deck_sha256": digest, "diagnostics": diagnostics}],
+            "environment": {"remote": {"shards": [
+                {"index": 0, "job_id": "ran", "state": "collected", "unit_ids": ["other"],
+                 "remote": {"worker_environment": {}}},
+                {"index": 1, "job_id": "bad", "state": shard_state,
+                 "unit_ids": [point.corner_id], "remote": {"worker_environment": None}},
+            ]}},
+        }
+        proc = subprocess.CompletedProcess([], 4, json.dumps(report), "")
+        return tb, pdk, point, proc
+
+    def test_a_failed_job_fails_its_points_even_when_their_units_passed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tb, pdk, point, proc = self._collect_split(Path(tmp), "failed", [])
+            ok = PointResult
+            with mock.patch.object(fleet, "check_provenance", return_value={}), \
+                    mock.patch.object(fleet, "_unit_output", return_value=""), \
+                    mock.patch.object(fleet, "classify_output", return_value=mock.Mock(
+                        spec=ok, status="ok", message="")), \
+                    mock.patch.object(fleet.subprocess, "run", return_value=proc):
+                run = fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
+            self.assertEqual(run.results[0].status, "failed")
+            self.assertIn("job", run.results[0].message)
+
+    def test_a_job_refused_for_capacity_is_a_capacity_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tb, pdk, point, proc = self._collect_split(
+                Path(tmp), "held", [{"code": "batch_no_capacity", "message": "full"}])
+            with mock.patch.object(fleet.subprocess, "run", return_value=proc), \
+                    self.assertRaises(fleet.FleetError) as caught:
+                fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
+            self.assertEqual(caught.exception.code, "batch_no_capacity")
+            self.assertRegex(str(caught.exception), r"refused: shard 1 .*ran: shard 0")
 
     def test_ambiguous_or_incomplete_unit_lists_are_refused_before_grading(self):
         with tempfile.TemporaryDirectory() as tmp:
