@@ -86,8 +86,11 @@ PDK needed). Under the hood the CLI is the generic harness:
   the control and the one-corner cross-check, which are not grid evidence.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
-Their December 16 records grade the archived versions. Issue #58 tracks the
-two corrected 45-point grids and their two-corner selftests.
+Records `20261228-133613-631d066` (`tb_standby`) and `20261228-123012-631d066`
+(`tb_sense_bias`) grade the committed benches over the full grid, each with a
+`-selftest.md` companion, and supersede the December 16 record
+`20261216-014222-8d697b7`, which graded the archived versions and stays as
+evidence. Both new records fail; their tables name where.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -134,7 +137,7 @@ whole grid as one `klt sim` deck-list job on the SPICE batch fleet, then
 judges each returned unit by the same rule as a local point:
 
 ```bash
-python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --unit-timeout 3400
 python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
 ```
 
@@ -163,18 +166,23 @@ From the repository root with the pinned ngspice and PDK (`sim/toolchain.json`,
 
 ```bash
 python3 sim/tb_standby/generate.py --check && python3 sim/tb_sense_bias/generate.py --check
-python3 -m sim.harness.cli selftest sim/tb_standby --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
-python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200
-python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --unit-timeout 1200
-python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch --max-workers 8 --unit-timeout 1200
+python3 -m sim.harness.cli selftest sim/tb_standby --backend batch --corners tt,ff --max-workers 8 --unit-timeout 3400 --max-units-per-job 8
+python3 -m sim.harness.cli selftest sim/tb_sense_bias --backend batch --corners tt,ff --max-workers 8 --unit-timeout 1200 --max-units-per-job 8
+python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --unit-timeout 3400 --max-units-per-job 8
+python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch --max-workers 8 --unit-timeout 1200 --max-units-per-job 8
 ```
 
-The commands above use the eight workers, 1,200-second unit timeout and
-two-corner negative controls from the original runs. For a correction, append
-`--supersedes 20261216-014222-8d697b7` to each `run` command. `--max-units-per-job 8` splits a grid
-into concurrent fleet jobs of at most eight points, which shortens the wait; the
-record then lists every job. A successful
-`selftest` saves `selftest-result.md` in the printed workspace. Use
+These are the options the two records ran with (submitted with `--submit-only`
+and collected with `--attach-from`, see below): eight workers, two-corner
+negative controls, and `--max-units-per-job 8`, which splits a grid into
+concurrent fleet jobs of at most eight points under the fleet's 3,600 s job
+ceiling; the record then lists every job. The unit timeout is per bench.
+`tb_sense_bias` fits 1,200 s (slowest point 433 s). The corrected `tb_standby`
+does not: ten of its 45 points ran past 1,200 s (two at 4.50 V, three at
+5.00 V, five at 5.50 V) and the slowest (`fs_125c_5.50v`) took 2,224 s, so it
+needs the 3,400 s timeout shown. For a correction, append
+`--supersedes <id of the record being replaced>` to each `run` command. A
+successful `selftest` saves `selftest-result.md` in the printed workspace. Use
 `python3 -m sim.harness.selftest_summary <workspace>` to print it for the
 new record's companion. Older workspaces without this validated result
 require collection or a fresh selftest.
@@ -195,7 +203,7 @@ workspace on persistent storage, including its `frozen/` and `fleet/` trees.
 
 ```bash
 bench=sim/tb_standby
-batch=(--backend batch --max-workers 8 --unit-timeout 1200 --max-units-per-job 8)
+batch=(--backend batch --max-workers 8 --unit-timeout 3400 --max-units-per-job 8)  # 1200 for tb_sense_bias
 python3 -m sim.harness.cli run "$bench" "${batch[@]}" --submit-only
 python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff --submit-only
 ```
@@ -207,8 +215,10 @@ command grades both its normal and sabotaged jobs and prints a **new**
 workspace containing the validated `selftest-result.md`.
 
 ```bash
+# the record being replaced; for tb_sense_bias: 20261228-123012-631d066
+prior_record=20261228-133613-631d066
 python3 -m sim.harness.cli run "$bench" "${batch[@]}" --attach-from "$grid_workspace" \
-  --supersedes 20261216-014222-8d697b7
+  --supersedes "$prior_record"
 python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff \
   --attach-from "$selftest_workspace"
 ```
@@ -235,6 +245,15 @@ For a selftest use the corresponding `normal-fleet-request.json` with
 The split request specifies a 3,600 s wall-time budget per job. KLT uses
 that explicit budget even when the sum of the concurrent units' timeouts
 is larger.
+
+That resubmission launches only shards that were never launched. A shard
+whose Spot instance was reclaimed mid-run (`klt sim --job-status <job id>`
+reads `interrupted`) is not relaunched by it, `klt sim --resume` refuses the
+retained shard map of these decks because they load worker-resolved `.lib`
+sections, and the fleet's own reconcile did not relaunch two such shards
+within 50 minutes while the records above were taken. When that happens,
+submit the grid again with `--submit-only` and collect the new workspace; an
+unfinished shard in the old one prevents its record.
 
 ## Replaying `tb_threshold`
 
