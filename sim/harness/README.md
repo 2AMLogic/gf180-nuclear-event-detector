@@ -61,6 +61,12 @@ same decks, submits them as one `klt sim` deck-list job and checks the
 worker's PDK stamp against the pinned revision) and the per-experiment
 `summarize.py` hook. See `sim/README.md`, "Where the grid runs".
 
+Batch collection checks supplied worker digests against the raw stdout and
+stderr bytes before parsing measurements. The run record and selftest
+summary identify any collected streams that lacked a worker digest, as in
+the December 16 format. Failed, timed-out and cancelled jobs fail their
+affected points even when a worker report is recovered with measurements.
+
 **Modified for this PDK — the one sanctioned edit, grown to cover every
 family.** `corners.py` keeps the generic corner *names* `tt`/`ff`/`ss`/`fs`/
 `sf`, but each corner is now a bundle of one `.lib` section per device

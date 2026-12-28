@@ -21,7 +21,9 @@ What is and is not the harness's after a fleet run:
   frozen copy itself. Any other difference, or any absolute target left
   behind, is refused before upload. The retained deck is byte-identical to
   the one the worker ran: the report's per-unit ``deck_sha256`` is checked
-  against it.
+  against it. Supplied worker stream digests are checked against the raw
+  bytes before parsing. Legacy output without digests is identified in the
+  evidence.
 - Evidence is what the worker says it ran. The report's worker-observed PDK
   stamp must equal the PDK revision the harness resolved locally (itself
   held to ``sim/toolchain.json`` by the caller's pin preflight), and its
@@ -95,6 +97,9 @@ FLEET_DIRNAME = "fleet"
 #: the points' logs; removed afterwards.
 COLLECT_DIRNAME = "out"
 
+# Terminal states from KLT's batch contract that invalidate a job's verdict.
+_FAILED_JOB_STATES = ("failed", "timeout", "cancelled")
+
 _ENGINE_RE = re.compile(r"ngspice-(\d+)\s*:\s*(.+)")
 
 
@@ -105,9 +110,9 @@ class FleetError(RuntimeError):
     nothing was computed), ``no_report`` (klt exited without a report),
     ``deck`` (a composed deck could not be made portable, or the worker ran
     another deck), ``units`` (the unit list or collected files do not match
-    the submitted grid) or ``provenance`` (the worker's PDK could not be
-    established). ``envelope`` is klt's parsed exit-1 error document when
-    there is one.
+    the submitted grid) or ``provenance`` (the worker's PDK or collected
+    evidence could not be verified). ``envelope`` is klt's parsed exit-1
+    error document when there is one.
     """
 
     def __init__(self, code: str, message: str, envelope: dict | None = None):
@@ -229,21 +234,30 @@ def _check_capacity(report: dict) -> None:
 
 
 def _job_failures(report: dict, units: dict[str, dict]) -> dict[str, str]:
-    """Explain which otherwise successful units their job invalidated.
+    """Keep the terminal job result even if a passing worker report was recovered.
 
-    One failed unit can explain a report-level error. Other successful units
-    keep their measurements and status unless a shard failure implicates them.
-    With no attributable unit or shard, the report error covers the whole grid.
+    For split grids, a collected shard can still have failed on the worker.
+    One failed unit or shard can explain a generic report-level error; without
+    an attributable source, that error covers the whole grid.
     """
+    remote = _remote(report)
+    state = remote.get("state")
+    if state in _FAILED_JOB_STATES:
+        return dict.fromkeys(units, f"fleet job {remote.get('job_id')} finished with state {state!r}")
+
     failed = {}
-    for shard in _remote(report).get("shards") or []:
-        if shard.get("state") == "failed":
-            job = shard.get("job_id") or shard.get("index")
-            ids = shard.get("unit_ids")
-            if not ids:
-                return dict.fromkeys(units, f"failed fleet job {job} listed no unit IDs; "
-                                     "the affected points cannot be isolated")
-            failed.update(dict.fromkeys(ids, f"the fleet job {job} that ran this unit failed"))
+    for shard in remote.get("shards") or []:
+        state = (shard.get("remote") or {}).get("state")
+        if state not in _FAILED_JOB_STATES:
+            state = shard.get("state")
+        if state not in _FAILED_JOB_STATES:
+            continue
+        job = shard.get("job_id") or shard.get("index")
+        ids = shard.get("unit_ids")
+        if not ids:
+            return dict.fromkeys(units, f"fleet job {job} listed no unit IDs; "
+                                 f"the affected points for state {state!r} cannot be isolated")
+        failed.update(dict.fromkeys(ids, f"fleet job {job} finished with state {state!r}"))
     if not failed and report.get("status") == "error" and all(
         unit.get("status") == "pass" for unit in units.values()
     ):
@@ -358,23 +372,38 @@ def _unit_file(outdir: Path, unit_id: str, filename: str) -> Path:
     return expected
 
 
-def _unit_output(outdir: Path, unit: dict) -> str:
-    """Read the validated unit's klt streams, stdout then stderr."""
+def _unit_output(outdir: Path, unit: dict, completion: dict) -> tuple[str, int]:
+    """Read and verify the worker streams, returning text and an unhashed-stream count."""
     unit_id = unit["id"]
-    paths = []
+    streams = []
+    unhashed = 0
     for key in ("stdout", "stderr"):
         rel = unit.get(key)
-        if rel is None and unit.get("status") != "pass":
+        digest_key = f"{key}_sha256"
+        digests = [digest for digest in (unit.get(digest_key), completion.get(digest_key)) if digest is not None]
+        required = unit.get("status") == "pass" or bool(digests)
+        if rel is None and not required:
             continue
         filename = f"{key}.bin"
         if rel != f"{unit_id}/{filename}":
             raise FleetError("units", f"unit {unit_id}: expected {key} at {unit_id}/{filename}")
         path = _unit_file(outdir, unit_id, filename)
-        if path.is_file():
-            paths.append(path)
-        elif unit.get("status") == "pass":
-            raise FleetError("units", f"unit {unit_id}: missing collected {filename}")
-    return "\n".join(path.read_bytes().decode("utf-8", errors="replace") for path in paths)
+        if not path.is_file():
+            if required:
+                raise FleetError("units", f"unit {unit_id}: missing collected {filename}")
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            raise FleetError("units", f"unit {unit_id}: cannot read collected {filename}: {exc}") from exc
+        if digests:
+            digest = _sha256(data)
+            if any(expected != digest for expected in digests):
+                raise FleetError("provenance", f"unit {unit_id}: collected {key} sha256 does not match the worker")
+        else:
+            unhashed += 1
+        streams.append(data.decode("utf-8", errors="replace"))
+    return "\n".join(streams), unhashed
 
 
 def _keep_unit_records(outdir: Path, kept: Path, ids: list[str], saved_map: Path) -> None:
@@ -487,17 +516,19 @@ def _attach_target(source: Path, root: Path, request_path: Path, tb: Testbench,
 
 
 def _verify_attached_unit(outdir: Path, unit_id: str, digest: str,
-                          fragment_ref: str, fragment_hash: str) -> None:
-    """The deck digest only covers the include *path*. Bind its executed bytes too."""
+                          fragment_ref: str, fragment_hash: str) -> dict:
+    """Bind the executed fragment bytes and return the worker's recorded result."""
     path = _unit_file(outdir, unit_id, "unit.json")
     try:
         record = json.loads(path.read_bytes())
         key = record["key"]
-        if (record["result"]["id"] != unit_id or key["deck_sha256"] != digest
+        result = record["result"]
+        if (result["id"] != unit_id or key["deck_sha256"] != digest
                 or key["includes"] != {fragment_ref: fragment_hash} or key["inputs"] != {}):
             raise ValueError("unit, deck or included fragment differs")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise FleetError("provenance", f"cannot verify attached unit {unit_id}: {exc}") from exc
+    return result
 
 
 def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None) -> tuple[dict, str]:
@@ -650,6 +681,7 @@ def run_grid_fleet(
     log_dir.mkdir(parents=True, exist_ok=True)
     results: list[PointResult] = []
     fragment_hash = tb.netlist_sha256
+    unhashed_streams = 0
     for point in points:
         deck_text = deck_texts[point.corner_id]
         kept_deck = log_dir / f"{point.corner_id}.spice"
@@ -668,10 +700,12 @@ def run_grid_fleet(
                 f"{unit['deck_sha256']}, the harness composed "
                 f"{expected_digest}",
             )
+        completion = {}
         if attach_from is not None:
-            _verify_attached_unit(outdir, point.corner_id, expected_digest,
-                                  fragment_ref, fragment_hash)
-        output = _unit_output(outdir, unit)
+            completion = _verify_attached_unit(outdir, point.corner_id, expected_digest,
+                                               fragment_ref, fragment_hash)
+        output, unhashed = _unit_output(outdir, unit, completion)
+        unhashed_streams += unhashed
         if unit.get("timed_out"):
             output += f"\nTIMEOUT after {timeout_s}s on the fleet worker\n"
         log_path.write_text(output)
@@ -696,6 +730,7 @@ def run_grid_fleet(
                 result.status = "failed"
             result.message = "; ".join(filter(None, [result.message, job_failed[point.corner_id]]))
         results.append(result)
+    provenance["unhashed_streams"] = unhashed_streams
     _keep_unit_records(outdir, fleet_dir / f"{deck_prefix}units", list(units),
                        fleet_dir / f"{deck_prefix}attach" / "batch-shards.json")
     return FleetRun(
@@ -731,6 +766,8 @@ def fleet_lines(run: FleetRun, base: Path) -> list[str]:
     if p.get("collection") == "attached":
         lines.append("- **Collection**: attached to previously submitted jobs. The record start time, "
                      "wall time and Git revision describe collection and grading.")
+    if p.get("unhashed_streams"):
+        lines.append(f"- **Worker stream digests**: {p['unhashed_streams']} collected streams had no worker digest.")
     if run.report_path is not None:
         lines.append(
             f"- **Fleet report**: `{ref(run.report_path)}` -- every unit's deck sha256, "

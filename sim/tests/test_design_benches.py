@@ -351,13 +351,59 @@ class FleetDeck(unittest.TestCase):
             tb, pdk, point, proc = self._collect_split(Path(tmp), "failed", [])
             ok = PointResult
             with mock.patch.object(fleet, "check_provenance", return_value={}), \
-                    mock.patch.object(fleet, "_unit_output", return_value=""), \
+                    mock.patch.object(fleet, "_unit_output", return_value=("", 0)), \
                     mock.patch.object(fleet, "classify_output", return_value=mock.Mock(
                         spec=ok, status="ok", message="")), \
                     mock.patch.object(fleet.subprocess, "run", return_value=proc):
                 run = fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
             self.assertEqual(run.results[0].status, "failed")
             self.assertIn("job", run.results[0].message)
+
+    def test_recovered_job_state_changes_the_record_verdict(self):
+        for location, state in (("job", "timeout"), ("job", "failed"), ("job", "cancelled"),
+                                ("shard", "timeout"), ("shard", "failed"), ("job", "done")):
+            with self.subTest(location=location, state=state), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                _, tb, pdk, point = self._deck(root)
+                pdk.provenance = lambda: {}
+
+                def collect(argv, *, unit_id=point.corner_id, root=root, location=location, state=state, **kwargs):
+                    unit_dir = Path(argv[argv.index("-o") + 1]) / unit_id
+                    unit_dir.mkdir(parents=True)
+                    for stream, content in (("stdout", b"m_a = 2\n"), ("stderr", b"")):
+                        (unit_dir / f"{stream}.bin").write_bytes(content)
+                    digest = hashlib.sha256((root / f"{unit_id}.spice").read_bytes()).hexdigest()
+                    unit = {"id": unit_id, "status": "pass", "exit_code": 0, "deck_sha256": digest,
+                            "stdout": f"{unit_id}/stdout.bin", "stderr": f"{unit_id}/stderr.bin"}
+                    remote = {"job_id": "recovered", "state": state}
+                    if location == "shard":
+                        remote = {"shards": [{"job_id": "recovered", "state": "collected",
+                                              "unit_ids": [unit_id], "remote": remote}]}
+                    data = {"mode": "decks", "status": "pass", "units": [unit],
+                            "environment": {"remote": remote}}
+                    Path(argv[argv.index("--report-out") + 1]).write_text(json.dumps(data))
+                    return subprocess.CompletedProcess(argv, 124 if state == "timeout" else 0, "", "")
+
+                with mock.patch.object(fleet, "check_provenance", return_value={}), \
+                        mock.patch.object(fleet.subprocess, "run", side_effect=collect):
+                    run = fleet.run_grid_fleet(tb, pdk, [point], root)
+                record = report.build_record(tb, pdk, [point], run.results, "ngspice-47",
+                                             root, "test", "", 0.0, git={}, allow_unswept_axes=True)
+                self.assertEqual(record["status"], "pass" if state == "done" else "error")
+                self.assertEqual(run.results[0].measurements, {"a": 2})
+                self.assertEqual(run.provenance["unhashed_streams"], 2)
+                if state != "done":
+                    self.assertIn(state, run.results[0].message)
+
+    def test_a_nested_job_failure_only_invalidates_its_own_shard(self):
+        units = {"a": {"status": "pass"}, "b": {"status": "pass"}}
+        report = {"status": "error", "environment": {"remote": {"shards": [
+            {"job_id": "ok", "state": "collected", "unit_ids": ["a"], "remote": {"state": "done"}},
+            {"job_id": "late", "state": "collected", "unit_ids": ["b"], "remote": {"state": "timeout"}},
+        ]}}}
+        reasons = fleet._job_failures(report, units)
+        self.assertEqual(set(reasons), {"b"})
+        self.assertIn("late", reasons["b"])
 
     def test_failure_with_unknown_units_explains_why_every_point_failed(self):
         units = {"a": {"status": "pass"}, "b": {"status": "pass"}}
@@ -406,13 +452,16 @@ class FleetDeck(unittest.TestCase):
             (outdir / "tt").mkdir()
             (outdir / "tt/stdout.bin").write_bytes(b"measurement")
             (outdir / "tt/stderr.bin").write_bytes(b"diagnostic")
-            self.assertEqual(fleet._unit_output(outdir, unit), "measurement\ndiagnostic")
+            self.assertEqual(fleet._unit_output(outdir, unit, {}), ("measurement\ndiagnostic", 2))
             for stream in ("stdout", "stderr"):
                 with self.subTest(stream=stream), self.assertRaisesRegex(fleet.FleetError, f"expected {stream}"):
-                    fleet._unit_output(outdir, {**unit, stream: f"ff/{stream}.bin"})
+                    fleet._unit_output(outdir, {**unit, stream: f"ff/{stream}.bin"}, {})
             (outdir / "tt/stderr.bin").unlink()
             with self.assertRaisesRegex(fleet.FleetError, "missing collected stderr"):
-                fleet._unit_output(outdir, unit)
+                fleet._unit_output(outdir, unit, {})
+            with self.assertRaisesRegex(fleet.FleetError, "missing collected stderr"):
+                fleet._unit_output(outdir, {**unit, "status": "error"},
+                                   {"stderr_sha256": hashlib.sha256(b"diagnostic").hexdigest()})
 
     def test_unit_files_must_resolve_to_their_own_collection(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -476,7 +525,9 @@ class FleetDeck(unittest.TestCase):
                 unit_dir.mkdir(parents=True)
                 digest = hashlib.sha256((submitted / f"{uid}.spice").read_bytes()).hexdigest()
                 unit = {"id": uid, "status": "pass", "exit_code": 0, "deck_sha256": digest,
-                        "stdout": f"{uid}/stdout.bin", "stderr": f"{uid}/stderr.bin"}
+                        "stdout": f"{uid}/stdout.bin", "stderr": f"{uid}/stderr.bin",
+                        "stdout_sha256": hashlib.sha256(b"m_a = 2\n").hexdigest(),
+                        "stderr_sha256": hashlib.sha256(b"").hexdigest()}
                 key = {"deck_sha256": digest, "inputs": {}, "includes": {"frozen/tb.spice": tb.netlist_sha256}}
                 (unit_dir / "unit.json").write_text(json.dumps({"key": key, "result": unit}))
                 (unit_dir / "stdout.bin").write_bytes(b"m_a = 2\n")
@@ -493,7 +544,36 @@ class FleetDeck(unittest.TestCase):
                 result = fleet.run_grid_fleet(current_tb, current_pdk, [point], collected, attach_from=submitted)
             self.assertEqual(result.results[0].status, "ok")
             self.assertEqual(result.results[0].measurements, {"a": 2})
+            self.assertEqual(result.provenance["unhashed_streams"], 0)
             self.assertTrue((collected / "fleet" / "units" / f"{point.corner_id}.json").is_file())
+
+            for stream, changed, source in (("stdout", b"m_a = -1\n", "report"),
+                                            ("stderr", b"changed\r\n", "report"),
+                                            ("stdout", b"m_a = -1\n", "completion")):
+                def changed_stream(argv, *, stream=stream, changed=changed, source=source, **kwargs):
+                    proc = attach(argv, **kwargs)
+                    unit_dir = Path(argv[argv.index("-o") + 1]) / point.corner_id
+                    (unit_dir / f"{stream}.bin").write_bytes(changed)
+                    field = f"{stream}_sha256"
+                    if source == "completion":
+                        response = json.loads(proc.stdout)
+                        del response["units"][0][field]
+                        proc.stdout = json.dumps(response)
+                    else:
+                        record_path = unit_dir / "unit.json"
+                        completion = json.loads(record_path.read_text())
+                        del completion["result"][field]
+                        record_path.write_text(json.dumps(completion))
+                    return proc
+
+                outdir = collected / "fleet" / "out"
+                shutil.rmtree(outdir, ignore_errors=True)
+                with self.subTest(stream=stream, source=source):
+                    with mock.patch.object(fleet.subprocess, "run", side_effect=changed_stream), \
+                            mock.patch.object(fleet, "check_provenance", return_value={}), \
+                            self.assertRaisesRegex(fleet.FleetError, f"{stream}.*sha256") as caught:
+                        fleet.run_grid_fleet(current_tb, current_pdk, [point], collected, attach_from=submitted)
+                    self.assertEqual(caught.exception.code, "provenance")
 
             (submitted / "frozen" / "tb.json").write_text("{}")
             with mock.patch.object(fleet.subprocess, "run") as klt, \

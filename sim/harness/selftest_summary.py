@@ -36,6 +36,8 @@ def render(workspace, tb, normal, sabotaged, fleets) -> str:
                 f"- {label} job `{p['job_id']}` used {p['instance_type']}, "
                 f"{p['engine_version']} and PDK `{p['worker_pdk_stamp_text']}`."
             )
+            if p.get("unhashed_streams"):
+                lines.append(f"- {label} job had {p['unhashed_streams']} collected streams without worker digests.")
             for drift in p["toolchain"]["drift"]:
                 lines.append(f"- Allowed toolchain drift in {label} job: {drift['tool']} "
                              f"required {drift['pinned']}, found {drift['found']}.")
