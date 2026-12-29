@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-27T13:11:06Z (snapshot; compare against live labels)_
+_Generated: 2026-12-28T22:17:29Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -24,7 +24,9 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-_None._
+- **#89**: Run the 45-corner detection-threshold grid that #74 set up but never ran
+- **#90**: Change the sensing input so the junction stays reverse biased during large pulses
+- **#92**: Run the power-up flag test grid that #75 set up but never ran
 
 ## Ready
 
@@ -42,7 +44,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#58**: Verify GF180 sensing bias and standby current across the 5 V PVT grid
+_None._
 
 ## PRs Awaiting Review
 
@@ -52,7 +54,7 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
 _None._
 
@@ -60,11 +62,11 @@ _None._
 
 Issues carrying `loom:curated`.
 
-- **#58**: Verify GF180 sensing bias and standby current across the 5 V PVT grid *(curated)*
+_None._
 
 ## Proposed (Architect / Hermit)
 
-- **#80**: Remove unused sim harness extension hooks (register_corner, register_corner_set, load extra_keys) *(hermit)* *(held)*
+- **#80**: Remove unused sim harness extension hooks (register_corner, register_corner_set, load extra_keys) *(hermit)*
 - **#85**: Retire the 3.3 V harness smoke bench (sim/smoke), keeping its records *(hermit)* *(held)*
 
 ## Epics
@@ -77,13 +79,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 0 |
+| Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 3 |
+| In Progress (`loom:building`) | 0 |
+| Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 1 |
+| Curated | 0 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
