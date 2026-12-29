@@ -1,8 +1,81 @@
-# tb_immunity (power-up case only)
+# tb_immunity
 
-Target-spec row 6, decision record 0006: the flag must stay released while the
-supply comes up. **The supply-step and supply-ripple cases of row 6 are not
-benched yet.**
+[Decision 0006](../../spec/decisions/0006-immunity.md) grades FLAG during
+power-up, supply steps and sinusoidal ripple. All three fixtures drive TEST to
+0 V for the inactive-TEST check in [decision 0005](../../spec/decisions/0005-built-in-test.md).
+
+## Supply steps and ripple
+
+The grid covers 45 PVT points at each of 10 µA (100 kΩ) and 1 mA (1 kΩ).
+Each point has independent up and down steps and five independent sine
+transients at 1 kHz, 10 kHz, 100 kHz, 1 MHz and 10 MHz. The rail starts at
+the grid voltage. The steps slew at 10 V/µs to ±0.5 V or the 4.25/5.75 V
+envelope edge and hold there for 2 µs. The sine runs at 0.25 V peak for whole
+cycles spanning at least four periods and 20 µs. These are sampled frequencies
+and finite observation windows.
+
+The detector includes its own DSENSE. FLAG sees a 10 kΩ pull-up to the moving
+rail and 10 pF to ground. CSET carries 10 nF, as in the power-up fixture.
+Each transient solves its initial operating point with the latch initialized
+released (`Q=0`, `QB=VDD`). The quiet interval lasts at least 1 µs and 16
+primary integration steps. Over its last half, FLAG and QB must stay at or
+above 0.7 × VDD, Q and TRIG at or below 0.3 × VDD. FLAG, Q, QB, TRIG,
+VREF, SENSE and CSET must each span at most 10 mV. An invalid start grades
+as an error.
+
+The receiver fails at any saved integration point with FLAG below 0.7 ×
+instantaneous VDD. Each case reports the actual rail extrema and signed
+slew extrema (adjacent-sample secants), plus excursions of Q and TRIG above
+half rail. The input disturbance is the peak absolute model displacement
+current through DSENSE, in µA and as a fraction of the programmed threshold.
+The receiver measurement includes coupling through the rest of the circuit.
+The integration step limit is 1 ns for steps and the smaller of 1 µs and
+1/128 period for ripple.
+
+Run from the repository root in a **fresh scratch directory** on a batch
+submit host:
+
+```sh
+work=sim/tb_immunity/_build/supply-grid
+python3 -m sim.tb_immunity.supply_run prepare --work "$work"
+python3 -m sim.tb_immunity.supply_run submit  --work "$work"
+python3 -m sim.tb_immunity.supply_run checks  --work "$work"
+python3 -m sim.tb_immunity.supply_run submit  --work "$work/checks"
+python3 -m sim.tb_immunity.supply_run record  --work "$work"
+```
+
+The first request has 630 graded decks and 10 larger-ripple controls at tt,
+27 °C, 5 V and 10 µA (0.5 and 1 V peak at every tested frequency, up to the
+6 V device rating). Each submission uses `klt sim --backend batch
+--wait-for-capacity 600`. An interrupted submission can use `submit --resume`
+on the same directory.
+
+The second request uses the first results to select:
+
+- A half-step repeat at the lowest primary ripple FLAG/VDD. A disagreement
+  or missing repeat makes that point an error.
+- One real photocurrent pulse at each programming endpoint during nominal-PVT
+  ripple. The deck measures the rising DC trip at half-rail TRIG. The pulse
+  must exceed that trip and produce a valid low at FLAG during the pulse.
+  Its matched quiet deck must pass. A delayed external 10 Ω shunt at FLAG
+  also checks the receiver failure path.
+- Two cuts for each PVT, setting and ripple amplitude that failed. One refines
+  the interval leading to the first failed frequency in ten subdivisions,
+  where a lower pass exists. The other varies amplitude in tenths at the
+  worst frequency. The record reports sampled pass/fail brackets and compares
+  their products with the 0006 cap scaled by the quiet DSENSE capacitance.
+
+`record` checks the worker PDK, engine, deck and detector hashes. It appends
+one Markdown record and a `corners/` bundle with per-case measurements, fleet
+job identities, frozen decks, logs and full traces for the limiting repeat
+and controls. Status 3 means a measured electrical failure and 4 means an
+incomplete or inconsistent measurement. Inspect the record for each result.
+
+For a single-PVT fixture check with the pinned PDK and a local ngspice, run
+`python3 -m sim.tb_immunity.supply_run nominal --work sim/tb_immunity/_build/supply-nominal`.
+Its `summary.md`, deck-list reports and waveforms stay in scratch.
+
+## Power-up
 
 `powerup.py` writes one self-contained deck per unit, so it has no
 `testbench/tb.json`: the matrix adds two ramp times and two threshold settings
@@ -20,7 +93,7 @@ python3 sim/tb_immunity/powerup.py record --work WORK
 comparison) split the run into two submissions; `record` then takes `--work`
 once for each.
 
-## Result
+### Recorded power-up result
 
 **The power-up case of row 6 failed on the old sensing input.** Record
 [`20261229-034830-8d8bdad`](records/20261229-034830-8d8bdad.md) used the

@@ -76,11 +76,10 @@ PDK needed). Under the hood the CLI is the generic harness:
   `records/20261225-222447-d23ae45/` passes: global and local variation each
   act, and the resistor has no local term. The tests grade that record,
   negative controls included.
-- `tb_immunity/` — power-up case of target-spec row 6 (record 0006): no flag
-  while VDD ramps from 0 V, over the 45-point grid, two ramp times and two
-  threshold settings. Record `20261229-034830-8d8bdad` **fails**: 173 of 180
-  points (168 at both step limits). The supply-step and ripple cases of row 6
-  are not benched; see its README.
+- [`tb_immunity/`](tb_immunity/README.md) grades the three supply disturbances
+  in row 6. Power-up record `20261229-034830-8d8bdad` **fails** at 173 of 180
+  points (168 at both step limits). The step and sine-ripple fixtures start
+  with the rail settled and TEST at 0 V. Their full-grid record is pending.
 - `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),

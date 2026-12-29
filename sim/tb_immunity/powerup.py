@@ -201,7 +201,7 @@ def write_decks(work: Path, pdk, kinds: str = "pfc") -> Path:
     return path
 
 
-def submit(work: Path) -> int:
+def submit(work: Path, *, resume: bool = False) -> int:
     command = [
         "klt", "sim", str(work / "request.json"), "--backend", "batch",
         "--wait-for-capacity", "600",
@@ -210,22 +210,24 @@ def submit(work: Path) -> int:
         "-o", str(work / "out"), "--report-out", str(work / "report.json"),
         "--format", "json",
     ]
+    if resume:
+        command.append("--resume")
     with (work / "klt.stdout").open("w") as out:
         return subprocess.run(command, stdout=out, check=False).returncode
 
 
-def parse_log(text: str) -> tuple[dict[str, float], str]:
+def parse_log(text: str, measures: tuple[str, ...] = MEASURES) -> tuple[dict[str, float], str]:
     """Measurements and, when the run cannot be trusted, the reason."""
     values = {}
     for line in text.splitlines():
         match = _MEAS_RE.match(line)
-        if match and match.group(1) in MEASURES:
+        if match and match.group(1) in measures:
             values[match.group(1)] = float(match.group(2))
     error = _ERROR_RE.search(text)
     if error:
         line = text[text.rfind("\n", 0, error.start()) + 1:].split("\n", 1)[0]
         return values, f"simulator diagnostic: {line.strip()}"
-    missing = [m for m in MEASURES if m not in values]
+    missing = [m for m in measures if m not in values]
     if missing:
         return values, "missing measurement(s): " + ", ".join(missing)
     bad = [m for m, v in values.items() if not math.isfinite(v)]
