@@ -206,6 +206,117 @@ class Grading(unittest.TestCase):
         self.assertIn("pending", text)
 
 
+def _graded_set(n=mc.REPEAT_INDEX + 3):
+    """A complete, clean set of graded runs: one fixed, one joint, its replay, both repeats."""
+    names = ("fixed_u10_tt_n40c_4p5v", "joint_m1_125c_5p5v", "global_m1_125c_5p5v",
+             "repeat_u10_tt_n40c_4p5v", "repeat_m1_125c_5p5v")
+    by_name = {r["name"]: r for r in mc.runs(SELECTION)}
+    out = []
+    for name in names:
+        run = by_name[name]
+        count = 1 if run["mode"] == "repeat" else n
+        first = run["seed"]
+        switches = mc.SWITCHES["joint" if name == "repeat_m1_125c_5p5v" else "fixed" if run["mode"] == "repeat" else run["mode"]]
+        rows = []
+        for k in range(count):
+            seed = first + k
+            offset = seed % 1000      # the same seed draws the same devices
+            rows.append(_row(seed, 1.0, 0.4, 1.0, 0.001 * (offset + 1) * switches[1],
+                             **{"up.sw_global": switches[0], "up.sw_mismatch": switches[1]}))
+        mglobal = {r["seed"]: 1.0 for r in rows} if run["mode"] in ("fixed", "joint") else None
+        entry = {"run": run, "status": "graded", "rows": rows, "population": mc.population(rows, mglobal), "yield": None}
+        if run["mode"] != "repeat":
+            entry["yield_problems"] = []
+        out.append(entry)
+    return out
+
+
+def _status(graded):
+    text = mc.record_text("r", SELECTION, graded, {}, "klt t")
+    return text.split("**Status**: ")[1].split("\n")[0], text
+
+
+class Verdict(unittest.TestCase):
+    def assert_error(self, graded, reason):
+        status, text = _status(graded)
+        self.assertEqual(status, "error")
+        self.assertIn(reason, text)
+        self.assertNotIn("Every graded population passed", text)
+
+    def test_complete_clean_set_passes(self):
+        status, text = _status(_graded_set())
+        self.assertEqual(status, "pass", text)
+        self.assertIn("varies in every one of them", text)
+        self.assertIn("within", text)
+        self.assertNotIn("no complete pair", text)
+
+    def test_draw_not_held_is_an_error(self):
+        graded = _graded_set()
+        graded[0]["rows"][0]["values"]["dn.gdiff"] = 0.5
+        graded[0]["population"] = mc.population(graded[0]["rows"])
+        self.assert_error(graded, "draw was not held")
+
+    def test_mismatch_not_acting_is_an_error_and_is_not_claimed(self):
+        graded = _graded_set()
+        for row in graded[0]["rows"]:
+            row["values"]["up.gdiff"] = row["values"]["dn.gdiff"] = 0.0
+        graded[0]["population"] = mc.population(graded[0]["rows"])
+        self.assert_error(graded, "mismatch is not acting")
+        self.assertNotIn("varies in every one of them", _status(graded)[1])
+
+    def test_wrong_switch_read_back_is_an_error(self):
+        graded = _graded_set()
+        graded[1]["population"]["switches"] = [(0.0, 1.0)]
+        self.assert_error(graded, "switches read back")
+
+    def test_unpaired_joint_sample_is_an_error(self):
+        graded = _graded_set()
+        graded[1]["globals_differ"] = 1
+        self.assert_error(graded, "different globals")
+
+    def test_missing_repeat_is_an_error(self):
+        graded = _graded_set()
+        graded[3] = {"run": graded[3]["run"], "status": "missing", "population": None, "yield": None}
+        self.assert_error(graded, "1 required run(s)")
+
+    def test_repeat_beyond_tolerance_is_an_error(self):
+        graded = _graded_set()
+        graded[3]["rows"][0]["values"]["rise"] = 1.1
+        self.assert_error(graded, "does not repeat")
+
+    def test_klt_yield_failure_is_an_error(self):
+        graded = _graded_set()
+        graded[0]["yield_problems"] = ["klt yield exited 1: no message"]
+        self.assert_error(graded, "klt yield exited 1")
+
+    def test_failing_sample_is_a_fail_not_an_error(self):
+        graded = _graded_set()
+        graded[0]["rows"][1]["fails"] = ["rise"]
+        graded[0]["population"] = mc.population(graded[0]["rows"])
+        self.assertEqual(_status(graded)[0], "fail")
+
+    def test_yield_problems(self):
+        ok = {"exit_code": 0, "measurements": [{"name": "rise", "n": 3, "yield": {"empirical": {"estimate": 1.0}}}]}
+        self.assertEqual(mc.yield_problems(ok, ("rise",), "y"), [])
+        self.assertIn("no estimate for hyst", mc.yield_problems(ok, ("rise", "hyst"), "y")[0])
+        bad = {"exit_code": 1, "error": {"message": "not installed"}}
+        self.assertIn("exited 1", mc.yield_problems(bad, ("rise",), "y")[0])
+
+    def test_grade_run_records_a_broken_klt_yield_and_grades_a_one_seed_repeat(self):
+        runs = {r["name"]: r for r in mc.runs(SELECTION)}
+        with tempfile.TemporaryDirectory() as d:
+            for name, n in (("joint_m1_125c_5p5v", 3), ("repeat_m1_125c_5p5v", 1)):
+                run = dict(runs[name], n=n)
+                report = _report(run, [1.0] * n, netlist_mode="joint")
+                report["environment"]["monte_carlo"] = mc.mc_request(run)["monte_carlo"]
+                g = mc.grade_run(run, report, ["false"], Path(d), {})
+                self.assertEqual(g["status"], "graded")
+                if name.startswith("joint"):
+                    self.assertIn("exited 1", g["yield_problems"][0])
+                else:
+                    self.assertEqual(g["population"]["count"], 1)
+
+
 class BindingAndSamples(unittest.TestCase):
     def setUp(self):
         self.run = dict(next(r for r in mc.runs(SELECTION) if r["name"] == "joint_m1_125c_5p5v"), n=3)
@@ -255,16 +366,17 @@ class BindingAndSamples(unittest.TestCase):
 
 
 class CommittedRecord(unittest.TestCase):
-    """The latest statistical record, when one exists, loads and is consistent with its reports."""
+    """Every committed statistical record states a verdict and names its grader."""
 
-    RECORDS = sorted(p for p in mc.HERE.glob("records/*-mc-*.md"))
+    RECORDS = sorted(p for p in mc.HERE.glob("records/*.md") if "statistical runs" in p.read_text())
 
-    def test_record_status_line_matches_the_verdict(self):
-        if not self.RECORDS:
-            self.skipTest("no statistical record committed yet")
-        text = self.RECORDS[-1].read_text()
-        self.assertIn("**Status**: ", text)
-        self.assertIn("klt yield", text)
+    def test_records_carry_a_status(self):
+        self.assertTrue(self.RECORDS, "no statistical record found")
+        for path in self.RECORDS:
+            with self.subTest(record=path.name):
+                text = path.read_text()
+                self.assertRegex(text, r"(?m)^\*\*Status\*\*: (pass|fail|error)$")
+                self.assertIn("klt yield", text)
 
 
 if __name__ == "__main__":

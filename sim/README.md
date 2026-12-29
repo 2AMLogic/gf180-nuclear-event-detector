@@ -520,7 +520,12 @@ stamp), runs `klt yield` once per report and once per derived `M_local` sample
 set, and writes `records/<id>.md`. `rise`, `hyst` and `vrf` are derived in the
 request with the active limits, so `klt yield` reads the limits from the report
 itself; `M_local` reaches it through `<run>.mlocal.samples.json`. A sample
-with a missing value or a failed step is an error, never dropped. A job the
+with a missing value or a failed step is an error, never dropped. The record
+is also `error`, whatever the samples did, if a required run (the one-seed
+repeats included) has no report, the draw is not held between the sweeps, a
+switch reads back wrong, the witness does not vary in a run with mismatch on, a
+joint sample has no replay pair with equal globals, a repeated seed exceeds its
+tolerances, or `klt yield` exits non-zero or omits a graded measurement. A job the
 fleet accepted but did not launch (`batch_no_capacity`) leaves the record
 `error` with the job named: the grid is never run locally.
 

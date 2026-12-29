@@ -274,6 +274,10 @@ YIELD_CONFIDENCE = "0.90"
 KLT_YIELD = ["klt", "yield"]
 #: Graded per sample, besides the switches and the draw witness.
 GRADED = ("up.start", "rise", "hyst", "vrf", "ratio")
+#: ``klt yield`` must report an estimate for each of these on every population.
+GRADED_BY_YIELD = ("rise", "hyst", "vrf")
+#: ``(sw_stat_global, sw_stat_mismatch)`` each population must read back.
+SWITCHES = {"fixed": (0.0, 1.0), "joint": (1.0, 1.0), "global": (1.0, 0.0)}
 
 
 class InputError(Exception):
@@ -365,7 +369,7 @@ def samples(report: dict, run: dict) -> list[dict]:
 def statistics(values: list[float]) -> dict:
     n = len(values)
     mean = sum(values) / n
-    var = sum((v - mean) ** 2 for v in values) / (n - 1)
+    var = sum((v - mean) ** 2 for v in values) / (n - 1) if n > 1 else 0.0
     return {"n": n, "mean": mean, "sigma": var ** 0.5, "min": min(values), "max": max(values)}
 
 
@@ -403,7 +407,7 @@ def population(rows: list[dict], mglobal: dict | None = None) -> dict:
                 out["mlocal_values"] = {s: a / b for s, a, b in pairs}
                 ml = list(out["mlocal_values"].values())
                 out["mlocal"] = statistics(ml)
-                out["mlocal_inside"] = bench.MGLOBAL_BAND[0] <= 1 and all(MLocal_BAND[0] <= v <= MLocal_BAND[1] for v in ml)
+                out["mlocal_inside"] = all(MLocal_BAND[0] <= v <= MLocal_BAND[1] for v in ml)
                 out["mglobal"] = statistics([b for _, _, b in pairs])
                 out["mglobal_inside"] = all(bench.MGLOBAL_BAND[0] <= b <= bench.MGLOBAL_BAND[1] for _, _, b in pairs)
     return out
@@ -468,6 +472,66 @@ def yield_verdicts(result: dict) -> dict:
     return out
 
 
+def yield_problems(result: dict, names: tuple, label: str) -> list[str]:
+    """Why a ``klt yield`` run did not grade ``names``; empty when it did.
+
+    No request declares a ``target_yield``, so a missed limit still exits 0 and
+    any other exit code means ``klt yield`` did not do its job.
+    """
+    if result.get("exit_code") != 0:
+        message = (result.get("error") or {}).get("message") or "no message"
+        return [f"{label} exited {result.get('exit_code')}: {' '.join(message.split())[:200]}"]
+    graded = yield_verdicts(result)
+    absent = [n for n in names if (graded.get(n) or {}).get("estimate") is None]
+    return [f"{label} gave no estimate for {', '.join(absent)}"] if absent else []
+
+
+def original_of(repeat: dict, graded: list[dict]) -> dict | None:
+    """The population a one-seed repeat replays: the fixed or joint run whose seed list holds its seed.
+
+    Run names do not say this (``repeat_u10_...`` replays ``fixed_u10_...`` or
+    ``joint_u10_...``), so it is found by seed, as :func:`runs` assigned it.
+    """
+    seed = repeat["run"]["seed"] - REPEAT_INDEX
+    return next((g for g in graded if g["run"]["mode"] in ("fixed", "joint") and g["run"]["seed"] == seed), None)
+
+
+def premise_failures(graded: list[dict]) -> list[str]:
+    """Every premise of the record that a graded run does not meet.
+
+    A pass or a fail means something only if all of these hold, so any one of
+    them makes the record ``error``. Missing reports are counted separately.
+    """
+    out = []
+    tol = TOLERANCE["witness_v"]
+    for g in graded:
+        if g["status"] != "graded":
+            continue
+        run, p = g["run"], g["population"]
+        mode, name = run["mode"], run["name"]
+        bad = list(g.get("yield_problems") or [])
+        if p.get("draw_held", 0.0) > tol:
+            bad.append(f"the draw was not held: the witness differs by {p['draw_held']:.3g} V between the sweeps")
+        kind = mode if mode != "repeat" else "fixed" if run.get("corner") else "joint"
+        switches = SWITCHES[kind]
+        if any(s != switches for s in p.get("switches", [])):
+            bad.append(f"switches read back {p['switches']}, not (global, mismatch) = {switches}")
+        if mode in ("fixed", "joint") and "witness" in p and not p["witness"]["sigma"] > tol:
+            bad.append(f"mismatch is not acting: witness sigma {p['witness']['sigma']:.3g} V")
+        if mode == "joint" and "witness" in p:
+            if g.get("globals_differ"):
+                bad.append(f"{g['globals_differ']} replay pair(s) have different globals")
+            if p.get("unpaired", 0) or not p.get("mlocal_values"):
+                bad.append("not every complete joint sample has a replay pair")
+        if mode == "repeat":
+            original = original_of(g, graded)
+            if original and original["status"] == "graded":
+                if not all(line.endswith("within") for line in repeat_check(original, g)):
+                    bad.append("the replayed seed does not repeat: " + "; ".join(repeat_check(original, g)))
+        out += [f"`{name}`: {reason}" for reason in bad]
+    return out
+
+
 def _fmt(x, digits=4):
     if x is None:
         return "none"
@@ -487,7 +551,6 @@ def mlocal_document(rows: list[dict], values: dict, source: str, path: Path) -> 
     """The derived sample set that carries ``M_local`` to ``klt yield``: one entry per seed, in order."""
     samples_ = [values.get(r["seed"]) for r in rows]
     doc = {"measurements": [{"name": "mlocal", "unit": "ratio", "samples": samples_,
-                             "errored": sum(1 for v in samples_ if v is None),
                              "limits": {"min": MLocal_BAND[0], "max": MLocal_BAND[1]},
                              "source_corners": [source]}]}
     path.write_text(json.dumps(doc, indent=1) + "\n")
@@ -516,7 +579,12 @@ def grade_run(run: dict, report: dict | None, cmd: list[str], evidence: Path, de
     out["report_status"] = {"passed": report.get("passed"), "failed": report.get("failed"),
                             "errored": report.get("errored"), "inconclusive": report.get("inconclusive")}
     out["yield_path"] = evidence / f"{run['name']}.yield.json"
-    out["yield"] = yield_verdicts(klt_yield(path, out["yield_path"], cmd))
+    # ``klt yield`` needs two samples, so a one-seed repeat is not a population it can grade.
+    if run["mode"] != "repeat":
+        result = klt_yield(path, out["yield_path"], cmd)
+        out["yield"] = yield_verdicts(result)
+        names = GRADED_BY_YIELD + (("ratio",) if run["mode"] == "global" else ())
+        out["yield_problems"] = yield_problems(result, names, "klt yield")
     mglobal = None
     if run["mode"] == "fixed":
         mglobal = deterministic.get(run["name"])
@@ -524,9 +592,11 @@ def grade_run(run: dict, report: dict | None, cmd: list[str], evidence: Path, de
         mglobal, out["globals_differ"] = deterministic[f"global:{run['name']}"]
     out["population"] = population(rows, mglobal)
     if out["population"].get("mlocal_values"):
-        out["mlocal_yield"] = yield_verdicts(klt_yield(
+        result = klt_yield(
             mlocal_document(rows, out["population"]["mlocal_values"], f"{_cond(run)}", evidence / f"{run['name']}.mlocal.samples.json"),
-            evidence / f"{run['name']}.mlocal.yield.json", cmd))
+            evidence / f"{run['name']}.mlocal.yield.json", cmd)
+        out["mlocal_yield"] = yield_verdicts(result)
+        out["yield_problems"] += yield_problems(result, ("mlocal",), "klt yield (M_local)")
     return out
 
 
@@ -563,11 +633,12 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
     joint = [g for g in graded if g["run"]["mode"] == "joint"]
     glob = {g["run"]["name"].replace("global_", "joint_", 1): g for g in graded if g["run"]["mode"] == "global"}
     repeats = [g for g in graded if g["run"]["mode"] == "repeat"]
-    required = fixed + joint + list(glob.values())
+    required = fixed + joint + list(glob.values()) + repeats
     missing = [g for g in required if g["status"] != "graded"]
     pops = [g for g in fixed + joint if g["population"]]
     failed = sum(1 for g in pops if not g["population"]["pass"])
-    verdict = "error" if missing or any(g["population"] is None for g in pops) else "fail" if failed else "pass"
+    broken = premise_failures(graded)
+    verdict = "error" if missing or broken else "fail" if failed else "pass"
     tol = TOLERANCE
     out = [
         f"# {record_id}", "",
@@ -580,14 +651,19 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
     if not pops:
         out += ["**No statistical result.** No Monte Carlo request of this record came back from the batch "
                 "fleet, so this record makes no claim about the detector. Row 2's statistical part stays open."]
+    elif verdict == "error":
+        out += [f"**No verdict on the detector.** {len(missing)} required run(s) have no report and "
+                f"{len(broken)} premise(s) of the grading are not met. The tables below are what was measured; "
+                "they support no pass or fail claim for row 2."]
     else:
         out += [f"Fixed-corner mismatch at {len([g for g in fixed if g['population']])} of {len(fixed)} selected "
                 f"conditions and the joint population at {len([g for g in joint if g['population']])} of {len(joint)} "
                 "selected conditions, 300 samples each, graded per population with `klt yield` against the active "
                 "limits (accuracy 0.75 to 1.25, hysteresis >= 0.30). "
                 + ("Every graded population passed." if verdict == "pass" else
-                   f"{failed} population(s) have at least one failing or errored sample; see the tables." if verdict == "fail" else
-                   f"{len(missing)} required run(s) have no report; the record is incomplete.")]
+                   f"{failed} population(s) have at least one failing or errored sample; see the tables.")]
+    if broken:
+        out += ["", "## Premises not met", ""] + [f"- {line}" for line in broken]
     out += ["", "## Run", "",
             f"- Deterministic record: `{DETERMINISTIC_RECORD}`; its grid report was graded again by `select`.",
             f"- Tie tolerance: {selection['tie_tolerance']:g} x I_set (one graded sweep step). {selection['tie_reason']}.",
@@ -612,11 +688,10 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
         j = g.get("job") or {}
         state = "done" if g["status"] == "graded" else (jobs.get(r["name"]) or {}).get("state", "not submitted")
         wait = j.get("capacity_wait") or {}
+        wait_cell = f"{_fmt(wait.get('waited_s'), 4)} s over {wait.get('attempts')} attempt(s)" if wait else "-"
         out.append(f"| `{r['name']}` | `{j.get('job_id') or (jobs.get(r['name']) or {}).get('job_id') or '-'}` | {state} | "
                    f"{j.get('instance_type') or '-'} | {j.get('elapsed_s') if j.get('elapsed_s') is not None else '-'} | "
-                   f"{_fmt(wait.get('waited_s'), 4) if wait else '-'} s over {wait.get('attempts')} attempt(s) |" if wait else
-                   f"| `{r['name']}` | `{j.get('job_id') or (jobs.get(r['name']) or {}).get('job_id') or '-'}` | {state} | "
-                   f"{j.get('instance_type') or '-'} | {j.get('elapsed_s') if j.get('elapsed_s') is not None else '-'} | - |")
+                   f"{wait_cell} |")
     if missing:
         out += ["", f"**{len(missing)} required run(s) have no report.** The fleet accepted these jobs but did not "
                 "launch them within their capacity wait (`batch_no_capacity`: shared vCPU budget exceeded, "
@@ -648,6 +723,10 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
             f"One seed (k = {REPEAT_INDEX}) of the first fixed-corner and of the last joint run is replayed with the "
             f"same deck; the comparison tolerances are {tol['trip_ratio']:g} in ratio units for `rise` and `hyst`, "
             f"{tol['witness_v']:g} V for the witness and {tol['global_rel']:g} relative for the globals.",
+            "- The status is `error`, whatever the samples did, if any required run (repeats included) has no report, "
+            "the draw is not held between the sweeps, a switch reads back wrong, the witness does not vary in a run "
+            "with mismatch on, a joint sample has no replay pair with equal globals, a repeated seed exceeds its "
+            "tolerances, or `klt yield` exits non-zero or omits a graded measurement.",
             ]
     if pops:
         out += ["", "## Populations", "",
@@ -682,7 +761,7 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
                 f"| {('none' if ml is None else _fmt(ml['min']) + ' to ' + _fmt(ml['max']) + (' (inside)' if p['mlocal_inside'] else ' (OUTSIDE)'))} "
                 f"| {_y(g['yield'], 'rise')} | {_y(g['yield'], 'hyst')} | {'pass' if p['pass'] else 'FAIL'} |")
         out.append("")
-    held = [g for g in graded if g["population"]]
+    held = [g for g in graded if g["population"] and "witness" in g["population"]]
     if held:
         out += ["## Draw held through the sweeps, and mismatch acting in every corner", "",
                 "| Run | max |witness(up) - witness(dn)| (V) | Witness sigma (V) | Switches read back (global, mismatch) |",
@@ -692,9 +771,15 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
             out.append(f"| `{g['run']['name']}` | {p['draw_held']:.3g} | {p['witness']['sigma']:.4g} | "
                        f"{'; '.join(f'({a:g}, {b:g})' for a, b in p['switches'])} |")
         worst = max(g["population"]["draw_held"] for g in held)
-        out += ["", f"Largest witness difference between the two sweeps over every sample of every graded run: "
-                f"{worst:.3g} V (tolerance {tol['witness_v']:g} V). The matched-pair witness varies in every "
-                "graded fixed corner (sigma above the tolerance), so local mismatch acts under each corner's sections."]
+        out += ["", f"Largest witness difference between the two sweeps over every complete sample of every graded run: "
+                f"{worst:.3g} V (tolerance {tol['witness_v']:g} V)."]
+        sigmas = [g["population"]["witness"]["sigma"] for g in held if g["run"]["mode"] == "fixed"]
+        if sigmas:
+            out[-1] += (f" Smallest witness sigma over the graded fixed corners: {min(sigmas):.3g} V. " + (
+                "The matched-pair witness varies in every one of them (sigma above the tolerance), so local "
+                "mismatch acts under each corner's sections." if min(sigmas) > tol["witness_v"] else
+                "At least one of them shows no variation above the tolerance, so local mismatch is not shown "
+                "to act in every corner."))
     pairs = [(g, glob[g["run"]["name"]]) for g in joint if g["population"] and g["run"]["name"] in glob and glob[g["run"]["name"]]["population"]]
     if pairs:
         out += ["", "## Paired global-only replay", "",
@@ -708,10 +793,9 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
     if repeats:
         out += ["", "## One seed replayed with the same deck", ""]
         for g in repeats:
-            name = g["run"]["name"].replace("repeat_", "", 1)
-            original = next((x for x in graded if x["run"]["name"] == name), None)
+            original = original_of(g, graded)
             out.append(f"- `{g['run']['name']}` (seed {g['run']['seed']}, a second fleet job): "
-                       + ("; ".join(repeat_check(original, g)) if original and original["population"] else "no complete pair"))
+                       + ("; ".join(repeat_check(original, g)) if g["status"] == "graded" and original and original["population"] else "no complete pair"))
         out.append("")
     out += ["## What the models do not vary", "",
             "- `klt sim`'s `family_mismatch` report in every joint and fixed-corner request lists the `mosfet` family "
