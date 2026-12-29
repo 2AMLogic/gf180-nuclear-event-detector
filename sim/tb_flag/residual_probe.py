@@ -16,12 +16,15 @@ import argparse
 import datetime as dt
 import gzip
 import json
+import os
 import platform
 import re
+import shutil
 import tempfile
 from dataclasses import replace
 from pathlib import Path
 
+from design import derive_netlist
 from sim.harness import report, runner, testbench, toolchain
 from sim.harness.corners import CORNERS, PvtPoint
 from sim.harness.pdk import find_pdk
@@ -64,7 +67,8 @@ INTERVALS = {
 RAMP_TERMS = ("swing_us", "current_us", "cap_us")
 VALUES = (
     *INTERVALS, *RAMP_TERMS, "width_us", "ideal_us", "residual_us", "closure_us",
-    "v_start", "v_release_min", "v_ref", "v_at_rcmp", "i_avg_ua", "i_ref_ua",
+    "v_before_test", "v_start", "v_release_min", "v_end", "v_ref", "v_at_rcmp",
+    "overdrive_at_rcmp_v", "i_avg_ua", "i_ref_ua",
     "c_total_pf", "c_eff_pf", "i_tail_ua", "i_out_ua",
 )
 
@@ -80,16 +84,20 @@ def intervals(tag, total):
         f"meas tran tramp when ramp=0 td={g.ONSET} rise=1",
         f"meas tran trcmp when v(xdut.rcmp)=$&rtrip td={g.ONSET} rise=1",
         f"meas tran tq when v(xdut.q)={half} td={g.ONSET} fall=1",
-        "meas tran vstart find v(cset) at=1.9u",
+        "meas tran vbefore find v(cset) at=1.9u",
+        "meas tran vstart find v(cset) at=$&trel",
+        "meas tran vend find v(cset) at=$&tramp",
         "meas tran vmin min v(cset) from=$&trel to=$&tramp",
         "meas tran vref find v(xdut.vref) at=$&tramp",
         "meas tran vtrip find v(cset) at=$&trcmp",
+        "meas tran overdrive find ramp at=$&trcmp",
         f"meas tran qramp integ {TIMING_CURRENT} from=$&trel to=$&tramp",
         f"meas tran itail find {TAIL_CURRENT} at=$&tramp",
         f"meas tran iout find {OUT_CURRENT} at=$&tramp",
         "let iavg = abs(qramp)/(tramp-trel)",
         "let ctot = (const.lumped_pf + const.cset_pin_pf)*1e-12",
-        "let ceff = iavg*(tramp-trel)/(vref-vstart)",
+        "let swing = vend-vstart",
+        "let ceff = abs(qramp)/swing",
         "let ideal = const.rint_mohm*1e6*ctot",
         "let iref = const.rint_a",
         "let vr = const.rint_mohm*1e6*iref",
@@ -98,9 +106,9 @@ def intervals(tag, total):
         f"let const.comparator_us_{tag} = 1e6*(trcmp-tramp)",
         f"let const.latch_us_{tag} = 1e6*(tq-trcmp)",
         f"let const.output_us_{tag} = 1e6*(asserted+width-tq)",
-        f"let const.swing_us_{tag} = 1e6*ctot*((vref-vstart)-vr)/iref",
-        f"let const.current_us_{tag} = 1e6*ctot*(vref-vstart)*(1/iavg-1/iref)",
-        f"let const.cap_us_{tag} = 1e6*(ceff-ctot)*(vref-vstart)/iavg",
+        f"let const.swing_us_{tag} = 1e6*ctot*(swing-vr)/iref",
+        f"let const.current_us_{tag} = 1e6*ctot*swing*(1/iavg-1/iref)",
+        f"let const.cap_us_{tag} = 1e6*(ceff-ctot)*swing/iavg",
         f"let const.width_us_{tag} = 1e6*width",
         f"let const.ideal_us_{tag} = 1e6*ideal",
         f"let const.residual_us_{tag} = residual*{total:g}/100",
@@ -109,10 +117,13 @@ def intervals(tag, total):
          f" - const.start_us_{tag} - const.comparator_us_{tag} - const.latch_us_{tag}"
          f" - const.output_us_{tag} - const.swing_us_{tag} - const.current_us_{tag}"
          f" - const.cap_us_{tag}"),
+        f"let const.v_before_test_{tag} = vbefore",
         f"let const.v_start_{tag} = vstart",
+        f"let const.v_end_{tag} = vend",
         f"let const.v_release_min_{tag} = vmin",
         f"let const.v_ref_{tag} = vref",
         f"let const.v_at_rcmp_{tag} = vtrip",
+        f"let const.overdrive_at_rcmp_v_{tag} = overdrive",
         f"let const.i_avg_ua_{tag} = 1e6*iavg",
         f"let const.i_ref_ua_{tag} = 1e6*iref",
         f"let const.c_total_pf_{tag} = 1e12*ctot",
@@ -140,45 +151,101 @@ def analyses(runs=RUNS):
     return lines + intervals(run[0], run[1])
 
 
-def resized(fragment, scales):
-    """Scale named device dimensions in a bench-only copy of the fragment."""
+def capture_inputs():
+    """Check the captured row 4 inputs before deriving any diagnostic variant."""
+    source = testbench.load(g.HERE)
+    detector = g.bc.detector_text()
+    schematic = g.bc.DETECTOR.with_suffix(".sch").read_text(encoding="utf-8")
+    if derive_netlist.derive(schematic, g.bc.SUBCKT) != detector:
+        raise ValueError("stale detector: run python3 design/derive_netlist.py --check")
+    for path, expected in g.files(detector).items():
+        if path.name == testbench.MANIFEST_NAME:
+            captured = source.captured_manifest()
+        else:
+            captured = source.captured_netlist()
+        if captured != expected.encode("utf-8"):
+            raise ValueError(f"stale input: {path}")
+    return source, schematic, detector
+
+
+def resized(schematic, scales):
+    """Re-derive a bench copy so the symbol binds geometry to its new W and L."""
     for key, scale in scales.items():
         instance, dim = key.split(":")
-        fragment, count = re.subn(
-            rf"^({instance} .*? {dim}=)([0-9.]+)u",
-            lambda m: m[1] + f"{float(m[2])*scale:g}u", fragment, flags=re.MULTILINE,
+        name = re.escape(instance.removeprefix("X"))
+        pattern = rf"(\{{name={name}\b[^{{}}]*?\s{dim.upper()}=)([0-9.]+)u(?=[\s}}])"
+        schematic, count = re.subn(
+            pattern, lambda m: m[1] + f"{float(m[2])*scale:g}u", schematic,
         )
         if count != 1:
             raise ValueError(f"expected one {instance} {dim}, found {count}")
-    return fragment
+    detector = derive_netlist.derive(schematic, g.bc.SUBCKT)
+    return ("* Bench-only resized schematic copy.\n" + g.fragment(detector)).encode("utf-8")
 
 
-def bench(runs=RUNS, scales=None):
-    """The committed bench with this probe's analyses and measures."""
-    tb = testbench.load(g.HERE)
-    if scales:
-        text = resized(tb.captured_netlist().decode("utf-8"), scales)
-        tb = replace(tb, netlist_bytes=text.encode("utf-8"))
-    base = g.manifest(runs)
-    measures = {k: v for k, v in base["measure"].items() if k != "step_delta_us"}
+def bench(source, runs):
+    """Specialize the validated bench, keeping its fixture and simulator options."""
+    manifest = json.loads(source.captured_manifest())
+    run_manifest = g.manifest(runs)
+    measures = run_manifest["measure"]
+    measures.pop("step_delta_us", None)
     for tag, *_ in runs:
         measures.update({f"{n}_{tag}": f"const.{n}_{tag}" for n in VALUES})
-    checks = base["checks"]
-    manifest = {**base, "analyses": analyses(runs), "measure": measures}
+    manifest.update(analyses=analyses(runs), measure=measures, checks=run_manifest["checks"])
     return replace(
-        tb, manifest_bytes=(json.dumps(manifest, indent=2) + "\n").encode("utf-8"),
-        analyses=tuple(manifest["analyses"]), measure=measures, checks=checks,
+        source,
+        manifest_bytes=(json.dumps(manifest, indent=2) + "\n").encode("utf-8"),
+        analyses=tuple(manifest["analyses"]), measure=measures, checks=manifest["checks"],
     )
+
+
+def prepare_record(record):
+    """Create both parents and catch an occupied name before simulation."""
+    logs = g.HERE / "corners" / record.stem
+    for path in (record, logs):
+        if os.path.lexists(path):
+            raise FileExistsError(f"records are append-only: {path} exists")
+        path.parent.mkdir(parents=True, exist_ok=True)
+    return logs
+
+
+def publish_record(record, logs, evidence, raw_logs):
+    """Stage complete files on their destination filesystems. Publish JSON last."""
+    with (tempfile.TemporaryDirectory(dir=logs.parent) as log_stage,
+          tempfile.TemporaryDirectory(dir=record.parent) as record_stage):
+        bundle = Path(log_stage) / "logs"
+        bundle.mkdir()
+        for name, raw in raw_logs.items():
+            (bundle / f"{name}.log.gz").write_bytes(gzip.compress(raw.read_bytes(), mtime=0))
+        staged = Path(record_stage) / "record.json"
+        staged.write_text(json.dumps(evidence, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+
+        logs.mkdir()  # Exclusive even if two runs passed the initial check.
+        try:
+            bundle.replace(logs)
+            os.link(staged, record)  # Exclusive publication of the complete JSON.
+        except BaseException:
+            shutil.rmtree(logs)
+            raise
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--record", type=Path, help="create a new JSON evidence file")
+    parser.add_argument("--supersedes", nargs=2, metavar=("RECORD_ID", "REASON"),
+                        help="identify the earlier record and why this run supersedes it")
     args = parser.parse_args(argv)
-    detector = g.bc.detector_text()
-    tb = bench()
-    if tb.captured_netlist() != g.fragment(detector).encode("utf-8"):
-        parser.error("stale fixture: run python3 sim/tb_flag/generate.py")
+    try:
+        source, schematic, detector = capture_inputs()
+        logs = prepare_record(args.record) if args.record else None
+    except (OSError, ValueError, g.bc.DetectorError, derive_netlist.DeriveError) as exc:
+        parser.error(str(exc))
+    if args.supersedes:
+        prior, reason = args.supersedes
+        if not args.record or Path(prior).name != prior or not reason.strip() or not (
+                g.HERE / "records" / f"{prior}.json").is_file():
+            parser.error("--supersedes requires --record, an existing record ID and a reason")
+    tb = bench(source, RUNS)
     pdk = find_pdk()
     engine = runner.ngspice_version()
     drifts = toolchain.check(pdk.version, engine, platform.python_version())
@@ -187,8 +254,6 @@ def main(argv=None):
 
     point = PvtPoint(CORNERS["tt"], 27, 5.0)
     git = report.git_provenance(g.HERE.parents[1])
-    if args.record and args.record.exists():
-        parser.error(f"records are append-only: {args.record} exists")
     (g.HERE / "_build").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="residual-", dir=g.HERE / "_build"))
     testbench.freeze(tb, work / "frozen")
@@ -199,7 +264,9 @@ def main(argv=None):
         "recorded_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "point": point.as_dict(),
         "pdk": pdk.version, "variant": pdk.variant, "engine": engine,
+        "schematic_sha256": g.bc.sha256(schematic),
         "detector_sha256": g.bc.sha256(detector),
+        "source_manifest_sha256": source.manifest_sha256,
         "fragment_sha256": tb.netlist_sha256,
         "manifest_sha256": tb.manifest_sha256,
         "runs": {tag: {"nominal_pf": pf, "max_step": step, "stop_s": stop}
@@ -210,28 +277,27 @@ def main(argv=None):
         "measurements": result.measurements,
         "failures": report.evaluate_checks(tb.checks, [result], {}),
     }
+    if args.supersedes:
+        evidence.update(supersedes=prior, supersession_reason=reason)
+    raw_logs = {"design": work / f"{point.corner_id}.log"}
     trials = evidence["trials"] = {}
+    trial_template = bench(source, RUNS[:1])
     for label, scales in TRIALS.items():
-        trial = bench(RUNS[:1], scales)
+        trial = replace(trial_template, netlist_bytes=resized(schematic, scales))
         testbench.freeze(trial, work / label / "frozen")
         outcome = runner.run_point(trial, pdk, point, work / label, num_threads=1, timeout_s=1800)
+        raw_logs[label] = work / label / f"{point.corner_id}.log"
         trials[label] = {
             "scales": scales,
+            "manifest_sha256": trial.manifest_sha256,
             "fragment_sha256": trial.netlist_sha256,
             "simulator_status": outcome.status,
             "diagnostic": outcome.message,
             "measurements": outcome.measurements,
             "failures": report.evaluate_checks(trial.checks, [outcome], {}),
         }
-    text = json.dumps(evidence, indent=2, allow_nan=False) + "\n"
     if args.record:
-        logs = g.HERE / "corners" / args.record.stem
-        logs.mkdir(parents=True, exist_ok=False)
-        for label, folder in (("design", work), *((n, work / n) for n in TRIALS)):
-            raw = (folder / f"{point.corner_id}.log").read_bytes()
-            (logs / f"{label}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
-        with args.record.open("x", encoding="utf-8") as fp:
-            fp.write(text)
+        publish_record(args.record, logs, evidence, raw_logs)
     print(f"Decks and raw logs: {work}")
     for name in VALUES:
         row = "".join(f"{result.measurements.get(f'{name}_{t}', float('nan')):14.6g}"
