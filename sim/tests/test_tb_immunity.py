@@ -136,6 +136,20 @@ class BringupTest(unittest.TestCase):
         self.assertIsNone(events[-1][1])
 
 
+class IncludeHashTest(unittest.TestCase):
+    def test_completion_record_fills_an_empty_report_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "out" / "a").mkdir(parents=True)
+            (work / "out" / "a" / "unit.json").write_text(json.dumps(
+                {"key": {"deck_sha256": "d", "includes": {"detector.spice": "n"}}}))
+            row = {"deck_sha256": "d", "include_sha256": None}
+            self.assertEqual(powerup.include_hashes(work, "a", row), {"detector.spice": "n"})
+            row["deck_sha256"] = "other"
+            self.assertEqual(powerup.include_hashes(work, "a", row), {})
+            self.assertEqual(powerup.include_hashes(work, "b", row), {})
+
+
 class RecordTest(unittest.TestCase):
     """``record`` end to end on a synthetic split report: one shard ran, one
     was refused at launch."""

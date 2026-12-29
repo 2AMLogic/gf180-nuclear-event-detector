@@ -416,6 +416,24 @@ def _ms(value) -> str:
     return _num(None if value is None else value * 1e3, "{:.4g}")
 
 
+def include_hashes(work: Path, uid: str, row: dict) -> dict:
+    """SHA-256 of the includes the worker staged for a unit.
+
+    A report row may leave ``include_sha256`` empty (seen with runner klt
+    0.10.0); the worker's completion record ``out/<id>/unit.json`` carries them.
+    That record counts only when it is for the same deck.
+    """
+    if row.get("include_sha256"):
+        return row["include_sha256"]
+    path = work / "out" / uid / "unit.json"
+    if not path.is_file():
+        return {}
+    key = json.loads(path.read_text(encoding="utf-8")).get("key") or {}
+    if key.get("deck_sha256") != row.get("deck_sha256"):
+        return {}
+    return key.get("includes") or {}
+
+
 def collect(works: list[Path], pdk) -> tuple[dict, dict, str | None]:
     """Merge the reports of one or more submissions: unit id to
     ``(work, report row)``, and the provenance of every job that ran units.
@@ -467,6 +485,7 @@ def record(works: list[Path], pdk) -> Path:
     netlist_sha = {k: hashlib.sha256(v.encode()).hexdigest() for k, v in netlists.items()}
 
     results = {}
+    staged = {}
     for unit in units():
         uid = unit["id"]
         work, row = reported.get(uid, (None, None))
@@ -482,7 +501,8 @@ def record(works: list[Path], pdk) -> Path:
                 raise SystemExit(f"{uid}: the worker ran a different deck")
             # The netlist under test reaches the worker as a staged include,
             # which ``deck_sha256`` does not cover.
-            ran = (row.get("include_sha256") or {}).get(unit["netlist"])
+            staged[uid] = include_hashes(work, uid, row)
+            ran = staged[uid].get(unit["netlist"])
             if status == "pass" and ran != netlist_sha[unit["netlist"]]:
                 raise SystemExit(f"{uid}: the worker's {unit['netlist']} is unverified "
                                  f"or differs from this checkout: {ran}")
@@ -509,8 +529,8 @@ def record(works: list[Path], pdk) -> Path:
     (raw / "fleet.json").write_text(json.dumps({
         "klt_version": klt_version,
         "provenance": prov,
-        "units": [{k: u.get(k) for k in ("id", "status", "deck_sha256", "include_sha256",
-                                         "duration_s")}
+        "units": [{**{k: u.get(k) for k in ("id", "status", "deck_sha256", "duration_s")},
+                   "include_sha256": staged.get(u["id"])}
                   for _, u in reported.values()],
     }, indent=1) + "\n", encoding="utf-8")
     detector_sha = hashlib.sha256(DETECTOR.read_bytes()).hexdigest()
