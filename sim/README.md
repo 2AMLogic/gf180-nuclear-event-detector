@@ -363,7 +363,7 @@ Every point simulated.
 
 - The nine 10 pF width misses are all nine `ss` points. The worst width and
   worst residual are at `ss_125c_5.50v` (14.30 µs, +19.47 points). The
-  residual is tracked by #96.
+  residual is examined under #96 below and tracked by #114.
 - The three resistance share misses are `ss` at 125 °C at all three
   supplies; the worst is `ss_125c_5.50v` (#105).
 - The worst capacitance share is at `ss_125c_4.50v`, 10 pF.
@@ -481,7 +481,8 @@ observation is the timer comparator's delay on a 0.1 V/µs ramp. Still open:
   +19.47 points) inside the rows 7 and 8 current budgets and the `CSET`
   capacitance budget.
 
-Replay with `python3 -m sim.tb_flag.residual_probe`.
+Both questions are tracked by #114. Replay with
+`python3 -m sim.tb_flag.residual_probe`.
 
 ### Run commands
 
