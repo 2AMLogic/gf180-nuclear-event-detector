@@ -119,7 +119,7 @@ detector over the full grid, with a `-selftest.md` companion. It supersedes
 on the current one. The December 16 record `20261216-014222-8d697b7` graded the
 archived versions of both benches. Earlier records stay as evidence.
 
-The timing-resistor trim (#105) changed the detector after the `tb_threshold`,
+The timing-resistor trim (#105) changed the detector after the `tb_bit`, `tb_threshold`,
 `tb_sense_bias`, `tb_standby` and `tb_immunity` records named in this file.
 Where they say "current detector" they mean the one before the trim. Those
 benches have not been rerun on the trimmed circuit.
