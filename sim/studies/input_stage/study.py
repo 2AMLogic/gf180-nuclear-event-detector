@@ -57,8 +57,8 @@ def detector(variant: str) -> str:
     return text
 
 
-def run(variant: str, backend: str) -> int:
-    work = HERE / "_build" / variant
+def run(variant: str, backend: str, only: str | None = None) -> int:
+    work = HERE / "_build" / (variant + ("_local" if only else ""))
     shutil.rmtree(work, ignore_errors=True)
     src = work / "src" / "testbench"
     src.mkdir(parents=True)
@@ -70,6 +70,8 @@ def run(variant: str, backend: str) -> int:
     kit = pdk.find_pdk(SIM)
     points = [corners.build_grid(corners.resolve_corners([c]), [t], [v])[0]
               for c, t, v in CORNERS]
+    if only is not None:
+        points = [p for p in points if p.corner_id == only]
     points = [dataclasses.replace(point, index=i) for i, point in enumerate(points)]
     if backend == "batch":
         results = fleet.run_grid_fleet(
@@ -101,8 +103,8 @@ def table() -> int:
         "tq: charge transfer as graded before (bound >= 0.90). tqn: tq net of the no-pulse",
         "detector (bound >= 0.90). Each cell is present / fast_amp / common_gate.",
     ]
-    for n, (c, t, v) in enumerate(CORNERS):
-        cid = data["present"]["points"][n]["corner_id"]
+    for point in data["present"]["points"]:
+        cid = point["corner_id"]
         lines += ["", f"## `{cid}`", "",
                   "| Pulse | " + " | ".join(QUANTITIES) + " |",
                   "|---" * (len(QUANTITIES) + 1) + "|"]
@@ -111,9 +113,11 @@ def table() -> int:
             for q in QUANTITIES:
                 vals = []
                 for name in VARIANTS:
-                    point = data[name]["points"][n]
-                    assert point["corner_id"] == cid
-                    x = point["measurements"].get(f"{q}_{tag}")
+                    at = {p["corner_id"]: p["measurements"] for p in data[name]["points"]}
+                    if cid not in at:
+                        vals.append("not run")
+                        continue
+                    x = at[cid].get(f"{q}_{tag}")
                     vals.append("missing" if x is None else f"{x:.3f}")
                 cells.append(" / ".join(vals))
             lines.append(f"| {tag} | " + " | ".join(cells) + " |")
@@ -128,9 +132,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("run", "table"))
     parser.add_argument("variant", nargs="?", choices=VARIANTS)
+    parser.add_argument("--point", help="run only this corner id (a single local probe)")
     parser.add_argument("--backend", default="batch", choices=("batch", "local"))
     args = parser.parse_args()
-    return run(args.variant, args.backend) if args.command == "run" else table()
+    return run(args.variant, args.backend, args.point) if args.command == "run" else table()
 
 
 if __name__ == "__main__":

@@ -18,7 +18,10 @@ study. Row 1 is graded by the `tb_sense_bias` record, not by these files.
   and a diode-connected mirror input. Pulse current reaches the mirror through
   the channel, with no amplifier in the signal path.
 
-A clamp beside the old input was not simulated.
+In `results.md`, `fast_amp` lifts the 100 uA pulses above ground but leaves the
+1 mA pulses below it at all three corners, as far as `present` does at
+`ss_-40c_4.50v`. `common_gate` meets all four quantities at all 36
+pulse-and-corner cases. A clamp beside the old input was not simulated.
 
 ## What the change does not show
 
