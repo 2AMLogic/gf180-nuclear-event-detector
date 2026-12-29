@@ -99,6 +99,16 @@ PDK needed). Under the hood the CLI is the generic harness:
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
   commands are under *Replaying `tb_flag`* below.
+- [`tb_bit/`](tb_bit/README.md) exercises the internal TEST injection at both
+  threshold and timing endpoints. The
+  [two-point probe](tb_bit/records/20261229-185956-b9d520d.md) on detector
+  `3e4c34f2…bbde4` **failed** at ss / 125 °C / 5.5 V. All four 10 pF cases
+  (both settings, native and stressed TEST) measured 14.301–14.306 µs
+  against the 13 µs upper limit. All eight nominal receiver cases and both
+  disconnected controls passed. The slow-point 10 nF cases passed. The
+  longest measured delay was 129.5 ns under low-current stress. The four
+  native rising trips reproduced the row 2 fleet values at the two points.
+  The 45-point fleet record is outstanding on #109.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 Record `20261229-024233-d866546` (`tb_sense_bias`, pass) grades the current
