@@ -8,6 +8,13 @@ _None yet._
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #88**: Record corrected tb_standby and tb_sense_bias grids over the 45-point PVT matrix
+- **PR #66**: feat(sim): add sensing-bias and standby benches with archived grid records
+- **Issue #56** (closed): T1 item 1 & rows 1/7/8 bring-up: capture 5 V gf180mcuD detector schematic + derived SPICE netlist, attest item 1, and run tb_sense_bias + tb_standby
+- **Issue #58** (closed): Verify GF180 sensing bias and standby current across the 5 V PVT grid
+
 ### 2026-12-26
 
 - **PR #84**: fix(signoff): accept a PR merge whose base moved past the event base SHA
