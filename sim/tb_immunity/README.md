@@ -22,8 +22,10 @@ once for each.
 
 ## Result
 
-**The power-up case of row 6 fails.** Record
-[`20261229-034830-8d8bdad`](records/20261229-034830-8d8bdad.md), schematic netlist, `C_total` 10 nF:
+**The power-up case of row 6 failed on the old sensing input.** Record
+[`20261229-034830-8d8bdad`](records/20261229-034830-8d8bdad.md) used the
+schematic netlist from before [PR #98](https://github.com/2AMLogic/gf180-nuclear-event-detector/pull/98)
+introduced the common-gate input. The run used `C_total` = 10 nF.
 
 - 173 of 180 graded points fail, 7 pass, none is an error. The four controls
   behave as required.
@@ -39,7 +41,7 @@ once for each.
   both steps, so the case fails either way, but the list of which points
   assert is not converged.
 
-The design fault is filed as issue #100.
+Issue #100 tracks the power-up fix and rerun.
 
 The record holds one `C_total` and no Monte Carlo. `record` writes the checks,
 the choice of `C_total`, the step limits and the `V_ref` settling criterion
