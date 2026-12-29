@@ -213,11 +213,17 @@ never edited; a rerun after a design change mints a new one with
 `--supersedes <prior record id>`. On a host that is meant to simulate, drop
 `--backend batch` to run the same decks locally.
 
+New fleet submissions run one ngspice thread per unit (`set num_threads=1`),
+because a worker runs units side by side. With ngspice's default, the first eight
+`tb_flag` units of a submission all hit the 600 s unit timeout; with one
+thread the whole grid simulated. The unit times quoted above predate this.
+
 ### Collecting jobs in a later session
 
 On a batch submit host, set `bench` to either design bench. These two commands
 return after launch. Each prints its scratch workspace and job IDs. Keep each
-workspace on persistent storage, including its `frozen/` and `fleet/` trees.
+workspace on persistent storage, including the submitted `.spice` decks and
+its `frozen/` and `fleet/` trees.
 `--workdir DIR` selects the parent directory.
 
 ```bash
@@ -242,9 +248,10 @@ python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff \
   --attach-from "$selftest_workspace"
 ```
 
-Collection uses KLT's `--attach` and starts zero jobs. It checks the original
-frozen manifest, fragment and request, then verifies each worker's deck and
-included-fragment digests. The normal worker PDK and engine checks still apply.
+Collection uses KLT's `--attach` and starts zero jobs. It validates the original
+frozen manifest, fragment and request, and preserves the original deck bytes
+for jobs submitted with either thread setting. It verifies each worker's deck
+and included-fragment digests along with the worker PDK and engine.
 A previous blocking run can be collected from its `corners/<record-id>/` bundle
 (run) or scratch workspace (selftest) if its job receipt or shard map survives.
 An unfinished shard prevents a record. The KLT transcript in `fleet/` and the
@@ -330,14 +337,41 @@ At 10 pF the resistance, capacitance and residual shares were +1.3433,
 +0.0025 and **+14.2435 points**. The residual exceeds its ±2-point
 allocation. At 10 nF all three shares passed, and the 5 µs maximum step
 gave a width 0.12 µs shorter than the 1 µs step. The two control widths
-were 9.99996 ms and 14.00001 ms. The full 45-point batch record remains
-open on #91. [Nominal measurements](tb_flag/records/20261229-075530-00016a1-nominal.json)
+were 9.99996 ms and 14.00001 ms. [Nominal measurements](tb_flag/records/20261229-075530-00016a1-nominal.json)
 and [raw ngspice logs](tb_flag/corners/20261229-075530-00016a1-nominal/).
 
 This replay grades the detector from #90 with the corrected TRIG excursion
 check. It supersedes the two captures of the previous input stage.
 [Initial capture](tb_flag/records/20261229-025150-24d9f34-nominal.json)
 and [replay after the receiver and input capture fixes](tb_flag/records/20261229-044342-1b2f270-nominal.json).
+
+### Grid result: fail
+
+Record [`20261229-112721-3d0bc2c`](tb_flag/records/20261229-112721-3d0bc2c.md)
+grades all 45 PVT points at both endpoints on detector
+`71382243209d346b1af28a33a1559d59d15ef1dcdc3e49fd70b3a77a491d7287`.
+Every point simulated.
+
+| Check | 10 pF | 10 nF |
+|---|---|---|
+| `V_OL`, settled / during the pulse (at most 1.0 V) | pass, max 0.066 / 0.065 V | pass, max 0.066 / 0.065 V |
+| Release to 0.7 VDD | 45/45 | 45/45 |
+| Width within ±30 % | **36/45**, 9.26 to 14.30 µs | 45/45, 8.02 to 12.47 ms |
+| Resistance share `r - 1` (±24 points) | **42/45**, -19.60 to +24.90 | **42/45**, -19.60 to +24.90 |
+| Capacitance share `r x (c - 1)` (±4 points) | 45/45, -1.36 to +0.99 | 45/45, within ±0.002 |
+| Residual `W/W0 - r x c` (±2 points) | **0/45**, +10.57 to +19.47 | 45/45, -0.38 to -0.13 |
+
+- The nine 10 pF width misses are all nine `ss` points. The worst width and
+  worst residual are at `ss_125c_5.50v` (14.30 µs, +19.47 points). The
+  residual is tracked by #96.
+- The three resistance share misses are `ss` at 125 °C at all three
+  supplies; the worst is `ss_125c_5.50v` (#105).
+- The worst capacitance share is at `ss_125c_4.50v`, 10 pF.
+- The 10 nF width at the 5 µs maximum step minus that at 1 µs runs from
+  -0.65 µs (`ss_27c_4.50v`) to +0.04 µs (`fs_-40c_4.50v`). The record lists
+  it at each point.
+
+These are pre-layout estimates, with the unverified terms listed above.
 
 ### Run commands
 
