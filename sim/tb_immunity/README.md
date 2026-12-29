@@ -39,6 +39,8 @@ once for each.
   both steps, so the case fails either way, but the list of which points
   assert is not converged.
 
+The design fault is filed as issue #100.
+
 The record holds one `C_total` and no Monte Carlo. `record` writes the checks,
 the choice of `C_total`, the step limits and the `V_ref` settling criterion
 into each record under `records/`. Records are append-only.
