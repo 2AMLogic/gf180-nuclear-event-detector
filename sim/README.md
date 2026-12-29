@@ -85,10 +85,17 @@ PDK needed). Under the hood the CLI is the generic harness:
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
   not a `tb.json` fragment; see *Replaying `tb_threshold`*.
-  **The 45-point grid has not been run: there is no grid report or record yet,
-  and row 2 is unmeasured** (the batch fleet refused the launches with
-  `batch_no_capacity`, issue #74). `corners/20261225-105021-ae8cb1a/` holds only
-  the control and the one-corner cross-check, which are not grid evidence.
+  Record [`20261229-004958-243a650`](tb_threshold/records/20261229-004958-243a650.md)
+  grades the deterministic 45-point grid (batch job `klt-sim-7742da0d9695`):
+  **fail**. Every point trips and releases, and rising-trip accuracy
+  (0.819 to 0.985 x `I_set`) and `V_R` are within limits. `M_global` is below its
+  0.92 floor at 36 (10 uA) and 19 (1 mA) of 45 points (worst 0.839), and
+  hysteresis is below 0.30 x `I_set` at 6 and 10 points, all at 125 C (worst
+  0.281). The design follow-up is issue #94. Row 2's fixed-corner mismatch and
+  joint-population runs are still open. `corners/20261225-105021-ae8cb1a/` holds
+  only an earlier control and cross-check, which are not grid evidence. For
+  the original JSON labels on trip currents, see the
+  [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 Record `20261229-024233-d866546` (`tb_sense_bias`, pass) grades the current
@@ -281,8 +288,11 @@ python3 bench.py record <id>                           # grades and writes recor
 ```
 
 The grid goes to the batch fleet. The control (an ideal fixture, no PDK) and
-the cross-check (one corner) are single units. `klt sim` does not grade row 2:
-`bench.py` applies the limits, and a missing trip or release is a failure.
+the cross-check (one corner) are single units. `bench.py` grades row 2 from
+the `klt sim` reports. A completed sweep with no trip or release is an
+electrical miss. A missing rising trip also leaves its two voltage probes
+unavailable. A failed probe at an observed trip, an incomplete sweep, or an
+omitted corner is recorded as an error.
 
 ## Records are append-only evidence
 

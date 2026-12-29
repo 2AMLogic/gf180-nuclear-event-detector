@@ -91,7 +91,7 @@
         {
           "name": "irise",
           "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
-          "unit": "V"
+          "unit": "A"
         },
         {
           "name": "vr",
@@ -123,7 +123,7 @@
         {
           "name": "ifall",
           "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1",
-          "unit": "V"
+          "unit": "A"
         }
       ]
     },
@@ -140,7 +140,7 @@
         {
           "name": "irise",
           "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
-          "unit": "V"
+          "unit": "A"
         },
         {
           "name": "vr",
@@ -172,7 +172,7 @@
         {
           "name": "ifall",
           "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1",
-          "unit": "V"
+          "unit": "A"
         }
       ]
     },
@@ -189,7 +189,7 @@
         {
           "name": "irise",
           "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
-          "unit": "V"
+          "unit": "A"
         },
         {
           "name": "vr",
@@ -221,7 +221,7 @@
         {
           "name": "ifall",
           "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1",
-          "unit": "V"
+          "unit": "A"
         }
       ]
     },
@@ -238,7 +238,7 @@
         {
           "name": "irise",
           "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
-          "unit": "V"
+          "unit": "A"
         },
         {
           "name": "vr",
@@ -270,7 +270,7 @@
         {
           "name": "ifall",
           "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1",
-          "unit": "V"
+          "unit": "A"
         }
       ]
     }
