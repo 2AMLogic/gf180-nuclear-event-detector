@@ -88,7 +88,9 @@ PDK needed). Under the hood the CLI is the generic harness:
   hysteresis is below 0.30 x `I_set` at 6 and 10 points, all at 125 C (worst
   0.281). The design follow-up is issue #94. Row 2's fixed-corner mismatch and
   joint-population runs are still open. `corners/20261225-105021-ae8cb1a/` holds
-  only an earlier control and cross-check, which are not grid evidence.
+  only an earlier control and cross-check, which are not grid evidence. For
+  the original JSON labels on trip currents, see the
+  [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 Records `20261228-133613-631d066` (`tb_standby`) and `20261228-123012-631d066`
@@ -277,8 +279,11 @@ python3 bench.py record <id>                           # grades and writes recor
 ```
 
 The grid goes to the batch fleet. The control (an ideal fixture, no PDK) and
-the cross-check (one corner) are single units. `klt sim` does not grade row 2:
-`bench.py` applies the limits, and a missing trip or release is a failure.
+the cross-check (one corner) are single units. `bench.py` grades row 2 from
+the `klt sim` reports. A completed sweep with no trip or release is an
+electrical miss. A missing rising trip also leaves its two voltage probes
+unavailable. A failed probe at an observed trip, an incomplete sweep, or an
+omitted corner is recorded as an error.
 
 ## Records are append-only evidence
 

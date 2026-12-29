@@ -65,24 +65,24 @@ def _sweep_steps(prefix: str, r_set: float, i_set: float, size: str, alter: dict
     step = STEPS[size] * i_set
     top = SWEEP_TOP * i_set
 
-    def card(name, body):
-        return {"name": name, "spice": f".meas dc {name} {body}", "unit": "V"}
+    def card(name, body, unit):
+        return {"name": name, "spice": f".meas dc {name} {body}", "unit": unit}
 
     up = {
         "name": f"{prefix}_{size}_up",
         "analysis": {"kind": "dc", "args": f"Iph 0 {_num(top)} {_num(step)}"},
         "alter": alter,
         "measurements": [
-            card("irise", "when v(ntrig)=0.5 rise=1"),
-            card("vr", "find v(rset) when v(ntrig)=0.5 rise=1"),
-            card("start", "find v(ntrig) at=0"),
+            card("irise", "when v(ntrig)=0.5 rise=1", "A"),
+            card("vr", "find v(rset) when v(ntrig)=0.5 rise=1", "V"),
+            card("start", "find v(ntrig) at=0", "V"),
         ],
     }
     down = {
         "name": f"{prefix}_{size}_dn",
         "analysis": {"kind": "dc", "args": f"Iph {_num(top)} 0 {_num(-step)}"},
         "alter": alter,
-        "measurements": [card("ifall", "when v(ntrig)=0.5 fall=1")],
+        "measurements": [card("ifall", "when v(ntrig)=0.5 fall=1", "A")],
     }
     return [up, down]
 
@@ -100,7 +100,7 @@ def grid_request() -> dict:
     for label, (r_set, i_set) in SETTINGS.items():
         for size in STEPS:
             steps += _sweep_steps(label, r_set, i_set, size, {"Rset": r_set})
-    # V_ref is read on the fine rising sweeps only.
+    # The detector's internal reference is probed on each rising grid sweep.
     for step in steps:
         if step["name"].endswith("_up"):
             step["measurements"].append(
@@ -193,7 +193,7 @@ def _sub(a, b):
 
 
 def _div(a, b):
-    return None if a is None or b is None else a / b
+    return None if a is None or b is None or b == 0 else a / b
 
 
 def derive(v: dict, label: str) -> dict:
@@ -212,21 +212,24 @@ def derive(v: dict, label: str) -> dict:
     # A sweep must start below the trip: otherwise the rising edge is not one.
     starts = [get(f"{s}_up.start") for s in STEPS]
     failures = []
-    if i_rise is None:
-        failures.append("did not trip")
-    if i_fall is None:
-        failures.append("did not release")
-    if any(s is None or s >= 0.5 for s in starts):
+    # An explicit null crossing is a completed sweep with no edge. An absent
+    # key is missing evidence, accounted for in the row's errors.
+    for size in STEPS:
+        for probe, miss in (("up.irise", "did not trip"), ("dn.ifall", "did not release")):
+            name = f"{label}_{size}_{probe}"
+            if name in v and v[name] is None:
+                failures.append(miss if size == "fine" else f"coarse sweep {miss}")
+    if any(s is not None and s >= 0.5 for s in starts):
         failures.append("sweep did not start untripped")
     if i_rise is not None and not check_accuracy(i_rise, i_set):
         failures.append("accuracy")
-    if hyst is None or hyst < HYSTERESIS_MIN:
+    if hyst is not None and hyst < HYSTERESIS_MIN:
         failures.append("hysteresis")
-    if vr is None or not VR_BAND[0] <= vr <= VR_BAND[1]:
+    if vr is not None and not VR_BAND[0] <= vr <= VR_BAND[1]:
         failures.append("V_R factor")
-    if mglobal is None or not MGLOBAL_BAND[0] <= mglobal <= MGLOBAL_BAND[1]:
+    if mglobal is not None and not MGLOBAL_BAND[0] <= mglobal <= MGLOBAL_BAND[1]:
         failures.append("M_global factor")
-    if any(s is None or abs(s) > SWEEP_TOL for s in shift):
+    if any(s is not None and abs(s) > SWEEP_TOL for s in shift):
         failures.append("sweep dependence")
     return {"i_rise": i_rise, "i_fall": i_fall, "vr": vr, "vref": vref, "rise": rise,
             "fall": fall, "hyst": hyst, "mglobal": mglobal, "shift": shift,
@@ -271,37 +274,71 @@ def _expected_points() -> set:
     return {(p, t, v) for p in PROCESSES for t in TEMPERATURES_C for v in SUPPLIES_V}
 
 
-def simulation_errors(report: dict) -> dict:
-    """``{point: [diagnostic codes]}`` for units whose simulation did not complete cleanly.
+def _read_sweep(step, outcomes):
+    """Read one completed DC sweep and identify missing results for its requested probes."""
+    prefix = step["name"] + "."
+    probes = {m["name"]: outcomes.get(prefix + m["name"], {}) for m in step["measurements"]}
+    readings = {name: m["value"] for name, m in probes.items()
+                if m.get("value") is not None and m.get("status", "pass") == "pass"}
+    missing = probes.keys() - readings.keys()
+    no_value = {name for name, m in probes.items()
+                if m.get("status") == "error" and "value" in m and m["value"] is None}
+    edge = "irise" if "irise" in probes else "ifall"
+    if edge in no_value and not ({"vr", "vref"} & readings.keys()):
+        # A successful FIND proves a crossing even if WHEN failed. Without a crossing,
+        # KLT reports no value for both the WHEN and its dependent FINDs.
+        readings[edge] = None
+        missing -= no_value & {edge, "vr", "vref"}
+    return ({prefix + name: value for name, value in readings.items()},
+            [f"measurement {prefix}{name}" for name in sorted(missing)])
 
-    ``klt sim`` marks a ``.meas`` with no crossing with the ``measurement``
-    code. That alone is an electrical result, not a simulation error.
-    """
-    out = {}
-    for corner in report["corners"]:
-        codes = sorted({d["code"] for d in corner.get("diagnostics", [])
-                        if d.get("severity") == "error" and d["code"] != "measurement"})
-        unexplained = (corner.get("status") == "error" and not codes and not any(
-            d["code"] == "measurement" for d in corner.get("diagnostics", [])))
-        if codes or unexplained:
-            out[point_of(corner)] = codes or ["unclassified"]
-    return out
+
+def _grade_corner(corner, steps):
+    """Grade measured limits and collect simulation/coverage errors separately per setting."""
+    diagnostics = {d["code"] for d in corner.get("diagnostics", []) if d.get("severity") == "error"}
+    outcomes = {m["name"]: m for m in corner.get("measurements", [])}
+    step_status = {s["name"]: s["status"] for s in corner.get("steps", [])}
+    errors = diagnostics.copy()
+    if any(m.get("status") == "error" for m in outcomes.values()):
+        errors.discard("measurement")  # resolved from each requested probe in _read_sweep
+    if "error" in step_status.values():
+        errors.discard("step_failed")  # other steps may still supply measured values
+    if not corner:
+        errors.add("missing corner")
+    elif corner.get("status") == "error" and not diagnostics:
+        errors.add("unclassified")
+    elif corner.get("status") == "inconclusive":
+        errors.add("inconclusive")
+    if errors:
+        return {label: dict(derive({}, label), errors=sorted(errors)) for label in SETTINGS}
+
+    readings = {}
+    probe_errors = {label: [] for label in SETTINGS}
+    for step in steps:
+        name = step["name"]
+        label = name.split("_", 1)[0]
+        if step_status.get(name) != "ok":
+            probe_errors[label].append(f"incomplete sweep {name}")
+            continue
+        measured, missing = _read_sweep(step, outcomes)
+        readings.update(measured)
+        probe_errors[label].extend(missing)
+    return {label: dict(derive(readings, label), errors=probe_errors[label]) for label in SETTINGS}
 
 
 def grade_grid(report: dict) -> dict:
-    """``{label: [(point, derived)]}`` over all 45 points; a dropped point fails."""
-    seen = {point_of(c): values(c) for c in report["corners"]}
+    """Grade all 45 expected points, including a coverage error for each missing corner."""
+    seen = {point_of(c): c for c in report["corners"]}
     unexpected = set(seen) - _expected_points()
     if unexpected or len(seen) != len(report["corners"]):
         raise ValueError(f"report corners are not the grid: {sorted(unexpected)}")
     order = sorted(_expected_points(),
                    key=lambda p: (PROCESSES.index(p[0]), p[1], p[2]))
-    graded = {label: [(p, derive(seen.get(p, {}), label)) for p in order] for label in SETTINGS}
-    errors = simulation_errors(report)
-    for rows in graded.values():
-        for point, d in rows:
-            if point in errors or point not in seen:
-                d["failures"].insert(0, "simulation error")
+    steps = grid_request()["analysis_steps"]
+    graded = {label: [] for label in SETTINGS}
+    for point in order:
+        for label, result in _grade_corner(seen.get(point, {}), steps).items():
+            graded[label].append((point, result))
     return graded
 
 
@@ -320,7 +357,11 @@ def record(record_id: str) -> str:
     graded = grade_grid(grid)
     failed = sum(1 for rows in graded.values() for _, d in rows if d["failures"])
 
-    errors = simulation_errors(grid)
+    errors = {}
+    for rows in graded.values():
+        for point, d in rows:
+            if d["errors"]:
+                errors.setdefault(point, set()).update(d["errors"])
     cross_job = (cross["environment"].get("remote") or {}).get("job_id")
     cross_where = f"batch job `{cross_job}`" if cross_job else "local"
     ctl = values(control["corners"][0])
@@ -350,7 +391,8 @@ def record(record_id: str) -> str:
         "", "## Run", "",
         f"- Batch job: `{remote['job_id']}` (`klt sim`, backend `batch`; report "
         f"`corners/{record_id}/grid.report.json`)",
-        f"- Matrix: {', '.join(PROCESSES)} x {', '.join(map(str, TEMPERATURES_C))} C x "
+        f"- {'Requested matrix' if errors else 'Matrix'}: "
+        f"{', '.join(PROCESSES)} x {', '.join(map(str, TEMPERATURES_C))} C x "
         f"{', '.join(f'{v:.1f}' for v in SUPPLIES_V)} V = 45 points; both settings at every point",
         f"- Detector netlist SHA-256: `{sha256(ROOT / 'design' / 'gf180_nuclear_event_detector.spice')}`",
         f"- Bench netlist SHA-256: `{sha256(HERE / 'testbench' / 'tb_threshold.spice')}`",
@@ -358,13 +400,15 @@ def record(record_id: str) -> str:
         f"- PDK: gf180mcuD, {json.loads((ROOT / 'sim' / 'toolchain.json').read_text())['pdk_version']}",
         f"- klt report status: `{grid.get('status')}` (limits are graded here, not by klt)",
         f"- Simulation errors: **{len(errors)} of 45 units**"
-        + "".join(f"; {p[0]} {_cond(p)} ({', '.join(c)})" for p, c in errors.items()),
+        + "".join(f"; {p[0]} {_cond(p)} ({', '.join(sorted(c))})" for p, c in errors.items()),
         f"- Points with at least one miss, over both settings: **{failed} of 90**",
         "", "## Method", "",
         "- Photocurrent `Iph` is forced from `SENSE` to ground and swept as a DC sweep,",
         f"  0 to {SWEEP_TOP:g} x I_set and back. A DC sweep is the quasi-static limit: it has no",
         "  sweep rate. The up sweep starts untripped, the down sweep starts tripped.",
-        f"  The sweep top is {SWEEP_TOP:g} x I_set: a `none` I_rise means no trip up to that current,",
+        f"  The sweep top is {SWEEP_TOP:g} x I_set: "
+        + ("in a row without errors, " if errors else "")
+        + "a `none` I_rise means no trip up to that current,",
         "  not that the circuit never trips.",
         f"- Graded step: {STEPS['fine']} x I_set. Each sweep is repeated with a step of",
         f"  {STEPS['coarse']} x I_set; the trips must agree within {SWEEP_TOL} x I_set.",
@@ -412,15 +456,16 @@ def record(record_id: str) -> str:
                 "`I` columns are amperes. Ratios are to I_set. `shift` is coarse minus fine "
                 "(rise, fall), in I_set.", "",
                 "| Point | I_rise | I_fall | I_rise/I_set | hyst/I_set | V_R (V) | V_ref (V) | "
-                "M_global | shift | Misses |",
-                "|---|---|---|---|---|---|---|---|---|---|"]
+                "M_global | shift | Misses |" + (" Errors |" if errors else ""),
+                "|---|---|---|---|---|---|---|---|---|---|" + ("---|" if errors else "")]
         for point, d in rows:
             amps = lambda x: "none" if x is None else f"{x:.5e}"  # noqa: E731
             out.append(
                 f"| {point[0]} {_cond(point)} | {amps(d['i_rise'])} | {amps(d['i_fall'])} | "
                 f"{_fmt(d['rise'])} | {_fmt(d['hyst'])} | {_fmt(d['vr'])} | {_fmt(d['vref'])} | "
                 f"{_fmt(d['mglobal'])} | {_fmt(d['shift'][0])}, {_fmt(d['shift'][1])} | "
-                f"{', '.join(d['failures']) or '-'} |")
+                f"{', '.join(d['failures']) or '-'} |"
+                + (f" {', '.join(d['errors']) or '-'} |" if errors else ""))
         out.append("")
 
     nominal = dict(graded["u10"])[("tt", 27, 5.0)], dict(graded["m1"])[("tt", 27, 5.0)]

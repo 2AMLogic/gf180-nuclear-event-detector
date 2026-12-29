@@ -16,7 +16,7 @@
         {
           "name": "irise",
           "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
-          "unit": "V"
+          "unit": "A"
         }
       ]
     },
@@ -34,7 +34,7 @@
         {
           "name": "irise",
           "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
-          "unit": "V"
+          "unit": "A"
         }
       ]
     },
@@ -52,7 +52,7 @@
         {
           "name": "irise",
           "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
-          "unit": "V"
+          "unit": "A"
         }
       ]
     },
@@ -70,7 +70,7 @@
         {
           "name": "irise",
           "spice": ".meas dc irise when v(ntrig)=0.5 rise=1",
-          "unit": "V"
+          "unit": "A"
         }
       ]
     }
