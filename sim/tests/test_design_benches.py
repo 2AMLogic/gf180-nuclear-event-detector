@@ -787,6 +787,8 @@ class Summaries(unittest.TestCase):
             kind, tag = name.rsplit("_", 2)[0], "_".join(name.rsplit("_", 2)[1:])
             if kind == "tq":
                 return 0.5 if tag == "p1000_s0" else 1.0
+            if kind == "tqn":
+                return 0.4 if tag == "p100_s0" else 1.0
             if kind == "vmin":
                 if tag == "p10_s0":
                     return 0.0
@@ -799,13 +801,13 @@ class Summaries(unittest.TestCase):
                 return 0.78
             return 0.0
 
-        results = self._results([f"{k}_{t}" for k in ("tq", "vmin", "vmaxr", "vsenser") for t in tags], value)
+        results = self._results([f"{k}_{t}" for k in ("tq", "tqn", "vmin", "vmaxr", "vsenser") for t in tags], value)
         tb = testbench.load(SIM / "tb_sense_bias")
         failures = report.evaluate_checks(tb.checks, results, {}, allow_unswept_axes=True)
         lines = hook.summarize({"checks": {"failures": failures}}, results, tb)
         row = next(ln for ln in lines if ln.startswith("| `tt_27c_5.00v`"))
-        self.assertIn("| 0.500 | p1000_s0 | -0.700 | p1000_s0 | 1.200 | p1000_s1 |", row)
-        self.assertIn("| p10_s0, p1000_s0, p1000_s1, p1000_s2, p1000_s3 |", row)
+        self.assertIn("| 0.500 | p1000_s0 | 0.400 | p100_s0 | -0.700 | p1000_s0 | 1.200 | p1000_s1 |", row)
+        self.assertIn("| p10_s0, p100_s0, p1000_s0, p1000_s1, p1000_s2, p1000_s3 |", row)
         self.assertIn("**Lowest sensing-node voltage on the grid**: -0.700 V", "\n".join(lines))
 
 

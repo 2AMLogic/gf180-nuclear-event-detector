@@ -70,6 +70,15 @@ def instances() -> list[tuple[str, str, str, str, str, str, str]]:
     ]
 
 
+def references() -> list[tuple[int, str, str]]:
+    """``[(instance index, peak tag, R_set)]``: one detector per setting that
+    gets no photocurrent. It sees the same supply, reset and bias history as
+    the pulsed instances, so its mirror-input charge is the part of ``qmir``
+    that the photocurrent did not cause."""
+    first = len(instances())
+    return [(first + k, ptag, rset) for k, (ptag, _peak, rset) in enumerate(PEAKS)]
+
+
 def analyses() -> list[str]:
     lines = ["op"]
     lines += [
@@ -88,11 +97,25 @@ def analyses() -> list[str]:
             f"@m.x{i}.xmpin.m0[id]", f"@m.x{i}.xmpsen.m0[id]",
             f"v(x{i}.cmpp)", f"v(x{i}.cmpn)", f"v(x{i}.trig)",
         ]
+    for i, _ptag, _rset in references():
+        saved.append(f"@m.x{i}.xmpin.m0[id]")
     lines.append("save " + " ".join(saved))
     lines.append(f"tran 1n {T_STOP}")
     for i in range(len(instances())):
         lines.extend(pulse_measurements(i))
+    for i, _ptag, _rset in references():
+        lines.extend(mirror_charge(i))
     return lines
+
+
+def mirror_charge(i: int) -> list[str]:
+    """Mirror-input charge above its pre-pulse level over the window."""
+    return [
+        f"let mirror{i} = @m.x{i}.xmpin.m0[id]",
+        f"meas tran baseline{i} find mirror{i} at={T_BASELINE}",
+        f"let excess{i} = mirror{i} - baseline{i}",
+        f"meas tran qmirror{i} integ excess{i} from={T_ONSET} to={T_STOP}",
+    ]
 
 
 def pulse_measurements(i: int) -> list[str]:
@@ -117,7 +140,9 @@ def pulse_measurements(i: int) -> list[str]:
 
 def measures() -> dict[str, str]:
     out: dict[str, str] = {}
-    for i, (tag, *_) in enumerate(instances()):
+    ref = {ptag: i for i, ptag, _rset in references()}
+    for i, (tag, ptag, *_) in enumerate(instances()):
+        out[f"tqn_{tag}"] = f"(qmirror{i}-qmirror{ref[ptag]})/qphoto{i}"
         out[f"vsense_{tag}"] = f"op1.vs{i}"
         out[f"vsenser_{tag}"] = f"op1.vsr{i}"
         out[f"cj_{tag}"] = f"op1.cj{i}*1e12"
@@ -180,6 +205,16 @@ def checks() -> dict[str, dict]:
                 "the charge drawn from the junction capacitance and qmir near zero. The "
                 "peak ratio tpk is reported, not graded: how fast the mirror follows "
                 "the edge is the response-time row's question (record 0003)."
+            ),
+            "min": TRANSFER_MIN,
+        }
+    for tag, ptag, peak, _rset, stag, _tr, _td in instances():
+        out[f"tqn_{tag}"] = {
+            "description": (
+                f"Net transfer, peak {peak}, shape {stag}: tq with the mirror-input "
+                "charge of the same setting's no-pulse detector subtracted from qmir, so "
+                "that a drift of the pre-pulse level cannot count as transferred charge. "
+                "Graded at the same limit as tq, and in addition to it."
             ),
             "min": TRANSFER_MIN,
         }
@@ -246,6 +281,20 @@ def fragment(detector: str) -> str:
             f"cflag{i} flag{i} 0 {FLAG_LOAD}",
         ]
         ics += [f"v(x{i}.q)=0", f"v(x{i}.qb)={{vdd_val}}"]
+    for i, ptag, rset in references():
+        lines += [
+            "",
+            f"* ---- no-pulse reference for {ptag} (R_set {rset}) ----",
+            f"vs{i} vsrc{i} 0 {{vdd_val}}",
+            f"vv{i} vsrc{i} vdd{i} 0",
+            f"x{i} vdd{i} 0 sense{i} rset{i} test{i} cset{i} flag{i} {bc.SUBCKT}",
+            f"rset{i} rset{i} 0 {rset}",
+            f"vtest{i} test{i} 0 0",
+            f"vc{i} cset{i} 0 PWL(0 {{vdd_val}} {T_HOLD} {{vdd_val}} {T_FALL} 0 {T_BASELINE} 0 {T_ONSET} 0 {T_STOP} 0)",
+            f"rpu{i} vsrc{i} flag{i} {PULLUP_OHMS}",
+            f"cflag{i} flag{i} 0 {FLAG_LOAD}",
+        ]
+        ics += [f"v(x{i}.q)=0", f"v(x{i}.qb)={{vdd_val}}"]
     lines += ["", "* one-shot latch reset in every instance (Q low): the start of the"]
     lines += ["* solve, beside the vc-driven reset the analyses perform"]
     for directive in (".ic ", ".nodeset "):
@@ -274,7 +323,8 @@ def manifest() -> dict:
             "at every grid point the junction is reverse-biased within 0 < V(SENSE) <= "
             "VDD, quiescent and through every pulse, and at least 90 % of each pulse's "
             "photocurrent charge in the observation window is supplied through the "
-            "mirror input. The peak transfer ratio and the comparator response are "
+            "mirror input, as integrated (tq) and net of a no-pulse detector (tqn). "
+            "The peak transfer ratio and the comparator response are "
             "recorded, not graded here (rows 2 and 3 grade them). A pass covers the "
             "simulated model: the diode model has no collection-efficiency term, and "
             "the junction area is checked against the layout by LVS at the layout "
@@ -304,6 +354,9 @@ def manifest() -> dict:
                 "of the slowest shape; 95 % of its charge). Both charges in the transfer "
                 "criterion are integrated over the same window from the simulated "
                 "waveforms. The mirror baseline is sampled 1 ps before onset.",
+                "tqn subtracts from qmir the same quantity measured on a detector of the "
+                "same setting that gets no photocurrent; it is graded beside tq at the "
+                "same limit.",
                 "The one-shot latch is put into reset through the block's own path before "
                 "the pulse (CSET held at VDD, then released to 0 V); the timing pin stays "
                 "at 0 V, so a latch set by the pulse does not time out inside the window.",

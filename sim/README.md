@@ -91,11 +91,13 @@ PDK needed). Under the hood the CLI is the generic harness:
   the control and the one-corner cross-check, which are not grid evidence.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
-Records `20261228-133613-631d066` (`tb_standby`) and `20261228-123012-631d066`
-(`tb_sense_bias`) grade the committed benches over the full grid, each with a
-`-selftest.md` companion, and supersede the December 16 record
-`20261216-014222-8d697b7`, which graded the archived versions and stays as
-evidence. Both new records fail; their tables name where.
+Record `20261229-024233-d866546` (`tb_sense_bias`, pass) grades the current
+detector over the full grid, with a `-selftest.md` companion. It supersedes
+`20261228-123012-631d066` (fail), which graded the previous input stage (issue
+#90; see `studies/input_stage/`). Record `20261228-133613-631d066`
+(`tb_standby`, fail) was taken on that previous circuit and has not been re-run
+on the current one. The December 16 record `20261216-014222-8d697b7` graded the
+archived versions of both benches. Earlier records stay as evidence.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -177,8 +179,10 @@ python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --
 python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch --max-workers 8 --unit-timeout 1200 --max-units-per-job 8
 ```
 
-These are the options the two records ran with (submitted with `--submit-only`
-and collected with `--attach-from`, see below): eight workers, two-corner
+These are the options the two December 28 records ran with (submitted with
+`--submit-only` and collected with `--attach-from`, see below; the current
+`tb_sense_bias` record used 16 units per job, a 1,800 s unit timeout and
+`--capacity-wait 3600`): eight workers, two-corner
 negative controls, and `--max-units-per-job 8`, which splits a grid into
 concurrent fleet jobs of at most eight points under the fleet's 3,600 s job
 ceiling; the record then lists every job. The unit timeout is per bench.
@@ -220,7 +224,7 @@ command grades both its normal and sabotaged jobs and prints a **new**
 workspace containing the validated `selftest-result.md`.
 
 ```bash
-# the record being replaced; for tb_sense_bias: 20261228-123012-631d066
+# the record being replaced; for tb_sense_bias: 20261229-024233-d866546
 prior_record=20261228-133613-631d066
 python3 -m sim.harness.cli run "$bench" "${batch[@]}" --attach-from "$grid_workspace" \
   --supersedes "$prior_record"
