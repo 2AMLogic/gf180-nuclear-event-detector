@@ -1,0 +1,341 @@
+{
+  "deterministic_record": "20261229-092817-21146d8",
+  "detector_sha256": "3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4",
+  "tie_tolerance": 0.0005,
+  "tie_reason": "the deterministic trips are resolved to one graded sweep step, so margins closer than that step are not distinguishable and every tied point is sampled",
+  "fixed": [
+    {
+      "setting": "u10",
+      "corner": "tt",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "tt",
+      "temperature_c": 125,
+      "supply_v": 4.5,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "tt",
+      "temperature_c": 125,
+      "supply_v": 5.0,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "tt",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "ff",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "ff",
+      "temperature_c": 125,
+      "supply_v": 4.5,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "ff",
+      "temperature_c": 125,
+      "supply_v": 5.0,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "ff",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "ss",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "ss",
+      "temperature_c": 125,
+      "supply_v": 4.5,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "ss",
+      "temperature_c": 125,
+      "supply_v": 5.0,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "ss",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "fs",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "fs",
+      "temperature_c": 125,
+      "supply_v": 4.5,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "fs",
+      "temperature_c": 125,
+      "supply_v": 5.0,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "fs",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "sf",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "sf",
+      "temperature_c": 125,
+      "supply_v": 4.5,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "sf",
+      "temperature_c": 125,
+      "supply_v": 5.0,
+      "limits": [
+        "hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "corner": "sf",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "tt",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "tt",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "ff",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "ff",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "ss",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "ss",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "fs",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "fs",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "sf",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "limits": [
+        "hi"
+      ]
+    },
+    {
+      "setting": "m1",
+      "corner": "sf",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "limits": [
+        "lo",
+        "hy"
+      ]
+    }
+  ],
+  "joint": [
+    {
+      "setting": "u10",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "selected_by": [
+        "sf:hi"
+      ]
+    },
+    {
+      "setting": "u10",
+      "temperature_c": 125,
+      "supply_v": 4.5,
+      "selected_by": [
+        "ss:hy",
+        "fs:hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "temperature_c": 125,
+      "supply_v": 5.0,
+      "selected_by": [
+        "fs:hy",
+        "ss:hy"
+      ]
+    },
+    {
+      "setting": "u10",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "selected_by": [
+        "fs:lo",
+        "fs:hy"
+      ]
+    },
+    {
+      "setting": "m1",
+      "temperature_c": -40,
+      "supply_v": 4.5,
+      "selected_by": [
+        "sf:hi"
+      ]
+    },
+    {
+      "setting": "m1",
+      "temperature_c": 125,
+      "supply_v": 5.5,
+      "selected_by": [
+        "fs:lo",
+        "fs:hy"
+      ]
+    }
+  ]
+}

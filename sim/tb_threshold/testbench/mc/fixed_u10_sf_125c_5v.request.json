@@ -1,0 +1,163 @@
+{
+  "netlist": "../tb_mc_fixed.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice",
+    "param_file": "libs.tech/ngspice/design.ngspice",
+    "pdk_expect": {
+      "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67"
+    }
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      125
+    ],
+    "supply_v": {
+      "vdd": [
+        5.0
+      ]
+    }
+  },
+  "monte_carlo": {
+    "n": 300,
+    "seed": 128000,
+    "vary": "mismatch",
+    "seed_mode": "sequential",
+    "mismatch_scale": 1
+  },
+  "analysis_steps": [
+    {
+      "name": "up",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 0 3e-05 5e-09"
+      },
+      "alter": {
+        "Rset": 100000.0
+      },
+      "measurements": [
+        {
+          "name": "irise",
+          "unit": "A",
+          "spice": ".meas dc irise when v(ntrig)=0.5 rise=1"
+        },
+        {
+          "name": "vr",
+          "unit": "V",
+          "spice": ".meas dc vr find v(rset) when v(ntrig)=0.5 rise=1"
+        },
+        {
+          "name": "vref",
+          "unit": "V",
+          "spice": ".meas dc vref find v(xdut.vref) when v(ntrig)=0.5 rise=1"
+        },
+        {
+          "name": "start",
+          "unit": "V",
+          "limits": {
+            "max": 0.5
+          },
+          "spice": ".meas dc start find v(ntrig) at=0"
+        },
+        {
+          "name": "gdiff",
+          "unit": "V",
+          "expr": "v(g1)[0]-v(g2)[0]"
+        },
+        {
+          "name": "sw_global",
+          "unit": "V",
+          "expr": "v(swg)[0]"
+        },
+        {
+          "name": "sw_mismatch",
+          "unit": "V",
+          "expr": "v(swm)[0]"
+        }
+      ]
+    },
+    {
+      "name": "dn",
+      "analysis": {
+        "kind": "dc",
+        "args": "Iph 3e-05 0 -5e-09"
+      },
+      "alter": {
+        "Rset": 100000.0
+      },
+      "measurements": [
+        {
+          "name": "ifall",
+          "unit": "A",
+          "spice": ".meas dc ifall when v(ntrig)=0.5 fall=1"
+        },
+        {
+          "name": "gdiff",
+          "unit": "V",
+          "expr": "v(g1)[0]-v(g2)[0]"
+        }
+      ]
+    }
+  ],
+  "measurements": [
+    {
+      "name": "rise",
+      "unit": "ratio",
+      "expr": "up.irise / 1e-05",
+      "limits": {
+        "min": 0.75,
+        "max": 1.25
+      }
+    },
+    {
+      "name": "hyst",
+      "unit": "ratio",
+      "expr": "(up.irise - dn.ifall) / 1e-05",
+      "limits": {
+        "min": 0.3
+      }
+    },
+    {
+      "name": "vrf",
+      "unit": "ratio",
+      "expr": "up.vr",
+      "limits": {
+        "min": 0.9,
+        "max": 1.1
+      }
+    },
+    {
+      "name": "ratio",
+      "unit": "ratio",
+      "expr": "up.irise / (up.vr / 100000)"
+    }
+  ],
+  "options": {
+    "timeout_s": 600,
+    "keep_artifacts": false,
+    "require_pdk_match": true,
+    "ngspice_init": [
+      "set numdgt=12",
+      "set measureprec=12"
+    ],
+    "summarise_coverage": true
+  },
+  "batch": {
+    "job_timeout_s": 3600,
+    "capacity_wait_s": 600
+  }
+}
