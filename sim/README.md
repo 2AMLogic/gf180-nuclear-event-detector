@@ -281,10 +281,11 @@ of reset-initialized operation. The bench checks Q, QB and FLAG throughout
 that initial period. To qualify the trigger, TRIG must start low, rise
 through 0.3 VDD by FLAG assertion and reach 0.7 VDD during TEST on the
 same excursion. At each endpoint the bench measures the minimum FLAG voltage
-during the first pulse, times the interval between the first falling and next rising 0.3 VDD
-crossings, and checks for 0.7 VDD before another assertion. Both receiver
-levels use instantaneous VDD. A separate operating point holds the latch on
-to measure settled low voltage with the same 10 kΩ pull-up to VDD.
+during the first pulse, times the interval between the first falling and
+next rising 0.3 VDD crossings, and checks for 0.7 VDD before another
+assertion. Both receiver levels use instantaneous VDD. A separate operating
+point holds the latch on to measure settled low voltage with the same 10 kΩ
+pull-up to VDD.
 
 ### Pre-layout capacitance budgets
 
@@ -323,18 +324,20 @@ instance-local spread and physical junction leakage at the VDD-tied well
 ### Measured result
 
 The nominal tt / 5 V / 27 °C design record measured 0.03861 V with the
-driver held on. Both pulses reached 0.03826 V or lower and returned to
-0.7 VDD. Widths were 11.5592 µs at 10 pF and 10.11565 ms at 10 nF.
+driver held on. Both pulses reached 0.03824 V or lower and returned to
+0.7 VDD. Widths were 11.5589 µs at 10 pF and 10.11558 ms at 10 nF.
 At 10 pF the resistance, capacitance and residual shares were +1.3433,
-+0.0025 and **+14.2465 points**. The residual exceeds its ±2-point
++0.0025 and **+14.2435 points**. The residual exceeds its ±2-point
 allocation. At 10 nF all three shares passed, and the 5 µs maximum step
-gave a width 0.05 µs shorter than the 1 µs step. The two control widths
-were 9.99996 ms and 13.99997 ms. The full 45-point batch record remains
-open on #91. [Nominal measurements](tb_flag/records/20261229-044342-1b2f270-nominal.json)
-and [raw ngspice logs](tb_flag/corners/20261229-044342-1b2f270-nominal/).
+gave a width 0.12 µs shorter than the 1 µs step. The two control widths
+were 9.99996 ms and 14.00001 ms. The full 45-point batch record remains
+open on #91. [Nominal measurements](tb_flag/records/20261229-075530-00016a1-nominal.json)
+and [raw ngspice logs](tb_flag/corners/20261229-075530-00016a1-nominal/).
 
-This replay supersedes the earlier nominal capture after fixes to receiver
-crossing detection and input capture. [Earlier nominal record](tb_flag/records/20261229-025150-24d9f34-nominal.json).
+This replay grades the detector from #90 with the corrected TRIG excursion
+check. It supersedes the two captures of the previous input stage.
+[Initial capture](tb_flag/records/20261229-025150-24d9f34-nominal.json)
+and [replay after the receiver and input capture fixes](tb_flag/records/20261229-044342-1b2f270-nominal.json).
 
 ### Run commands
 
