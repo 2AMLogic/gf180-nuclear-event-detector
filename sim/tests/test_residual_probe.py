@@ -139,14 +139,17 @@ class RampEndpoints(unittest.TestCase):
                 "vc cset 0 PWL(0 0 2u 0 3u -0.25 6u 1.25)",
                 "vrc xdut.rcmp 0 PWL(0 0 6u 0 7u 5)", "vq xdut.q 0 PWL(0 5 7u 5 8u 0)",
                 "icharge 0 meter 1u", "vmeter meter 0 0", ".control",
-                "tran 10n 10u", "let asserted=3u", "let width=5u", "let residual=0",
-                "let const.rint_mohm=1", "let const.rint_a=1u",
-                "let const.lumped_pf=10", "let const.cset_pin_pf=0", *probe.intervals("short", 10),
+                *probe.declare_constants([
+                    "tran 10n 10u", "let asserted=3u", "let width=5u", "let residual=0",
+                    "let const.rint_mohm=1", "let const.rint_a=1u",
+                    "let const.lumped_pf=10", "let const.cset_pin_pf=0", *probe.intervals("short", 10),
+                ]),
                 *(f"let m_{key} = const.{key}_short" for key in probe.VALUES),
                 "print " + " ".join(f"m_{key}" for key in probe.VALUES), ".endc", ".end", "",
             ]))
             run = subprocess.run(["ngspice", "-b", str(deck)], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("Error:", run.stderr)
         m = runner.parse_measurements(run.stdout)
         for name, expected in (("v_before_test", 0), ("v_start", -0.25), ("v_end", 1),
                                ("ramp_us", 2.5), ("c_eff_pf", 2), ("swing_us", 2.5),

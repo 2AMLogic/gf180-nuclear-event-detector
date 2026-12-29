@@ -133,6 +133,17 @@ def intervals(tag, total):
     ]
 
 
+def declare_constants(commands):
+    """Create persistent scalars before the first analysis switches plots.
+
+    In ngspice 46, assigning const.name from an analysis plot can update a
+    vector in the const plot only if that vector already exists there.
+    """
+    names = re.findall(r"^ *let const\.(\w+) *=", "\n".join(commands), re.MULTILINE)
+    declarations = [f"let {name} = 0" for name in dict.fromkeys(names)]
+    return ["setplot const", *declarations, *commands]
+
+
 def analyses(runs=RUNS):
     """The generated analyses, with interval measurements added to each run."""
     lines = []
@@ -148,7 +159,7 @@ def analyses(runs=RUNS):
         lines.append(line)
         if line.startswith("let const.rint_mohm"):
             lines.append(f"let const.rint_a = {g.RINT_CURRENT}")
-    return lines + intervals(run[0], run[1])
+    return declare_constants(lines + intervals(run[0], run[1]))
 
 
 def capture_inputs():
