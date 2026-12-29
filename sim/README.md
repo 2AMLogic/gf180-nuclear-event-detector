@@ -420,9 +420,9 @@ comparisons with `python3 -m sim.tb_flag.rint_probe` at `a88ad0d`.
 
 ### Where the 10 pF residual comes from (#96)
 
-Record [`20261229-193901-cadb3b9-residual`](tb_flag/records/20261229-193901-cadb3b9-residual.json)
+Record [`20261229-194642-d771530-residual`](tb_flag/records/20261229-194642-d771530-residual.json)
 splits the pulse at tt / 27 °C / 5 V on detector `3e4c34f2…2bbde4` (bench
-script at `cadb3b9`, [raw logs](tb_flag/corners/20261229-193901-cadb3b9-residual/)).
+script at `d771530`, [raw logs](tb_flag/corners/20261229-194642-d771530-residual/)).
 The fixture, reset, TEST stimulus, 10 kΩ pull-up and 10 pF `FLAG` load are
 those of the row 4 bench. The residual is `W - R_int x C_total`, and the
 terms below add up to it at each endpoint.
