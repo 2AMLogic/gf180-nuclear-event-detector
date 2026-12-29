@@ -35,14 +35,18 @@ Done and evidenced on `main`:
   derived SPICE subcircuit are committed and attested
   ([`design/README.md`](design/README.md), #57, PR #62).
 - **T1 item 10 (Repo hygiene) `met`** (#55).
+- **Row 2 deterministic grid measured: fail**
+  ([record `20261229-004958-243a650`](sim/tb_threshold/records/20261229-004958-243a650.md),
+  #89). All 90 setting/point rows trip within accuracy; the `M_global`
+  allocation and the hysteresis bound are missed (design follow-up #94). The
+  fixed-corner mismatch and joint-population runs remain open.
 
 Not done:
 
 - **2 of 11 T1 items are met; `tier` is `null`.** Items 2–9 and 11 are
   `unmet` / `no_evidence` ([`signoff/README.md`](signoff/README.md),
   *Current item status*).
-- **No ratified row is verified.** No design bench record is on `main`. The
-  first capture is expected to iterate
+- **No ratified row is verified.** The first capture is expected to iterate
   ([`design/README.md`](design/README.md), *Status of this capture*), and it
   already lists known gaps: a 20 ns pulse at 1.5 × the setting did not assert
   `FLAG` in the initial capture; startup can leave the latch asserted at the
@@ -70,7 +74,7 @@ or by a signoff item, and the order among them is undecided (see the open
 questions).
 
 - **The remaining ratified benches**, each over the full default grid with its
-  negative control: `tb_threshold` (row 2), `tb_response` (row 3), `tb_flag`
+  negative control: `tb_response` (row 3), `tb_flag`
   (row 4), `tb_bit` (row 5), `tb_immunity` (row 6)
   ([`spec/target-spec.md`](spec/target-spec.md), verification column). These
   feed T1 items 5 (full corner verification) and 9 (testbenches shipped).
@@ -132,8 +136,8 @@ questions).
 
 ## Open direction questions
 
-1. After #58, in what order should the remaining benches (`tb_threshold`,
-   `tb_response`, `tb_flag`, `tb_bit`, `tb_immunity`) be built? The repository
+1. After #58, in what order should the remaining benches
+   (`tb_response`, `tb_flag`, `tb_bit`, `tb_immunity`) be built? The repository
    says only that "the rest follow".
 2. The initial capture already failed to assert `FLAG` on a 20 ns pulse.
    Should design iteration on the response path come before the remaining

@@ -318,14 +318,14 @@ class SignoffBaselineTests(unittest.TestCase):
             ]
             self.assertEqual(subprocess.run([*base, "--check"], capture_output=True).returncode, 0)
             edited = sch.read_text(encoding="utf-8")
-            self.assertEqual(edited.count("W=6u\nL=2u"), 1)
-            sch.write_text(edited.replace("W=6u\nL=2u", "W=5u\nL=2u"), encoding="utf-8")
+            self.assertEqual(edited.count("W=100u\nL=0.8u"), 1)
+            sch.write_text(edited.replace("W=100u\nL=0.8u", "W=90u\nL=0.8u"), encoding="utf-8")
             stale = subprocess.run([*base, "--check"], capture_output=True, text=True, check=False)
             self.assertEqual(stale.returncode, 1, stale.stdout + stale.stderr)
             self.assertIn("STALE", stale.stderr)
             self.assertEqual(subprocess.run(base, capture_output=True).returncode, 0)
             self.assertEqual(subprocess.run([*base, "--check"], capture_output=True).returncode, 0)
-            self.assertIn("w=5u l=2u", spc.read_text(encoding="utf-8"))
+            self.assertIn("w=90u l=0.8u", spc.read_text(encoding="utf-8"))
             spc.write_bytes(spc.read_bytes() + b"* hand edit\n")
             self.assertEqual(subprocess.run([*base, "--check"], capture_output=True).returncode, 1)
 

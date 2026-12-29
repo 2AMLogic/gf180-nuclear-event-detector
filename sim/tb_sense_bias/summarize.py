@@ -33,15 +33,16 @@ def summarize(record: dict, results: list, tb) -> list[str]:
         "### Photocurrent transfer at every grid point (record 0001)",
         "",
         "Over the twelve pulses at each point: the smallest charge transfer ratio (qmir",
-        "/ qph, graded at 0.9 or above), the lowest and highest sensing-node voltage with",
+        "/ qph) and the smallest net of the no-pulse detector (tqn), both graded at 0.9",
+        "or above, the lowest and highest sensing-node voltage with",
         "the pulse each occurs at, and the pulses missing a graded bound. Peaks are the",
         "programmed setting of the same instance (p10, p100, p1000: 10 uA, 100 uA, 1 mA);",
         "shapes are rise / decay time constants: "
         + generate._shape_legend()
         + ".",
         "",
-        "| Point | Min transfer | pulse | Min V(SENSE) V | pulse | Max V(SENSE)/VDD | pulse | Missing a bound |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Point | Min transfer | pulse | Min net transfer | pulse | Min V(SENSE) V | pulse | Max V(SENSE)/VDD | pulse | Missing a bound |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     grid_min_tq = None
     grid_min_v = None
@@ -51,13 +52,15 @@ def summarize(record: dict, results: list, tb) -> list[str]:
     }
     for r in results:
         if r.status != "ok":
-            lines.append(f"| `{r.point.corner_id}` | {r.status} | - | - | - | - | - | - |")
+            lines.append(f"| `{r.point.corner_id}` | {r.status} | - | - | - | - | - | - | - | - |")
             continue
         m = r.measurements
         tq = {tag: m[f"tq_{tag}"] for tag, *_ in inst}
         vmin = {tag: m[f"vmin_{tag}"] for tag, *_ in inst}
         vmaxr = {tag: m[f"vmaxr_{tag}"] for tag, *_ in inst}
         t_tq = min(tq, key=tq.get)
+        tqn = {tag: m[f"tqn_{tag}"] for tag, *_ in inst}
+        t_n = min(tqn, key=tqn.get)
         t_v = min(vmin, key=vmin.get)
         t_x = max(vmaxr, key=vmaxr.get)
         if grid_min_tq is None or tq[t_tq] < grid_min_tq[0]:
@@ -66,7 +69,7 @@ def summarize(record: dict, results: list, tb) -> list[str]:
             grid_min_v = (vmin[t_v], t_v, r.point.corner_id)
         missing = [tag for tag, *_ in inst if (r.point.corner_id, tag) in missed_pulses]
         lines.append(
-            f"| `{r.point.corner_id}` | {tq[t_tq]:.3f} | {t_tq} | {vmin[t_v]:.3f} | {t_v} | "
+            f"| `{r.point.corner_id}` | {tq[t_tq]:.3f} | {t_tq} | {tqn[t_n]:.3f} | {t_n} | {vmin[t_v]:.3f} | {t_v} | "
             f"{vmaxr[t_x]:.3f} | {t_x} | {', '.join(missing) or 'none'} |"
         )
     lines.append("")

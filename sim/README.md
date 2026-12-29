@@ -76,24 +76,38 @@ PDK needed). Under the hood the CLI is the generic harness:
   `records/20261225-222447-d23ae45/` passes: global and local variation each
   act, and the resistor has no local term. The tests grade that record,
   negative controls included.
+- `tb_immunity/` — power-up case of target-spec row 6 (record 0006): no flag
+  while VDD ramps from 0 V, over the 45-point grid, two ramp times and two
+  threshold settings. Record `20261229-034830-8d8bdad` **fails**: 173 of 180
+  points (168 at both step limits). The supply-step and ripple cases of row 6
+  are not benched; see its README.
 - `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
   not a `tb.json` fragment; see *Replaying `tb_threshold`*.
-  **The 45-point grid has not been run: there is no grid report or record yet,
-  and row 2 is unmeasured** (the batch fleet refused the launches with
-  `batch_no_capacity`, issue #74). `corners/20261225-105021-ae8cb1a/` holds only
-  the control and the one-corner cross-check, which are not grid evidence.
+  Record [`20261229-004958-243a650`](tb_threshold/records/20261229-004958-243a650.md)
+  grades the deterministic 45-point grid (batch job `klt-sim-7742da0d9695`):
+  **fail**. Every point trips and releases, and rising-trip accuracy
+  (0.819 to 0.985 x `I_set`) and `V_R` are within limits. `M_global` is below its
+  0.92 floor at 36 (10 uA) and 19 (1 mA) of 45 points (worst 0.839), and
+  hysteresis is below 0.30 x `I_set` at 6 and 10 points, all at 125 C (worst
+  0.281). The design follow-up is issue #94. Row 2's fixed-corner mismatch and
+  joint-population runs are still open. `corners/20261225-105021-ae8cb1a/` holds
+  only an earlier control and cross-check, which are not grid evidence. For
+  the original JSON labels on trip currents, see the
+  [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
   commands are under *Replaying `tb_flag`* below.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
-Records `20261228-133613-631d066` (`tb_standby`) and `20261228-123012-631d066`
-(`tb_sense_bias`) grade the committed benches over the full grid, each with a
-`-selftest.md` companion, and supersede the December 16 record
-`20261216-014222-8d697b7`, which graded the archived versions and stays as
-evidence. Both new records fail; their tables name where.
+Record `20261229-024233-d866546` (`tb_sense_bias`, pass) grades the current
+detector over the full grid, with a `-selftest.md` companion. It supersedes
+`20261228-123012-631d066` (fail), which graded the previous input stage (issue
+#90; see `studies/input_stage/`). Record `20261228-133613-631d066`
+(`tb_standby`, fail) was taken on that previous circuit and has not been re-run
+on the current one. The December 16 record `20261216-014222-8d697b7` graded the
+archived versions of both benches. Earlier records stay as evidence.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -175,8 +189,10 @@ python3 -m sim.harness.cli run sim/tb_standby --backend batch --max-workers 8 --
 python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch --max-workers 8 --unit-timeout 1200 --max-units-per-job 8
 ```
 
-These are the options the two records ran with (submitted with `--submit-only`
-and collected with `--attach-from`, see below): eight workers, two-corner
+These are the options the two December 28 records ran with (submitted with
+`--submit-only` and collected with `--attach-from`, see below; the current
+`tb_sense_bias` record used 16 units per job, a 1,800 s unit timeout and
+`--capacity-wait 3600`): eight workers, two-corner
 negative controls, and `--max-units-per-job 8`, which splits a grid into
 concurrent fleet jobs of at most eight points under the fleet's 3,600 s job
 ceiling; the record then lists every job. The unit timeout is per bench.
@@ -218,7 +234,7 @@ command grades both its normal and sabotaged jobs and prints a **new**
 workspace containing the validated `selftest-result.md`.
 
 ```bash
-# the record being replaced; for tb_sense_bias: 20261228-123012-631d066
+# the record being replaced; for tb_sense_bias: 20261229-024233-d866546
 prior_record=20261228-133613-631d066
 python3 -m sim.harness.cli run "$bench" "${batch[@]}" --attach-from "$grid_workspace" \
   --supersedes "$prior_record"
@@ -262,9 +278,10 @@ unfinished shard in the old one prevents its record.
 
 A 1 µs TEST pulse at the 10 µA setting drives the comparator after 2 µs
 of reset-initialized operation. The bench checks Q, QB and FLAG throughout
-that initial period and verifies that TRIG rises before FLAG asserts. At
-each endpoint it measures the minimum FLAG voltage during the first pulse,
-times the interval between the first falling and next rising 0.3 VDD
+that initial period. To qualify the trigger, TRIG must start low, rise
+through 0.3 VDD by FLAG assertion and reach 0.7 VDD during TEST on the
+same excursion. At each endpoint the bench measures the minimum FLAG voltage
+during the first pulse, times the interval between the first falling and next rising 0.3 VDD
 crossings, and checks for 0.7 VDD before another assertion. Both receiver
 levels use instantaneous VDD. A separate operating point holds the latch on
 to measure settled low voltage with the same 10 kΩ pull-up to VDD.
@@ -358,8 +375,11 @@ python3 bench.py record <id>                           # grades and writes recor
 ```
 
 The grid goes to the batch fleet. The control (an ideal fixture, no PDK) and
-the cross-check (one corner) are single units. `klt sim` does not grade row 2:
-`bench.py` applies the limits, and a missing trip or release is a failure.
+the cross-check (one corner) are single units. `bench.py` grades row 2 from
+the `klt sim` reports. A completed sweep with no trip or release is an
+electrical miss. A missing rising trip also leaves its two voltage probes
+unavailable. A failed probe at an observed trip, an incomplete sweep, or an
+omitted corner is recorded as an error.
 
 ## Records are append-only evidence
 

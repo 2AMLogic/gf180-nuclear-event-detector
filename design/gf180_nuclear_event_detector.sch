@@ -27,15 +27,15 @@ C {devices/lab_pin.sym} 0 370 1 0 {name=l0_p lab=GND}
 N 0 470 0 510 {lab=SENSE}
 C {devices/lab_pin.sym} 0 510 1 1 {name=l0_m lab=SENSE}
 
-T {== Regulated high-side mirror input (records 0001, 0003) ==} 0 660 0 0 0.4 0.4 {}
+T {== Common-gate high-side mirror input (records 0001, 0003): MCG holds SENSE and passes its current to the diode-connected MPIN ==} 0 660 0 0 0.4 0.4 {}
 C {symbols/pfet_06v0.sym} 0 880 0 0 {name=MPIN
 model=pfet_06v0
 W=10u
 L=1.5u
-m=6
+m=12
 }
-N 20 910 20 950 {lab=SENSE}
-C {devices/lab_pin.sym} 20 950 1 1 {name=l1_D lab=SENSE}
+N 20 910 20 950 {lab=PG}
+C {devices/lab_pin.sym} 20 950 1 1 {name=l1_D lab=PG}
 N -20 880 -60 880 {lab=PG}
 C {devices/lab_pin.sym} -60 880 0 1 {name=l1_G lab=PG}
 N 20 850 20 810 {lab=VDD}
@@ -47,6 +47,7 @@ C {symbols/pfet_06v0.sym} 260 880 0 0 {name=MPSEN
 model=pfet_06v0
 W=12u
 L=1.5u
+m=2
 }
 N 280 910 280 950 {lab=CMPP}
 C {devices/lab_pin.sym} 280 950 1 1 {name=l2_D lab=CMPP}
@@ -57,27 +58,29 @@ C {devices/lab_pin.sym} 280 810 1 0 {name=l2_S lab=VDD}
 N 280 880 320 880 {lab=VDD}
 C {devices/lab_pin.sym} 320 880 0 0 {name=l2_B lab=VDD}
 
-C {symbols/pfet_06v0.sym} 520 880 0 0 {name=MSREF
-model=pfet_06v0
-W=6u
-L=2u
-}
-N 540 910 540 950 {lab=NSR}
-C {devices/lab_pin.sym} 540 950 1 1 {name=l3_D lab=NSR}
-N 500 880 460 880 {lab=NSR}
-C {devices/lab_pin.sym} 460 880 0 1 {name=l3_G lab=NSR}
-N 540 850 540 810 {lab=VDD}
-C {devices/lab_pin.sym} 540 810 1 0 {name=l3_S lab=VDD}
-N 540 880 580 880 {lab=VDD}
-C {devices/lab_pin.sym} 580 880 0 0 {name=l3_B lab=VDD}
-
-C {symbols/nfet_06v0.sym} 780 880 0 0 {name=MSREFN
+C {symbols/nfet_06v0.sym} 520 880 0 0 {name=MCG
 model=nfet_06v0
-W=8u
-L=2u
+W=100u
+L=0.8u
+m=4
 }
-N 800 850 800 810 {lab=NSR}
-C {devices/lab_pin.sym} 800 810 1 0 {name=l4_D lab=NSR}
+N 540 850 540 810 {lab=PG}
+C {devices/lab_pin.sym} 540 810 1 0 {name=l3_D lab=PG}
+N 500 880 460 880 {lab=VCG}
+C {devices/lab_pin.sym} 460 880 0 1 {name=l3_G lab=VCG}
+N 540 910 540 950 {lab=SENSE}
+C {devices/lab_pin.sym} 540 950 1 1 {name=l3_S lab=SENSE}
+N 540 880 580 880 {lab=GND}
+C {devices/lab_pin.sym} 580 880 0 0 {name=l3_B lab=GND}
+
+C {symbols/nfet_06v0.sym} 780 880 0 0 {name=MIB
+model=nfet_06v0
+W=1.75u
+L=2u
+m=5
+}
+N 800 850 800 810 {lab=SENSE}
+C {devices/lab_pin.sym} 800 810 1 0 {name=l4_D lab=SENSE}
 N 760 880 720 880 {lab=NB}
 C {devices/lab_pin.sym} 720 880 0 1 {name=l4_G lab=NB}
 N 800 910 800 950 {lab=GND}
@@ -85,75 +88,56 @@ C {devices/lab_pin.sym} 800 950 1 1 {name=l4_S lab=GND}
 N 800 880 840 880 {lab=GND}
 C {devices/lab_pin.sym} 840 880 0 0 {name=l4_B lab=GND}
 
-C {symbols/nfet_06v0.sym} 1040 880 0 0 {name=MAN1
+C {symbols/nfet_06v0.sym} 1040 880 0 0 {name=MIBC
 model=nfet_06v0
-W=20u
-L=1u
+W=1.75u
+L=2u
 }
-N 1060 850 1060 810 {lab=AUX1}
-C {devices/lab_pin.sym} 1060 810 1 0 {name=l5_D lab=AUX1}
-N 1020 880 980 880 {lab=SENSE}
-C {devices/lab_pin.sym} 980 880 0 1 {name=l5_G lab=SENSE}
-N 1060 910 1060 950 {lab=AUXT}
-C {devices/lab_pin.sym} 1060 950 1 1 {name=l5_S lab=AUXT}
+N 1060 850 1060 810 {lab=CMPP}
+C {devices/lab_pin.sym} 1060 810 1 0 {name=l5_D lab=CMPP}
+N 1020 880 980 880 {lab=NB}
+C {devices/lab_pin.sym} 980 880 0 1 {name=l5_G lab=NB}
+N 1060 910 1060 950 {lab=GND}
+C {devices/lab_pin.sym} 1060 950 1 1 {name=l5_S lab=GND}
 N 1060 880 1100 880 {lab=GND}
 C {devices/lab_pin.sym} 1100 880 0 0 {name=l5_B lab=GND}
 
-C {symbols/nfet_06v0.sym} 1300 880 0 0 {name=MAN2
-model=nfet_06v0
-W=20u
-L=1u
-}
-N 1320 850 1320 810 {lab=PG}
-C {devices/lab_pin.sym} 1320 810 1 0 {name=l6_D lab=PG}
-N 1280 880 1240 880 {lab=NSR}
-C {devices/lab_pin.sym} 1240 880 0 1 {name=l6_G lab=NSR}
-N 1320 910 1320 950 {lab=AUXT}
-C {devices/lab_pin.sym} 1320 950 1 1 {name=l6_S lab=AUXT}
-N 1320 880 1360 880 {lab=GND}
-C {devices/lab_pin.sym} 1360 880 0 0 {name=l6_B lab=GND}
-
-C {symbols/pfet_06v0.sym} 1560 880 0 0 {name=MAP1
+C {symbols/pfet_06v0.sym} 1300 880 0 0 {name=MCGB
 model=pfet_06v0
-W=20u
-L=1u
+W=10u
+L=4u
+m=2
 }
-N 1580 910 1580 950 {lab=AUX1}
-C {devices/lab_pin.sym} 1580 950 1 1 {name=l7_D lab=AUX1}
-N 1540 880 1500 880 {lab=AUX1}
-C {devices/lab_pin.sym} 1500 880 0 1 {name=l7_G lab=AUX1}
-N 1580 850 1580 810 {lab=VDD}
-C {devices/lab_pin.sym} 1580 810 1 0 {name=l7_S lab=VDD}
-N 1580 880 1620 880 {lab=VDD}
-C {devices/lab_pin.sym} 1620 880 0 0 {name=l7_B lab=VDD}
+N 1320 910 1320 950 {lab=VCG}
+C {devices/lab_pin.sym} 1320 950 1 1 {name=l6_D lab=VCG}
+N 1280 880 1240 880 {lab=PGB}
+C {devices/lab_pin.sym} 1240 880 0 1 {name=l6_G lab=PGB}
+N 1320 850 1320 810 {lab=VDD}
+C {devices/lab_pin.sym} 1320 810 1 0 {name=l6_S lab=VDD}
+N 1320 880 1360 880 {lab=VDD}
+C {devices/lab_pin.sym} 1360 880 0 0 {name=l6_B lab=VDD}
 
-C {symbols/pfet_06v0.sym} 1820 880 0 0 {name=MAP2
-model=pfet_06v0
-W=20u
-L=1u
+C {symbols/ppolyf_u_1k_6p0.sym} 1560 880 0 0 {name=RCG
+W=2u
+L=432u
+model=ppolyf_u_1k_6p0
 }
-N 1840 910 1840 950 {lab=PG}
-C {devices/lab_pin.sym} 1840 950 1 1 {name=l8_D lab=PG}
-N 1800 880 1760 880 {lab=AUX1}
-C {devices/lab_pin.sym} 1760 880 0 1 {name=l8_G lab=AUX1}
-N 1840 850 1840 810 {lab=VDD}
-C {devices/lab_pin.sym} 1840 810 1 0 {name=l8_S lab=VDD}
-N 1840 880 1880 880 {lab=VDD}
-C {devices/lab_pin.sym} 1880 880 0 0 {name=l8_B lab=VDD}
+N 1560 850 1560 810 {lab=VCG}
+C {devices/lab_pin.sym} 1560 810 1 0 {name=l7_P lab=VCG}
+N 1560 910 1560 950 {lab=GND}
+C {devices/lab_pin.sym} 1560 950 1 1 {name=l7_M lab=GND}
+N 1540 880 1500 880 {lab=GND}
+C {devices/lab_pin.sym} 1500 880 0 1 {name=l7_B lab=GND}
 
-C {symbols/nfet_06v0.sym} 0 1100 0 0 {name=MAT
-model=nfet_06v0
-W=35u
-L=2u
+C {symbols/cap_mim_analog.sym} 1820 880 0 0 {name=CCG
+W=40u
+L=40u
+model=cap_mim_2f0_m3m4_noshield
 }
-N 20 1070 20 1030 {lab=AUXT}
-C {devices/lab_pin.sym} 20 1030 1 0 {name=l9_D lab=AUXT}
-N -20 1100 -60 1100 {lab=NB}
-C {devices/lab_pin.sym} -60 1100 0 1 {name=l9_G lab=NB}
-N 20 1130 20 1170 {lab=GND}
-C {devices/lab_pin.sym} 20 1170 1 1 {name=l9_S lab=GND}
-N 20 1100 60 1100 {lab=GND}
-C {devices/lab_pin.sym} 60 1100 0 0 {name=l9_B lab=GND}
+N 1820 850 1820 810 {lab=VCG}
+C {devices/lab_pin.sym} 1820 810 1 0 {name=l8_G lab=VCG}
+N 1820 910 1820 950 {lab=GND}
+C {devices/lab_pin.sym} 1820 950 1 1 {name=l8_B lab=GND}
 
 T {== Hysteretic current comparator (record 0002): TRIG asserts when 1/5 of the mirrored sense current exceeds 1/5 of I_set ==} 0 1320 0 0 0.4 0.4 {}
 C {symbols/nfet_06v0.sym} 0 1540 0 0 {name=MNIN
