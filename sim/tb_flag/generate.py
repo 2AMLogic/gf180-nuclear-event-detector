@@ -75,7 +75,7 @@ rprobe vp cset 1
 """
 
 
-def receiver(stop):
+def receiver(stop, onset=ONSET, initial_start="0"):
     """Measure the first contiguous low pulse; absent crossings are electrical misses.
 
     Interpolate between the first sample strictly across V_IL and its
@@ -84,14 +84,14 @@ def receiver(stop):
     return [
         "let vil = v(flag) - 0.3*v(vdd)",
         "let vih = v(flag) - 0.7*v(vdd)",
-        f"meas tran initial min vih from=0 to={ONSET}",
+        f"meas tran initial min vih from={initial_start} to={onset}",
         "let sample_count = length(time)",
         "let sample = vector(sample_count)",
         "let lasttime = time[sample_count-1]",
-        f"let outside = (time lt {ONSET}) or (time gt {stop})",
+        f"let outside = (time lt {onset}) or (time gt {stop})",
         "let asserted = -1",
         "let width = 0",
-        f"meas tran vol min v(flag) from={ONSET} to={stop}",
+        f"meas tran vol min v(flag) from={onset} to={stop}",
         "let released = 0",
         # Offset excluded indices so vecmin returns the first eligible sample.
         "let firstlow = vecmin(sample + sample_count*(outside or (vil ge 0)))",
@@ -115,13 +115,13 @@ def receiver(stop):
     ]
 
 
-def trigger_check():
+def trigger_check(onset=ONSET, test_end=TEST_END, initial_start="0"):
     """Time the excursion that first reaches V_IH during TEST against FLAG assertion."""
     return [
         "let trigvil = v(xdut.trig) - 0.3*v(vdd)",
         "let trigvih = v(xdut.trig) - 0.7*v(vdd)",
-        f"meas tran trigbefore max trigvil from=0 to={ONSET}",
-        f"let outside_test = (time lt {ONSET}) or (time gt {TEST_END})",
+        f"meas tran trigbefore max trigvil from={initial_start} to={onset}",
+        f"let outside_test = (time lt {onset}) or (time gt {test_end})",
         "let trighigh = vecmin(sample + sample_count*(outside_test or (trigvih lt 0)))",
         "let triggered = 0",
         "if (trigbefore le 0) and (trighigh lt sample_count) and (asserted gt 0)",
@@ -131,7 +131,7 @@ def trigger_check():
         "  let leaving = triglow + 1",
         ("  let trigtime = time[triglow] - trigvil[triglow]*(time[leaving]-time[triglow])"
          "/(trigvil[leaving]-trigvil[triglow])"),
-        f"  let triggered = (trigtime ge {ONSET}) and (trigtime le asserted)",
+        f"  let triggered = (trigtime ge {onset}) and (trigtime le asserted)",
         "end",
     ]
 
