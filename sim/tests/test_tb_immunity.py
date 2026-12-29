@@ -110,12 +110,44 @@ class WaveformTest(unittest.TestCase):
         self.assertEqual(facts["vdd_edge_v_per_s"], 2.0)
 
     def test_decimation_keeps_a_one_sample_glitch(self):
-        rows = [[i * 1e-3] + [0.0] * 6 for i in range(1000)]
-        rows[500] = [0.5, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0]
+        rows = [[i * 1e-3] + [0.0] * 9 for i in range(1000)]
+        rows[500] = [0.5, 0.0, 5.0] + [0.0] * 7
         kept = powerup.decimate(rows)
         self.assertIn(rows[500], kept)
         self.assertIn(rows[499], kept)
         self.assertLess(len(kept), 120)
+
+
+class BringupTest(unittest.TestCase):
+    def test_events_are_ordered_by_time_and_low_supply_is_ignored(self):
+        # t, vdd, q, vref, cset, flag, vth, rcmp, trig, qb
+        rows = [
+            [0.0, 0.1, 0.0, 0.0, 0.0, 0.1, 0.7, 0.1, 0.1, 0.0],
+            [1.0, 2.0, 0.0, 1.0, 0.0, 2.0, 0.7, 0.0, 1.5, 0.0],
+            [2.0, 3.0, 3.0, 1.0, 0.0, 0.0, 0.7, 2.9, 0.0, 0.0],
+        ]
+        events = powerup.bringup(rows)
+        times = {name: row and row[0] for name, row in events}
+        self.assertEqual(times["trip `TRIG` goes high"], 1.0)
+        self.assertEqual(times["trip `TRIG` goes low"], 2.0)
+        self.assertEqual(times["latch reset `RCMP` goes high"], 2.0)
+        self.assertEqual(times["latch output `Q` goes high"], 2.0)
+        self.assertIsNone(times["latch node `QB` never high"])
+        self.assertIsNone(events[-1][1])
+
+
+class IncludeHashTest(unittest.TestCase):
+    def test_completion_record_fills_an_empty_report_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "out" / "a").mkdir(parents=True)
+            (work / "out" / "a" / "unit.json").write_text(json.dumps(
+                {"key": {"deck_sha256": "d", "includes": {"detector.spice": "n"}}}))
+            row = {"deck_sha256": "d", "include_sha256": None}
+            self.assertEqual(powerup.include_hashes(work, "a", row), {"detector.spice": "n"})
+            row["deck_sha256"] = "other"
+            self.assertEqual(powerup.include_hashes(work, "a", row), {})
+            self.assertEqual(powerup.include_hashes(work, "b", row), {})
 
 
 class RecordTest(unittest.TestCase):
@@ -127,7 +159,8 @@ class RecordTest(unittest.TestCase):
         ran = {"p_1ms_10uA_tt_27c_5.00v", "f_1ms_10uA_tt_27c_5.00v"}
         refused = "p_1ms_10uA_tt_27c_4.50v"
         # Latch asserted at 2 ms and held: both conditions fail.
-        wave = "0 0 0 0 0 0 0.7\n0.002 5 4.9 1 0 0 0.7\n0.0115 5 4.9 1 0 0 0.7\n"
+        wave = ("0 0 0 0 0 0 0.7 0 0 0\n0.002 5 4.9 1 0 0 0.7 0 5 0\n"
+                "0.0115 5 4.9 1 0 0 0.7 0 0 0\n")
         with tempfile.TemporaryDirectory() as tmp:
             work, out = Path(tmp) / "work", Path(tmp) / "bench"
             (work / "decks").mkdir(parents=True)
@@ -160,6 +193,9 @@ class RecordTest(unittest.TestCase):
             self.assertIn("1 fail, 179 error, of 180", text)
             self.assertIn(f"- `{refused}`: unit status 'error'", text)
             self.assertIn("job-ran", text)
+            self.assertIn("## Bring-up order at the worst point", text)
+            self.assertIn("| trip `TRIG` goes high | 2 | 5 |", text)
+            self.assertIn("| latch reset `RCMP` never high | - |", text)
             self.assertIn("reported per submission: not reported", text)
             waves = out / "corners" / path.stem / "waves"
             self.assertEqual([w.name for w in waves.iterdir()],

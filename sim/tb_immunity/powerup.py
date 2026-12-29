@@ -64,7 +64,15 @@ JOB_TIMEOUT_S = 3480
 #: reported. A 1 ms unit took 27 s on a dispatch worker, so 73 units fit in
 #: ``JOB_TIMEOUT_S`` even if run one at a time at that speed (about 2000 s).
 MAX_WORKERS = 8
-WAVE_COLUMNS = ("t_s", "vdd_v", "latch_q_v", "vref_v", "cset_v", "flag_v", "vth_v")
+#: The last three are the latch reset ``RCMP`` (high holds the latch output
+#: low), the trip signal ``TRIG`` (high sets the latch) and the node ``QB``.
+WAVE_COLUMNS = ("t_s", "vdd_v", "latch_q_v", "vref_v", "cset_v", "flag_v", "vth_v",
+                "reset_rcmp_v", "trig_v", "qb_v")
+#: A logic node is "high" above this fraction of the instantaneous VDD, and is
+#: not judged while VDD is below ``MIN_LOGIC_VDD``.
+LOGIC_FRACTION = 0.5
+MIN_LOGIC_VDD = 0.5
+MAX_EDGES = 6
 MEASURES = ("ovmax", "rmin", "vddmin", "vddmax", "vrefend", "tlast")
 #: Negative and positive controls: a resistor added inside a scratch copy of
 #: the subcircuit that holds the latch output ``Q`` asserted or released.
@@ -129,7 +137,10 @@ def deck(unit: dict, pdk_variant: str, model_lib: str, design_include: str) -> s
         f"XDUT vdd 0 sense rset test cset flag {SUBCKT}",
         ".control",
         "set numdgt=7",
-        "save v(vdd) v(flag) v(cset) v(xdut.q) v(xdut.vref) @m.xdut.xmflag.m0[vth]",
+        # One thread: the fleet runs several units per instance side by side.
+        "set num_threads=1",
+        "save v(vdd) v(flag) v(cset) v(xdut.q) v(xdut.vref) @m.xdut.xmflag.m0[vth] "
+        "v(xdut.rcmp) v(xdut.trig) v(xdut.qb)",
         # uic: every node starts at 0 V (discharged), no operating point is solved.
         f"tran {unit['step']:g} {end:g} 0 {unit['step']:g} uic",
         "let ov = v(xdut.q) - @m.xdut.xmflag.m0[vth]",
@@ -147,7 +158,7 @@ def deck(unit: dict, pdk_variant: str, model_lib: str, design_include: str) -> s
         lines += [
             "set wr_singlescale",
             "wrdata wave.txt v(vdd) v(xdut.q) v(xdut.vref) v(cset) v(flag) "
-            "@m.xdut.xmflag.m0[vth]",
+            "@m.xdut.xmflag.m0[vth] v(xdut.rcmp) v(xdut.trig) v(xdut.qb)",
         ]
     lines += [".endc", ".end", ""]
     return "\n".join(lines)
@@ -271,6 +282,71 @@ def wave_facts(rows: list[list[float]]) -> dict:
     return facts
 
 
+def bringup(rows: list[list[float]]) -> list[tuple[str, list[float] | None]]:
+    """Order in which reset, reference, trip and latch come up: each event with
+    the waveform row where it first happens (``None``: never), by time."""
+    final = rows[-1][3]
+
+    def first(test):
+        return next((row for row in rows if test(row)), None)
+
+    def edges(column):
+        """Each change of a logic node between low and high, in time order."""
+        found, level = [], False
+        for row in rows:
+            if row[1] < MIN_LOGIC_VDD:
+                continue
+            now = row[column] > LOGIC_FRACTION * row[1]
+            if now != level:
+                found.append((now, row))
+                level = now
+        return found
+
+    events = [(f"reference `V_ref` reaches {share:.0%} of its final value",
+               first(lambda r, s=share: final > 0 and r[3] >= s * final))
+              for share in (0.1, 0.5, 0.9)]
+    for column, name in ((7, "latch reset `RCMP`"), (8, "trip `TRIG`"),
+                         (9, "latch node `QB`"), (2, "latch output `Q`")):
+        found = edges(column)
+        if not found:
+            events.append((f"{name} never high", None))
+        events += [(f"{name} goes {'high' if up else 'low'}", row)
+                   for up, row in found[:MAX_EDGES]]
+        if len(found) > MAX_EDGES:
+            events.append((f"{name}: {len(found) - MAX_EDGES} later changes not listed", None))
+    events.append(("output NMOS overdrive first positive (FLAG asserts)",
+                   first(lambda r: r[2] - r[6] > 0)))
+    return sorted(events, key=lambda e: math.inf if e[1] is None else e[1][0])
+
+
+def bringup_section(results: dict) -> list[str]:
+    """The bring-up table at the worst failing graded point."""
+    failed = [u["id"] for u in units() if u["kind"] == "p"
+              and results[u["id"]]["verdict"] == "fail" and results[u["id"]].get("bringup")]
+    if not failed:
+        return []
+    worst = min(failed, key=lambda uid: (results[uid]["values"]["rmin"],
+                                         -results[uid]["values"]["ovmax"], uid))
+    lines = [
+        "## Bring-up order at the worst point",
+        "",
+        f"`{worst}`: the failing graded point with the lowest `FLAG / VDD`, then the "
+        "largest `V_GS - V_TH`. `RCMP` high holds the latch output low; `TRIG` high "
+        "sets the latch. A logic node is high above "
+        f"{LOGIC_FRACTION:g} x the instantaneous VDD, judged once VDD reaches "
+        f"{MIN_LOGIC_VDD:g} V (it counts as low before that, so one already high then "
+        "shows as going high there). Voltages are in V at the event.",
+        "",
+        "| event | t (ms) | VDD | V_ref | RCMP | TRIG | QB | Q | CSET | FLAG |",
+        "| " + " | ".join(["---"] * 10) + " |",
+    ]
+    for name, row in results[worst]["bringup"]:
+        cells = (["-"] * 9 if row is None else
+                 [_ms(row[0])] + [f"{row[i]:.3g}" for i in (1, 3, 7, 8, 9, 2, 4, 5)])
+        lines.append(f"| {name} | " + " | ".join(cells) + " |")
+    return lines + [""]
+
+
 def decimate(rows: list[list[float]], delta_v: float = 0.05) -> list[list[float]]:
     """Keep a row when any voltage moved ``delta_v`` since the last kept row,
     or 1/100 of the window has passed; both neighbours of a jump are kept."""
@@ -340,6 +416,24 @@ def _ms(value) -> str:
     return _num(None if value is None else value * 1e3, "{:.4g}")
 
 
+def include_hashes(work: Path, uid: str, row: dict) -> dict:
+    """SHA-256 of the includes the worker staged for a unit.
+
+    A report row may leave ``include_sha256`` empty (seen with runner klt
+    0.10.0); the worker's completion record ``out/<id>/unit.json`` carries them.
+    That record counts only when it is for the same deck.
+    """
+    if row.get("include_sha256"):
+        return row["include_sha256"]
+    path = work / "out" / uid / "unit.json"
+    if not path.is_file():
+        return {}
+    key = json.loads(path.read_text(encoding="utf-8")).get("key") or {}
+    if key.get("deck_sha256") != row.get("deck_sha256"):
+        return {}
+    return key.get("includes") or {}
+
+
 def collect(works: list[Path], pdk) -> tuple[dict, dict, str | None]:
     """Merge the reports of one or more submissions: unit id to
     ``(work, report row)``, and the provenance of every job that ran units.
@@ -391,6 +485,7 @@ def record(works: list[Path], pdk) -> Path:
     netlist_sha = {k: hashlib.sha256(v.encode()).hexdigest() for k, v in netlists.items()}
 
     results = {}
+    staged = {}
     for unit in units():
         uid = unit["id"]
         work, row = reported.get(uid, (None, None))
@@ -406,7 +501,8 @@ def record(works: list[Path], pdk) -> Path:
                 raise SystemExit(f"{uid}: the worker ran a different deck")
             # The netlist under test reaches the worker as a staged include,
             # which ``deck_sha256`` does not cover.
-            ran = (row.get("include_sha256") or {}).get(unit["netlist"])
+            staged[uid] = include_hashes(work, uid, row)
+            ran = staged[uid].get(unit["netlist"])
             if status == "pass" and ran != netlist_sha[unit["netlist"]]:
                 raise SystemExit(f"{uid}: the worker's {unit['netlist']} is unverified "
                                  f"or differs from this checkout: {ran}")
@@ -420,6 +516,7 @@ def record(works: list[Path], pdk) -> Path:
             if path and path.is_file():
                 wave = read_wave(path)
                 result["facts"] = wave_facts(wave)
+                result["bringup"] = bringup(wave)
             elif result["verdict"] != "error":
                 result.update(verdict="error", reason="waveform not collected")
             if wave and result["verdict"] != "pass":
@@ -432,8 +529,8 @@ def record(works: list[Path], pdk) -> Path:
     (raw / "fleet.json").write_text(json.dumps({
         "klt_version": klt_version,
         "provenance": prov,
-        "units": [{k: u.get(k) for k in ("id", "status", "deck_sha256", "include_sha256",
-                                         "duration_s")}
+        "units": [{**{k: u.get(k) for k in ("id", "status", "deck_sha256", "duration_s")},
+                   "include_sha256": staged.get(u["id"])}
                   for _, u in reported.values()],
     }, indent=1) + "\n", encoding="utf-8")
     detector_sha = hashlib.sha256(DETECTOR.read_bytes()).hexdigest()
@@ -596,6 +693,7 @@ def render(record_id, now, results, prov, detector_sha) -> str:
         "| " + " | ".join(["---"] * 13) + " |",
         *rows,
         "",
+        *bringup_section(results),
         "## Errors",
         "",
         *(errors or ["None."]),
@@ -613,7 +711,8 @@ def render(record_id, now, results, prov, detector_sha) -> str:
         "",
         f"`sim/tb_immunity/corners/{record_id}/`: `decks/` (every deck and netlist run), "
         "`logs/` (one per unit; `p_` graded, `f_` finer step, `c_` control), `waves/` "
-        "(latch `Q`, `V_ref`, `CSET`, VDD, `FLAG` for every graded point that did not "
+        "(latch `Q`, `V_ref`, `CSET`, VDD, `FLAG`, `V_TH`, `RCMP`, `TRIG`, `QB` for every "
+        "graded point that did not "
         "pass, decimated to 50 mV changes), `fleet.json`.",
         "",
     ])
