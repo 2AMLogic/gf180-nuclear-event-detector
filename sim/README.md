@@ -373,6 +373,51 @@ Every point simulated.
 
 These are pre-layout estimates, with the unverified terms listed above.
 
+### Timing resistor study after the comparator change (#105)
+
+The #94 detector at `9e72031` (netlist SHA-256
+`3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4`)
+reproduced the historical resistance miss at all three `ss` / 125 °C supplies.
+At 4.5, 5.0 and 5.5 V the operating pair measured 1.24902634, 1.24902671
+and 1.24902708 MΩ, respectively. The earlier fleet record above belongs to
+the pre-#94 detector.
+
+Two bench trials scaled the poly and p+ body lengths together. All shares
+use the fixed 1 MΩ reference from decision 0004. In the seven DC probes the
+minimum was at `ff_27c_4.50v` and the maximum at `ss_125c_5.50v` for all
+three geometries. Margins are percentage points inside the respective limit.
+
+| Length scale | R at tt / 27 °C / 5 V (MΩ) | Sampled R range (MΩ) | Signed share range (pp) | Margin to −24 / +24 (pp) |
+|---|---:|---:|---:|---:|
+| 1 (schematic) | 1.013433 | 0.803952–1.249027 | −19.6048 to +24.9027 | +4.3952 / −0.9027 |
+| 0.987 | 1.000260 | 0.793503–1.232791 | −20.6497 to +23.2791 | +3.3503 / +0.7209 |
+| 0.974 | 0.987087 | 0.783053–1.216555 | −21.6947 to +21.6555 | +2.3053 / +2.3445 |
+
+The 0.987 scale follows decision 0004's nominal-centering estimate. A
+common scale near `2 / (0.803952 + 1.249027)` balances the two measured
+extremes around 1 MΩ. The 0.974 trial uses 1139.58 µm of poly and
+4295.34 µm of p+, each 2 µm wide, and gives the larger minimum margin.
+At `ss_125c_5.50v` it shortened the receiver pulse from 14.3016 to
+13.9592 µs at 10 pF and from 12.4643 to 12.1411 ms at 10 nF. The short
+width still exceeds 13 µs and its +19.2511-point residual exceeds ±2
+points (#96). Both pulses released to 0.7 VDD. The 10 nF checks passed
+with the trial. [Operating points and receiver measurements for all three geometries](tb_flag/records/20261229-171244-a88ad0d-rint.md)
+
+At tt / 27 °C / 5 V the #94 detector's widths were 11.5591 µs and
+10.1156 ms. The 10 nF control fixtures produced 9.99996 and 14.00000 ms.
+The raised fixture failed the width and resistance checks as intended.
+[Nominal measurements](tb_flag/records/20261229-170752-9e72031-nominal.json)
+and [raw logs](tb_flag/corners/20261229-170752-9e72031-nominal/).
+
+The 0.974 geometry is a candidate for the 45-point fleet comparison on
+#105. A deterministic pass requires 0.76–1.24 MΩ at every point. The
+voltage coefficient, instance-local spread and VDD-tied well leakage still
+need characterization. Narrowing the width range leaves the resistance
+share at both endpoints unchanged.
+
+Replay the seven DC operating points and the `ss_125c_5.50v` pulse
+comparisons with `python3 -m sim.tb_flag.rint_probe` at `a88ad0d`.
+
 ### Run commands
 
 Run these from the repository root.
