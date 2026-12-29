@@ -6,7 +6,11 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from sim.harness import report, runner, testbench
 from sim.harness.corners import (
@@ -69,15 +73,61 @@ class RecordedNominal(unittest.TestCase):
         self.assertIn("Worst measured residual was +14.2464 points at `tt_27c_5.00v`, 10 pF.",
                       "\n".join(lines))
 
+    def test_nominal_runs_and_hashes_frozen_inputs(self):
+        archive = json.loads((generate.HERE / "records" / f"{self.record_id}.json").read_text())
+        detector = generate.bc.detector_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            experiment = root / "sim" / "tb_flag"
+            source = root / "design" / generate.bc.DETECTOR.name
+            source.parent.mkdir()
+            source.write_text(detector)
+            with patch.object(generate, "HERE", experiment), patch.object(generate.bc, "DETECTOR", source):
+                files = generate.files()
+                for path, content in files.items():
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(content)
+                fragment_path = experiment / "testbench" / "tb_flag.spice"
+                fragment = files[fragment_path]
+                manifest_path = fragment_path.with_name("tb.json")
+
+                def run_case(bench, pdk, point, run_dir, **kwargs):
+                    name = run_dir.name
+                    if name == "design":
+                        # Edit the live files after load, before the simulator reads its include.
+                        source.write_text(detector + "* edited after capture\n")
+                        fragment_path.write_text(fragment + "* edited after capture\n")
+                        manifest_path.write_text("{}\n")
+                    expected = fragment if name == "design" else nominal.trimmed(fragment, nominal.TRIMS[name])
+                    self.assertEqual(bench.include_path.read_text(), expected)
+                    self.assertEqual(bench.netlist_sha256, generate.bc.sha256(expected))
+                    return runner.PointResult(point, "ok", measurements=archive["cases"][name]["measurements"])
+
+                record_path = root / "nominal.json"
+                pdk = SimpleNamespace(version=archive["pdk"], variant=archive["variant"])
+                with (
+                    patch.object(nominal, "find_pdk", return_value=pdk),
+                    patch.object(runner, "ngspice_version", return_value=archive["engine"]),
+                    patch.object(nominal.toolchain, "check", return_value=[]),
+                    patch.object(runner, "run_point", side_effect=run_case) as run,
+                    redirect_stdout(StringIO()),
+                    redirect_stderr(StringIO()),
+                ):
+                    self.assertEqual(nominal.main(["--record", str(record_path)]), 0)
+                self.assertEqual(run.call_count, 3)
+                result = json.loads(record_path.read_text())
+                self.assertEqual(result["detector_sha256"], generate.bc.sha256(detector))
+                self.assertEqual(result["manifest_sha256"], generate.bc.sha256(files[manifest_path]))
+
 
 @unittest.skipUnless(shutil.which("ngspice"), "requires ngspice")
 class Receiver(unittest.TestCase):
-    def measure(self, flag, vdd="5"):
+    def measure(self, flag, vdd="5", step="5n", stop="12u"):
         with tempfile.TemporaryDirectory() as tmp:
             deck = Path(tmp) / "receiver.spice"
             deck.write_text("\n".join([
                 "* Row 4 receiver regression", f"vdd vdd 0 {vdd}", f"vf flag 0 PWL({flag})",
-                ".control", "set numdgt=10", "tran 5n 12u", *generate.receiver("12u"),
+                ".control", "set numdgt=10", f"tran {step} {stop} 0 {step}", *generate.receiver(stop),
                 "let m_width = width", "let m_vol = vol", "let m_released = released",
                 "print m_width m_vol m_released", ".endc", ".end",
             ]) + "\n")
@@ -85,6 +135,24 @@ class Receiver(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertNotIn("Error:", run.stderr)
             return runner.parse_measurements(run.stdout)
+
+    def test_touching_vil_does_not_end_the_pulse(self):
+        m = self.measure(
+            "0 5 2.3u 5 2.4u 0 12.3u 0 12.5u 1.5 12.6u 1.50000 12.7u 0 22u 0 23u 5",
+            step="10n", stop="25u",
+        )
+        self.assertAlmostEqual(m["width"] * 1e6, 22.30 - 2.37, places=4)
+        self.assertEqual(m["released"], 1)
+        point = runner.PointResult(PvtPoint(CORNERS["tt"], 27, 5), "ok",
+                                   measurements={"wratio_short": m["width"] / 10e-6})
+        tb = testbench.load(generate.HERE)
+        failures = report.evaluate_checks({"wratio_short": tb.checks["wratio_short"]}, [point], {})
+        self.assertEqual([failure["kind"] for failure in failures], ["max"])
+
+    def test_minimum_can_follow_a_touch_without_borrowing_from_another_pulse(self):
+        m = self.measure("0 5 3u 5 4u 1.1 5u 1.5 6u 0.4 7u 5 8u 5 9u 0 10u 5")
+        self.assertAlmostEqual(m["vol"], 0.4)
+        self.assertEqual(m["released"], 1)
 
     def test_first_contiguous_pulse_cannot_borrow_a_later_low_or_release(self):
         m = self.measure("0 5 3u 5 4u 0.8 5u 0.8 6u 2 7u 2 8u 0.1 9u 0.1 10u 5")

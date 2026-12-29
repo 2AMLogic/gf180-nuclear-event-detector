@@ -60,11 +60,19 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--record", type=Path, help="create a new JSON evidence file")
     args = parser.parse_args(argv)
-    for path, content in g.files().items():
-        if path.read_text() != content:
+    try:
+        tb = testbench.load(g.HERE)
+        detector = g.bc.detector_text()
+    except (OSError, ValueError, g.bc.DetectorError) as exc:
+        parser.error(str(exc))
+    expected = g.files(detector)
+    for path, captured in (
+        (tb.directory / testbench.MANIFEST_NAME, tb.captured_manifest()),
+        (tb.netlist, tb.captured_netlist()),
+    ):
+        if captured != expected[path].encode("utf-8"):
             parser.error(f"stale input: {path}")
 
-    tb = testbench.load(g.HERE)
     pdk = find_pdk()
     engine = runner.ngspice_version()
     drifts = toolchain.check(pdk.version, engine, platform.python_version())
@@ -76,18 +84,20 @@ def main(argv=None):
     print(f"Decks and raw logs: {work}", file=sys.stderr)
     point = PvtPoint(CORNERS["tt"], 27, 5.0)
     control = g.manifest(CONTROL_RUN)
+    control_manifest = (json.dumps(control, indent=2) + "\n").encode("utf-8")
     git = report.git_provenance(g.HERE.parents[1])
     cases = {}
     for name, scale in (("design", 1.0), *TRIMS.items()):
         run_dir = work / name
-        run_dir.mkdir()
         bench = tb
         if name != "design":
-            path = run_dir / "control.spice"
-            path.write_text(trimmed(tb.captured_netlist().decode(), scale))
-            bench = replace(tb, netlist=path, netlist_bytes=path.read_bytes(),
-                            analyses=tuple(control["analyses"]), measure=control["measure"],
-                            checks=control["checks"])
+            bench = replace(
+                tb,
+                netlist_bytes=trimmed(tb.captured_netlist().decode("utf-8"), scale).encode("utf-8"),
+                manifest_bytes=control_manifest,
+                analyses=tuple(control["analyses"]), measure=control["measure"], checks=control["checks"],
+            )
+        testbench.freeze(bench, run_dir / "frozen")
         result = runner.run_point(bench, pdk, point, run_dir, num_threads=1)
         failures = report.evaluate_checks(bench.checks, [result], {})
         cases[name] = {
@@ -106,7 +116,7 @@ def main(argv=None):
         "recorded_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "point": point.as_dict(),
         "pdk": pdk.version, "variant": pdk.variant, "engine": engine,
-        "detector_sha256": g.bc.sha256(g.bc.detector_text()),
+        "detector_sha256": g.bc.sha256(detector),
         "manifest_sha256": tb.manifest_sha256,
         "width_checker": tb.checks["wratio_long"],
         "control_target_tolerance": TARGET_TOLERANCE,

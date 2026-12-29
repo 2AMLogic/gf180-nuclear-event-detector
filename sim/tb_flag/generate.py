@@ -38,8 +38,9 @@ def external_pf(total):
     return total - CSET_PIN - CSET_PAD - CSET_FIXTURE
 
 
-def fragment():
-    detector = bc.detector_text()
+def fragment(detector=None):
+    if detector is None:
+        detector = bc.detector_text()
     header = bc.header(BENCH, "Row 4 TEST-edge fixture, loads in pF.", detector)
     return "\n".join(header) + "\n" + detector + f"""
 vdd vdd 0 {{vdd_val}}
@@ -73,31 +74,38 @@ rprobe vp cset 1
 def receiver(stop):
     """Measure the first contiguous low pulse; absent crossings are electrical misses.
 
-    Find bracket samples before asking ngspice to interpolate a crossing. A
-    missing edge must not abort the deck or hide the other capacitor's result.
+    Interpolate between the first sample strictly across V_IL and its
+    predecessor. A touch of V_IL does not end the low interval.
     """
     return [
         "let vil = v(flag) - 0.3*v(vdd)",
         "let vih = v(flag) - 0.7*v(vdd)",
         f"meas tran initial min vih from=0 to={ONSET}",
-        f"let endtime = {stop}",
-        "let lasttime = time[length(time)-1]",
+        "let sample_count = length(time)",
+        "let sample = vector(sample_count)",
+        "let lasttime = time[sample_count-1]",
+        f"let outside = (time lt {ONSET}) or (time gt {stop})",
         "let asserted = -1",
         "let width = 0",
-        f"meas tran vol min v(flag) from={ONSET}",
+        f"meas tran vol min v(flag) from={ONSET} to={stop}",
         "let released = 0",
-        f"let firstlow = vecmin(time + 2*endtime*((time lt {ONSET}) or (vil ge 0)))",
-        "if (initial ge 0) and (firstlow le endtime)",
-        f"  meas tran asserted when vil=0 fall=1 td={ONSET}",
-        "  let firstup = vecmin(time + 2*endtime*((time le firstlow) or (vil le 0)))",
-        "  if firstup le endtime",
-        f"    meas tran deasserted when vil=0 rise=1 td={ONSET}",
+        # Offset excluded indices so vecmin returns the first eligible sample.
+        "let firstlow = vecmin(sample + sample_count*(outside or (vil ge 0)))",
+        "if (initial ge 0) and (firstlow gt 0) and (firstlow lt sample_count)",
+        "  let beforelow = firstlow-1",
+        ("  let asserted = time[firstlow] - vil[firstlow]*(time[firstlow]-time[beforelow])"
+         "/(vil[firstlow]-vil[beforelow])"),
+        "  let firstup = vecmin(sample + sample_count*(outside or (sample le firstlow) or (vil le 0)))",
+        "  if firstup lt sample_count",
+        "    let beforeup = firstup-1",
+        ("    let deasserted = time[firstup] - vil[firstup]*(time[firstup]-time[beforeup])"
+         "/(vil[firstup]-vil[beforeup])"),
         "    let width = deasserted - asserted",
         "    meas tran vol min v(flag) from=$&asserted to=$&deasserted",
-        "    let nextlow = vecmin(time + 2*endtime*((time le firstup) or (vil ge 0)))",
-        "    let released = vecmax((time ge firstup) and (time lt nextlow) and (vih ge 0))",
+        "    let nextlow = vecmin(sample + sample_count*(outside or (sample le firstup) or (vil ge 0)))",
+        "    let released = vecmax((outside eq 0) and (sample ge firstup) and (sample lt nextlow) and (vih ge 0))",
         "  else",
-        "    meas tran vol min v(flag) from=$&asserted",
+        f"    meas tran vol min v(flag) from=$&asserted to={stop}",
         "  end",
         "end",
     ]
@@ -209,9 +217,9 @@ def manifest(runs=RUNS):
     }
 
 
-def files():
+def files(detector=None):
     return {
-        HERE / "testbench" / "tb_flag.spice": fragment(),
+        HERE / "testbench" / "tb_flag.spice": fragment(detector),
         HERE / "testbench" / "tb.json": json.dumps(manifest(), indent=2) + "\n",
     }
 
