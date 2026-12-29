@@ -472,7 +472,10 @@ one condition, so no population is ever pooled with another:
 
 The commands below need a deterministic record of the current detector: re-run
 the grid (above), set `DETERMINISTIC_RECORD` in `mc.py` to it, and commit what
-`select` and `requests` write. `select` refuses a record of another netlist.
+`select` and `requests` write. Both `requests` and `grade` recompute the
+selection from that grid, the current detector and the saved tie tolerance.
+`grade` also checks the request files against the generator before reading
+the fleet reports.
 
 ```bash
 python3 -m sim.tb_threshold.mc select            # testbench/mc/selection.json from the deterministic record
@@ -483,8 +486,10 @@ python3 -m sim.tb_threshold.mc select --check && python3 -m sim.tb_threshold.mc 
 `select` takes, per setting, corner and active limit (accuracy low and high,
 hysteresis), the supply and temperature with the smallest margin in record
 `DETERMINISTIC_RECORD`, keeping every point tied within one graded sweep
-step (`0.0005 x I_set`); on record `20261229-092817-21146d8` (pre-trim) that
-gave 30 fixed-corner runs and 6 joint conditions. Run *i*
+step (`0.0005 x I_set`). Each distinct supply/temperature pair chosen by a
+fixed corner at a setting gets one joint run there. On the pre-trim grid
+(`20261229-092817-21146d8`), the default tolerance gives 30 fixed-corner runs
+and 6 joint conditions. At `--tie-tol 1e-6` the counts are 23 and 6. Run *i*
 draws seeds `110000 + 1000 i + k`, k = 0..299 (`seed_mode: sequential`); the
 global-only replay of a joint run shares its seeds, and two one-seed repeats
 replay k = 17 of a fixed-corner and of a joint run. The bench is
@@ -516,11 +521,15 @@ python3 -m sim.tb_threshold.mc grade <id> --klt-yield "uvx --from klayout-tools[
 ```
 
 `grade` refuses a report that is not a fleet run of its committed request
-(netlist digests, `monte_carlo` settings, sections, condition, seed list, PDK
-stamp), runs `klt yield` once per report and once per derived `M_local` sample
-set, and writes `records/<id>.md`. `rise`, `hyst` and `vrf` are derived in the
-request with the active limits, so `klt yield` reads the limits from the report
-itself; `M_local` reaches it through `<run>.mlocal.samples.json`. A sample
+(KLT simulation request identity, reported measurement limits, netlist
+digests, `monte_carlo` settings, worker PDK stamp, and each seed's process,
+ordered model sections, temperature and supply). Collection needs a KLT
+report with `environment.request_identity` and per-sample `process_sections`.
+The grader runs `klt yield` on each population report and each derived
+`M_local` sample set, and writes `records/<id>.md`. A completed trip that
+misses the rise or hysteresis limit counts as a failure and contributes to
+the worst case. The resistor voltage and paired transfer ratios are reported
+against the factor allocations in decision 0002. A sample
 with a missing value or a failed step is an error, never dropped. The record
 is also `error`, whatever the samples did, if a required run (the one-seed
 repeats included) has no report, the draw is not held between the sweeps, a

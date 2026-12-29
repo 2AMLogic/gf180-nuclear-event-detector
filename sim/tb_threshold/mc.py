@@ -22,6 +22,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -109,16 +110,20 @@ def tied_worst(rows, key: str, bound: float, sense: int, tie: float):
 
 def select(report: dict, tie: float = TIE_TOLERANCE) -> dict:
     """Sample conditions per setting, corner and active limit from a grid report."""
+    if type(tie) not in (int, float) or not math.isfinite(tie) or tie < 0:
+        raise ValueError("tie tolerance must be a finite nonnegative number")
     graded = bench.grade_grid(report)
     closure = {e.get("sha256") for e in report["environment"].get("netlist_closure") or []}
-    if sha256(DETECTOR) not in closure:
+    detector_sha = sha256(DETECTOR)
+    if detector_sha not in closure:
         raise ValueError("the detector netlist is not the one the deterministic record ran; re-run the grid first")
     fixed, joint = [], []
     for label, rows in graded.items():
+        joint_points: dict[tuple, list[str]] = {}
         for proc in bench.PROCESSES:
             chosen: dict[tuple, list[str]] = {}
             for tag, key, bound, sense in ACTIVE_LIMITS:
-                margin, value, points = tied_worst([r for r in rows if r[0][0] == proc], key, bound, sense, tie)
+                margin, _, points = tied_worst([r for r in rows if r[0][0] == proc], key, bound, sense, tie)
                 if margin is None:
                     raise ValueError(f"{label} {proc} {tag}: no value at {points}")
                 for p in points:
@@ -126,21 +131,16 @@ def select(report: dict, tie: float = TIE_TOLERANCE) -> dict:
             for (corner, temp, supply), tags in sorted(chosen.items()):
                 fixed.append({"setting": label, "corner": corner, "temperature_c": temp,
                               "supply_v": supply, "limits": tags})
-        chosen = {}
-        for tag, key, bound, sense in ACTIVE_LIMITS:
-            margin, value, points = tied_worst(rows, key, bound, sense, tie)
-            if margin is None:
-                raise ValueError(f"{label} joint {tag}: no value at {points}")
-            for p in points:
-                chosen.setdefault(p[1:], []).append(f"{p[0]}:{tag}")
-        for (temp, supply), who in sorted(chosen.items()):
+                joint_points.setdefault((temp, supply), []).extend(f"{corner}:{tag}" for tag in tags)
+        for (temp, supply), who in sorted(joint_points.items()):
             joint.append({"setting": label, "temperature_c": temp, "supply_v": supply, "selected_by": who})
     return {
         "deterministic_record": DETERMINISTIC_RECORD,
-        "detector_sha256": sha256(DETECTOR),
+        "detector_sha256": detector_sha,
         "tie_tolerance": tie,
-        "tie_reason": "the deterministic trips are resolved to one graded sweep step, so margins "
-                      "closer than that step are not distinguishable and every tied point is sampled",
+        "tie_reason": ("the deterministic trips are resolved to one graded sweep step, so margins "
+                       "closer than that step are not distinguishable and every tied point is sampled"
+                       if tie == TIE_TOLERANCE else "explicit tie tolerance supplied to select"),
         "fixed": fixed,
         "joint": joint,
     }
@@ -272,8 +272,8 @@ GLOBALS = ("vth0_n", "vth0_p", "rsh_ppolyf", "rsh_pplus")
 #: lower endpoint is the one-sided 95 % bound record 0002 cites for 300 passes.
 YIELD_CONFIDENCE = "0.90"
 KLT_YIELD = ["klt", "yield"]
-#: Graded per sample, besides the switches and the draw witness.
-GRADED = ("up.start", "rise", "hyst", "vrf", "ratio")
+#: A missed factor allocation is recorded separately from the trip verdict (decision 0002).
+TRIP_CHECKS = ("up.start", "rise", "hyst")
 #: ``klt yield`` must report an estimate for each of these on every population.
 GRADED_BY_YIELD = ("rise", "hyst", "vrf")
 #: ``(sw_stat_global, sw_stat_mismatch)`` each population must read back.
@@ -284,20 +284,48 @@ class InputError(Exception):
     """A report is missing or is not the run this grader grades."""
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def request_identity(request: dict) -> str:
+    """KLT's environment.request_identity for the simulation definition.
+
+    Match klayout_tools.sim_netlist_identity without requiring KLT to read a
+    record. KLT checks corner coordinates and model sections separately.
+    """
+    definition = {k: v for k, v in request.items() if k not in ("corners", "exclude", "backend", "remote", "batch")}
+    options = dict(definition.pop("options", {}))
+    options.pop("require_pdk_match", None)
+    if options:
+        definition["options"] = options
+    if "measurements" in definition:
+        definition["measurements"] = [{k: v for k, v in m.items() if k != "on_unreached"}
+                                      for m in definition["measurements"]]
+    canonical = json.dumps(definition, sort_keys=True, separators=(",", ":"))
+    return "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def bind(report: dict, run: dict) -> None:
-    """Refuse a report that is not a fleet run of the committed ``run`` request."""
+def measurement_limits(request: dict) -> dict:
+    """The names and bounds KLT flattens into the report's measurement rollup."""
+    limits = {f"{step['name']}.{m['name']}": m.get("limits")
+              for step in request["analysis_steps"] for m in step["measurements"]}
+    limits.update({m["name"]: m.get("limits") for m in request["measurements"]})
+    return limits
+
+
+def bind(report: dict, run: dict) -> dict:
+    """Return the request after verifying the fleet report and every sample's condition."""
     env = report.get("environment") or {}
     request = mc_request(run)
-    netlist = HERE / "testbench" / request["netlist"].replace("../", "", 1)
-    if env.get("netlist_sha256") != _sha256(netlist):
+    if env.get("request_identity") != request_identity(request):
+        raise InputError("request_identity does not match the requested simulation definition")
+    rollup = report.get("measurements") or []
+    reported_limits = {m["name"]: m.get("limits") for m in rollup}
+    if len(rollup) != len(reported_limits) or reported_limits != measurement_limits(request):
+        raise InputError("report measurement names or limits differ from the request")
+    netlist = HERE / "testbench" / Path(request["netlist"]).name
+    if env.get("netlist_sha256") != sha256(netlist):
         raise InputError(f"netlist digest is not that of {netlist.name}")
     closure = {e.get("sha256") for e in env.get("netlist_closure") or []}
     for path in (HERE / "testbench" / "tb_mc_body.spice", DETECTOR):
-        if _sha256(path) not in closure:
+        if sha256(path) not in closure:
             raise InputError(f"netlist closure does not hold the committed {path.name}")
     wanted = request["monte_carlo"]
     seen = env.get("monte_carlo") or {}
@@ -313,44 +341,51 @@ def bind(report: dict, run: dict) -> None:
     corners = report.get("corners") or []
     if not corners:
         raise InputError("report holds no samples")
-    first = corners[0]
-    if first.get("process") != request["corners"]["process"][0]["name"]:
-        raise InputError(f"process {first.get('process')!r} is not the requested one")
-    supply = first.get("supply_v")
-    supply = supply["vdd"] if isinstance(supply, dict) else supply
-    if first.get("temperature_c") != run["temperature_c"] or float(supply) != float(run["supply_v"]):
-        raise InputError("corner is not the requested condition")
-    sections = request["corners"]["process"][0]["sections"]
+    process = request["corners"]["process"][0]
     for c in corners:
-        if (c.get("process_sections") or sections) != sections:
-            raise InputError("a sample ran other sections than the requested ones")
+        seed = (c.get("monte_carlo") or {}).get("seed")
+        supply = c.get("supply_v")
+        rails = supply if isinstance(supply, dict) else {"vdd": supply}
+        if (c.get("process") != process["name"] or c.get("temperature_c") != run["temperature_c"]
+                or rails != {"vdd": run["supply_v"]}):
+            raise InputError(f"seed {seed} is not at the requested process, temperature and supply")
+        if c.get("process_sections") != process["sections"]:
+            raise InputError(f"seed {seed} does not report the requested process sections")
+    return request
 
 
 def samples(report: dict, run: dict) -> list[dict]:
     """One row per sample, in seed order; anything incomplete is kept and flagged."""
+    request = bind(report, run)
+    limits = measurement_limits(request)
     rows = {}
     for c in report.get("corners") or []:
         draw = c.get("monte_carlo") or {}
         seed = draw.get("seed")
         if not isinstance(seed, int) or seed in rows:
             raise InputError(f"corner row is not a distinct Monte Carlo sample: seed {seed!r}")
-        values = {m["name"]: m for m in c.get("measurements") or []}
+        measurements = c.get("measurements") or []
+        values = {m["name"]: m for m in measurements}
+        if len(values) != len(measurements):
+            raise InputError(f"seed {seed} has duplicate measurements")
+        steps = {s.get("name"): s.get("status") for s in c.get("steps") or []}
         row = {"seed": seed, "index": draw.get("sample_index"), "status": c.get("status"),
-               "errors": sorted({f"{s.get('name')}" for s in c.get("steps") or [] if s.get("status") != "ok"}),
+               "errors": [s["name"] for s in request["analysis_steps"] if steps.get(s["name"]) != "ok"],
                "fails": [], "values": {}}
-        wanted = (*GRADED, "up.gdiff", "dn.gdiff", "up.sw_global", "up.sw_mismatch")
-        if run["mode"] in ("joint", "global") or (run["mode"] == "repeat" and not run.get("corner")):
-            wanted += tuple(f"up.{g}" for g in GLOBALS)
-        for name in wanted:
-            m = values.get(name)
-            value = None if m is None else m.get("value")
+        measured_misses = []
+        for name, bounds in limits.items():
+            m = values.get(name, {})
+            value = m.get("value")
             row["values"][name] = value
-            if m is None or not isinstance(value, (int, float)):
+            if type(value) not in (int, float) or not math.isfinite(value) or m.get("status") not in ("pass", "fail"):
                 row["errors"].append(name)
-            elif m.get("status") == "fail":
-                row["fails"].append(name)
-        if c.get("status") != "pass":
-            row["errors"].append(f"corner {c.get('status')}")
+            elif bounds and (m["status"] == "fail" or value < bounds.get("min", -math.inf)
+                             or value > bounds.get("max", math.inf)):
+                measured_misses.append(name)
+        row["fails"] = [name for name in measured_misses if name in TRIP_CHECKS]
+        status = row["status"]
+        if status not in ("pass", "fail") or (status == "fail" and not measured_misses):
+            row["errors"].append(f"corner {status}")
         rows[seed] = row
     seeds = [run["seed"] + k for k in range(run["n"])]
     if sorted(rows) != seeds:
@@ -361,8 +396,6 @@ def samples(report: dict, run: dict) -> list[dict]:
     for k, row in enumerate(out):
         if row["index"] != k:
             raise InputError(f"seed {row['seed']} has sample_index {row['index']!r}, not {k}")
-        if row["status"] != "pass":
-            row["fails"] = []      # an errored sample never counts as a pass or a graded miss
     return out
 
 
@@ -401,15 +434,19 @@ def population(rows: list[dict], mglobal: dict | None = None) -> dict:
         out["switches"] = sorted({(r["values"]["up.sw_global"], r["values"]["up.sw_mismatch"]) for r in ok})
         ratios = {r["seed"]: r["values"]["ratio"] for r in ok}
         if mglobal is not None:
-            pairs = [(s, ratios[s], mglobal[s]) for s in ratios if s in mglobal]
-            out["unpaired"] = len(ratios) - len(pairs)
-            if pairs:
-                out["mlocal_values"] = {s: a / b for s, a, b in pairs}
-                ml = list(out["mlocal_values"].values())
+            matched = {s: mglobal[s] for s in ratios if mglobal.get(s) is not None}
+            if matched:
+                mg = list(matched.values())
+                out["mglobal"] = statistics(mg)
+                out["mglobal_inside"] = all(bench.MGLOBAL_BAND[0] <= v <= bench.MGLOBAL_BAND[1] for v in mg)
+            # A measured zero is part of the global range but cannot normalize a joint draw.
+            local = {s: ratios[s] / value for s, value in matched.items() if value != 0}
+            out["unpaired"] = len(ratios) - len(local)
+            if local:
+                out["mlocal_values"] = local
+                ml = list(local.values())
                 out["mlocal"] = statistics(ml)
                 out["mlocal_inside"] = all(MLocal_BAND[0] <= v <= MLocal_BAND[1] for v in ml)
-                out["mglobal"] = statistics([b for _, _, b in pairs])
-                out["mglobal_inside"] = all(bench.MGLOBAL_BAND[0] <= b <= bench.MGLOBAL_BAND[1] for _, _, b in pairs)
     return out
 
 
@@ -428,17 +465,12 @@ def replay_globals(joint: list[dict], glob: list[dict]) -> tuple[dict, int]:
     return paired, mismatched
 
 
-_GRID: dict | None = None
-
-
-def deterministic_mglobal(run: dict) -> dict:
+def deterministic_mglobal(run: dict, grid: dict) -> dict:
     """The mismatch-off transfer ratio of a fixed corner: the deterministic point itself."""
-    global _GRID
-    if _GRID is None:
-        _GRID = load_report(HERE / "corners" / DETERMINISTIC_RECORD / "grid.report.json")
-    for c in _GRID["corners"]:
+    for c in grid["corners"]:
         if bench.point_of(c) == (run["corner"], run["temperature_c"], float(run["supply_v"])):
-            return {run["seed"] + k: bench.derive(bench.values(c), run["setting"])["mglobal"] for k in range(run["n"])}
+            ratio = bench.derive(bench.values(c), run["setting"])["mglobal"]
+            return {run["seed"] + k: ratio for k in range(run["n"])}
     raise InputError("the deterministic record has no such point")
 
 
@@ -518,11 +550,13 @@ def premise_failures(graded: list[dict]) -> list[str]:
             bad.append(f"switches read back {p['switches']}, not (global, mismatch) = {switches}")
         if mode in ("fixed", "joint") and "witness" in p and not p["witness"]["sigma"] > tol:
             bad.append(f"mismatch is not acting: witness sigma {p['witness']['sigma']:.3g} V")
+        if mode == "fixed" and p.get("unpaired"):
+            bad.append("the deterministic transfer ratio is unavailable or zero for M_local")
         if mode == "joint" and "witness" in p:
             if g.get("globals_differ"):
                 bad.append(f"{g['globals_differ']} replay pair(s) have different globals")
             if p.get("unpaired", 0) or not p.get("mlocal_values"):
-                bad.append("not every complete joint sample has a replay pair")
+                bad.append("not every complete joint sample has a usable replay pair for M_local")
         if mode == "repeat":
             original = original_of(g, graded)
             if original and original["status"] == "graded":
@@ -563,7 +597,6 @@ def grade_run(run: dict, report: dict | None, cmd: list[str], evidence: Path, de
     path = evidence / f"{run['name']}.report.json.gz"
     if report is None:
         return out
-    bind(report, run)
     rows = samples(report, run)
     out["status"] = "graded"
     env = report["environment"]
@@ -649,8 +682,8 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
         "", "## Claim", "",
     ]
     if not pops:
-        out += ["**No statistical result.** No Monte Carlo request of this record came back from the batch "
-                "fleet, so this record makes no claim about the detector. Row 2's statistical part stays open."]
+        out += ["**No statistical result.** This record has no graded fixed-corner or joint population. "
+                "Row 2's statistical part stays open."]
     elif verdict == "error":
         out += [f"**No verdict on the detector.** {len(missing)} required run(s) have no report and "
                 f"{len(broken)} premise(s) of the grading are not met. The tables below are what was measured; "
@@ -666,14 +699,13 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
         out += ["", "## Premises not met", ""] + [f"- {line}" for line in broken]
     out += ["", "## Run", "",
             f"- Deterministic record: `{DETERMINISTIC_RECORD}`; its grid report was graded again by `select`.",
-            f"- Tie tolerance: {selection['tie_tolerance']:g} x I_set (one graded sweep step). {selection['tie_reason']}.",
+            f"- Tie tolerance: {selection['tie_tolerance']:g} x I_set. {selection['tie_reason']}.",
             f"- Selected: {len(selection['fixed'])} fixed-corner (setting, corner, condition) runs and "
             f"{len(selection['joint'])} joint conditions, each with its global-only replay; {len(repeats)} one-seed repeats.",
             f"- Seeds: run *i* draws `{SEED_BASE} + {SEED_STEP} i + k`, k = 0..{SAMPLES - 1} (`seed_mode: sequential`, "
             "so sample k runs with `.options seed=` that value); the global-only replay shares its joint run's list.",
             f"- Every run is one `klt sim` request (`testbench/mc/<run>.request.json`, `monte_carlo` block, "
-            "`mismatch_scale` 1, or 0 for the global-only replay) submitted to the batch fleet with "
-            "`--wait-for-capacity`. No local `ngspice` is part of this record.",
+            "`mismatch_scale` 1, or 0 for the global-only replay). Grading requires a batch fleet report.",
             f"- Bench netlists: `testbench/tb_mc_body.spice` (fixture, canary matched pair, switch probes), "
             "`tb_mc_fixed.spice` (sw_stat_global 0), `tb_mc_joint.spice` (sw_stat_global 1, global-parameter probes).",
             f"- PDK: gf180mcuD, stamp `sources-sha256 {PDK_STAMP_SHA256}` required (`require_pdk_match`).",
@@ -686,17 +718,14 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
     for g in graded:
         r = g["run"]
         j = g.get("job") or {}
-        state = "done" if g["status"] == "graded" else (jobs.get(r["name"]) or {}).get("state", "not submitted")
+        state = "done" if g["status"] == "graded" else (jobs.get(r["name"]) or {}).get("state", "unknown")
         wait = j.get("capacity_wait") or {}
         wait_cell = f"{_fmt(wait.get('waited_s'), 4)} s over {wait.get('attempts')} attempt(s)" if wait else "-"
         out.append(f"| `{r['name']}` | `{j.get('job_id') or (jobs.get(r['name']) or {}).get('job_id') or '-'}` | {state} | "
                    f"{j.get('instance_type') or '-'} | {j.get('elapsed_s') if j.get('elapsed_s') is not None else '-'} | "
                    f"{wait_cell} |")
     if missing:
-        out += ["", f"**{len(missing)} required run(s) have no report.** The fleet accepted these jobs but did not "
-                "launch them within their capacity wait (`batch_no_capacity`: shared vCPU budget exceeded, "
-                "`batch_concurrency_cap`). Per the host rules the grid was not run locally; the jobs stay queued "
-                "and the record is incomplete until they are collected and a later record supersedes this one."]
+        out += ["", f"**{len(missing)} required run(s) have no report.**"]
     out += ["", "## Method", "",
             "- One draw per sample, held through both sweeps: `analysis_steps` runs the whole step sequence in one "
             "ngspice process per sample, so the photocurrent up sweep (0 to 3 x I_set, step 0.0005 x I_set) and the "
@@ -706,8 +735,8 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
             f"draw did not change. Tolerance for that agreement and for every replay: {tol['witness_v']:g} V.",
             "- Trip observation is `TRIG` crossing VDD/2, as in the deterministic bench (`V_R` and `V_ref` read at "
             "the rising trip). `rise = I_rise / I_set`, `hyst = (I_rise - I_fall) / I_set`, `vrf = V_R / 1.0 V` and "
-            "`ratio = I_rise / (V_R / R_set)` are derived in the request and carry the active limits, so `klt sim` "
-            "grades every sample and `klt yield` reads the same limits from the report. `M_local` is the one "
+            "`ratio = I_rise / (V_R / R_set)` are derived in the request. `klt yield` reads the trip limits "
+            "and factor allocations from the report after the grader verifies them against the request. `M_local` is the one "
             "cross-report figure: it reaches `klt yield` through a derived sample-set document (`<run>.mlocal.samples.json`, "
             "one entry per seed in seed order, `null` for a sample without a pair), graded against its allocation.",
             "- Fixed corner: the corner's normal sections, `sw_stat_global` 0, `sw_stat_mismatch` 1 "
@@ -718,7 +747,7 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
             "globals (`nfet_06v0_vth0`, `pfet_06v0_vth0`, the `ppolyf_u_1k_6p0` and `pplus_u` sheet draws) must agree "
             f"within {tol['global_rel']:g} relative for the pair to count; `M_global` is the replay's ratio and "
             "`M_local` the joint ratio over it. A pair whose globals differ is counted, not used.",
-            f"- Every sample must pass `rise`, `hyst`, `vrf` and the untripped start (`up.start` <= 0.5). A sample "
+            f"- Every sample must pass `rise`, `hyst` and the untripped start (`up.start` <= 0.5). A sample "
             "with a missing value or a failed step is an error, never dropped and never a pass. "
             f"One seed (k = {REPEAT_INDEX}) of the first fixed-corner and of the last joint run is replayed with the "
             f"same deck; the comparison tolerances are {tol['trip_ratio']:g} in ratio units for `rise` and `hyst`, "
@@ -794,7 +823,7 @@ def record_text(record_id: str, selection: dict, graded: list[dict], jobs: dict,
         out += ["", "## One seed replayed with the same deck", ""]
         for g in repeats:
             original = original_of(g, graded)
-            out.append(f"- `{g['run']['name']}` (seed {g['run']['seed']}, a second fleet job): "
+            out.append(f"- `{g['run']['name']}` (seed {g['run']['seed']}): "
                        + ("; ".join(repeat_check(original, g)) if g["status"] == "graded" and original and original["population"] else "no complete pair"))
         out.append("")
     out += ["## What the models do not vary", "",
@@ -830,33 +859,49 @@ def main(argv=None) -> int:
     grade.add_argument("record_id")
     grade.add_argument("--klt-yield", default="klt yield", help="command that runs klt yield")
     args = parser.parse_args(argv)
-    MC_DIR.mkdir(exist_ok=True)
-    if args.command != "select" and not (MC_DIR / "selection.json").is_file():
+    selection_path = MC_DIR / "selection.json"
+    if args.command != "select" and not selection_path.is_file():
         print("no testbench/mc/selection.json: run `select` first, on a deterministic record of the "
               "current detector", file=sys.stderr)
         return 1
+    try:
+        grid = load_report(HERE / "corners" / DETERMINISTIC_RECORD / "grid.report.json")
+        if args.command == "select":
+            selection = select(grid, args.tie_tol)
+        else:
+            saved = load_report(selection_path)
+            if not isinstance(saved, dict):
+                raise ValueError("expected an object in selection.json")
+            selection = select(grid, saved.get("tie_tolerance"))
+            if saved != selection:
+                raise ValueError("selection.json differs from the deterministic grid; run select again")
+    except (OSError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        return 1
     if args.command == "select":
-        path = MC_DIR / "selection.json"
-        text = selection_text(select(load_report(HERE / "corners" / DETERMINISTIC_RECORD / "grid.report.json"), args.tie_tol))
+        text = selection_text(selection)
         if args.check:
-            return 0 if path.is_file() and path.read_text() == text else 1
-        path.write_text(text)
-        print(path)
+            return 0 if selection_path.is_file() and selection_path.read_text() == text else 1
+        MC_DIR.mkdir(exist_ok=True)
+        selection_path.write_text(text)
+        print(selection_path)
         return 0
+    files = request_files(selection)
+    extra = sorted(p.name for p in MC_DIR.glob("*.request.json") if p.name not in files)
+    if extra:
+        print("requests outside the selection: " + ", ".join(extra), file=sys.stderr)
+        return 1
+    if args.command == "requests" and not args.check:
+        for name, text in files.items():
+            (MC_DIR / name).write_text(text)
+        return 0
+    for name, text in files.items():
+        path = MC_DIR / name
+        if not path.is_file() or path.read_text() != text:
+            print(f"missing or stale {name}: run requests again", file=sys.stderr)
+            return 1
     if args.command == "requests":
-        selection = json.loads((MC_DIR / "selection.json").read_text())
-        stale = []
-        for name, text in request_files(selection).items():
-            path = MC_DIR / name
-            if args.check:
-                if not path.is_file() or path.read_text() != text:
-                    stale.append(name)
-            else:
-                path.write_text(text)
-        if stale:
-            print("stale: " + ", ".join(stale))
-        return 1 if stale else 0
-    selection = json.loads((MC_DIR / "selection.json").read_text())
+        return 0
     evidence = HERE / "corners" / args.record_id
     target = HERE / "records" / f"{args.record_id}.md"
     if target.exists():
@@ -873,7 +918,7 @@ def main(argv=None) -> int:
     deterministic = {}
     for r in all_runs:
         if r["mode"] == "fixed" and r["name"] in reports:
-            deterministic[r["name"]] = deterministic_mglobal(r)
+            deterministic[r["name"]] = deterministic_mglobal(r, grid)
     graded = []
     for run in all_runs:
         report = reports.get(run["name"])

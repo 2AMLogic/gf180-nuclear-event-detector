@@ -1,19 +1,22 @@
 """tb_threshold's statistical runs: selection, requests and grader (target-spec row 2).
 
-No simulator, PDK or ``klt yield`` needed: the tests grade synthetic rows.
+No simulator, PDK or ``klt yield`` needed: the tests use the archived grid and synthetic reports.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 from sim.tb_threshold import mc
 
-GRID = mc.HERE / "corners" / mc.DETERMINISTIC_RECORD / "grid.report.json"
+# The counts and binding conditions below are properties of this particular detector.
+GRID = mc.HERE / "corners" / "20261229-092817-21146d8" / "grid.report.json"
 
 
 def _select_on_recorded_detector(tie=mc.TIE_TOLERANCE):
@@ -41,10 +44,16 @@ def _row(seed, rise, hyst, ratio, gdiff_up, gdiff_dn=None, **values):
     return {"seed": seed, "index": seed, "status": "pass", "errors": [], "fails": [], "values": v}
 
 
-def _report(run, rises, netlist_mode=None):
+def _report(run, rises, request=None):
     """A fleet report of ``run`` whose samples have the given ``rise`` values (``None``: no trip)."""
-    mode = netlist_mode or run["mode"]
-    netlist = mc.HERE / "testbench" / mc.NETLISTS["joint" if mode in ("joint", "global") else "fixed"]
+    request = request or mc.mc_request(run)
+    mode = run["mode"] if run["mode"] != "repeat" else "fixed" if run.get("corner") else "joint"
+    netlist = mc.HERE / "testbench" / Path(request["netlist"]).name
+    rollup = [{"name": f"{s['name']}.{m['name']}", "unit": m["unit"], "limits": m.get("limits")}
+              for s in request["analysis_steps"] for m in s["measurements"]]
+    rollup += [{"name": m["name"], "unit": m["unit"], "limits": m.get("limits")} for m in request["measurements"]]
+    process = request["corners"]["process"][0]
+    i_set = mc.bench.SETTINGS[run["setting"]][1]
     corners = []
     for k, rise in enumerate(rises):
         values = {"up.start": 0.0, "rise": rise, "hyst": None if rise is None else 0.35, "vrf": 1.0,
@@ -52,17 +61,31 @@ def _report(run, rises, netlist_mode=None):
                   "up.sw_global": 0.0 if mode == "fixed" else 1.0, "up.sw_mismatch": 0.0 if mode == "global" else 1.0}
         if mode != "fixed":
             values.update({f"up.{g}": 0.1 for g in mc.GLOBALS})
-        measurements = [{"name": n, "value": v, "status": "error" if v is None else "pass"} for n, v in values.items()]
-        corners.append({"process": "joint" if mode != "fixed" else run["corner"], "temperature_c": run["temperature_c"],
-                        "supply_v": {"vdd": run["supply_v"]}, "status": "error" if rise is None else "pass",
+        values.update({"up.irise": None if rise is None else rise * i_set, "up.vr": 1.0, "up.vref": 1.0,
+                       "dn.ifall": None if rise is None else (rise - 0.35) * i_set})
+        measurements = []
+        for m in rollup:
+            value = values[m["name"]]
+            bounds = m["limits"] or {}
+            status = "pass"
+            if value is None:
+                status = "error"
+            elif ("min" in bounds and value < bounds["min"]) or ("max" in bounds and value > bounds["max"]):
+                status = "fail"
+            measurements.append({"name": m["name"], "value": value, "status": status})
+        statuses = {m["status"] for m in measurements}
+        corners.append({"corner_id": f"{run['name']}/mc{k}", "process": process["name"],
+                        "temperature_c": run["temperature_c"], "supply_v": {"vdd": run["supply_v"]},
+                        "status": "error" if "error" in statuses else "fail" if "fail" in statuses else "pass",
                         "measurements": measurements, "steps": [{"name": "up", "status": "ok"}, {"name": "dn", "status": "ok"}],
                         "monte_carlo": {"sample_index": k, "seed": run["seed"] + k},
-                        "process_sections": mc.mc_request(run)["corners"]["process"][0]["sections"]})
-    return {"status": "pass", "corners": corners, "environment": {
+                        "process_sections": process["sections"]})
+    return {"corners": corners, "measurements": rollup, "environment": {
+        "request_identity": mc.request_identity(request),
         "netlist_sha256": mc.sha256(netlist),
         "netlist_closure": [{"sha256": mc.sha256(mc.HERE / "testbench" / "tb_mc_body.spice")},
                             {"sha256": mc.sha256(mc.DETECTOR)}],
-        "monte_carlo": mc.mc_request(run)["monte_carlo"],
+        "monte_carlo": request["monte_carlo"],
         "remote": {"job_id": "klt-sim-000000000001", "worker_environment": {
             "pdk": {"stamp_scheme": "sources-sha256", "stamp_sha256": mc.PDK_STAMP_SHA256}}}}}
 
@@ -74,17 +97,27 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(sel["fixed"]), 30)
         self.assertEqual(len(sel["joint"]), 6)
 
-    def test_tighter_tolerance_selects_fewer_conditions(self):
-        sel = _select_on_recorded_detector(tie=1e-6)
-        self.assertEqual((len(sel["fixed"]), len(sel["joint"])), (23, 5))
+    def test_joint_conditions_are_the_union_of_fixed_selections_at_each_tolerance(self):
+        for tie, count in ((1e-6, 23), (mc.TIE_TOLERANCE, 30)):
+            with self.subTest(tie=tie):
+                sel = _select_on_recorded_detector(tie)
+                self.assertEqual((len(sel["fixed"]), len(sel["joint"])), (count, 6))
+                expected = {}
+                for r in sel["fixed"]:
+                    key = (r["setting"], r["temperature_c"], r["supply_v"])
+                    expected.setdefault(key, []).extend(f"{r['corner']}:{tag}" for tag in r["limits"])
+                self.assertEqual({(r["setting"], r["temperature_c"], r["supply_v"]): r["selected_by"]
+                                  for r in sel["joint"]}, expected)
 
     def test_binding_conditions_match_the_deterministic_record(self):
         sel = _select_on_recorded_detector(tie=1e-6)
         self.assertIn({"setting": "m1", "corner": "fs", "temperature_c": 125, "supply_v": 5.5,
                        "limits": ["lo", "hy"]}, sel["fixed"])
         joint = {(j["setting"], j["temperature_c"], j["supply_v"]): j["selected_by"] for j in sel["joint"]}
-        self.assertEqual(joint[("u10", -40, 4.5)], ["sf:hi"])
-        self.assertEqual(joint[("m1", 125, 5.5)], ["fs:lo", "fs:hy"])
+        self.assertIn("sf:hi", joint[("u10", -40, 4.5)])
+        self.assertIn("ff:hy", joint[("u10", 125, 4.5)])
+        self.assertIn("fs:lo", joint[("m1", 125, 5.5)])
+        self.assertIn("fs:hy", joint[("m1", 125, 5.5)])
 
     def test_other_detector_is_refused(self):
         report = mc.load_report(GRID)
@@ -99,13 +132,79 @@ class Selection(unittest.TestCase):
         if not path.is_file():
             self.assertEqual(committed, [], "requests without the selection they come from")
             return
-        selection = mc.select(mc.load_report(GRID))  # refuses a stale grid
+        current_grid = mc.HERE / "corners" / mc.DETERMINISTIC_RECORD / "grid.report.json"
+        selection = mc.select(mc.load_report(current_grid), mc.load_report(path)["tie_tolerance"])
         self.assertEqual(path.read_text(), mc.selection_text(selection))
         files = mc.request_files(selection)
         self.assertEqual(committed, sorted(files))
         for name, text in files.items():
             with self.subTest(name=name):
                 self.assertEqual((mc.MC_DIR / name).read_text(), text)
+
+
+class SelectionCommands(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        here = Path(temp.name)
+        self.mc_dir = here / "mc"
+        self.records = here / "records"
+        self.records.mkdir()
+        self.detector = here / "detector.spice"
+        self.detector.write_text("* test detector\n")
+        grid = mc.load_report(GRID)
+        grid["environment"]["netlist_closure"] = [{"sha256": mc.sha256(self.detector)}]
+        grid_dir = here / "corners" / mc.DETERMINISTIC_RECORD
+        grid_dir.mkdir(parents=True)
+        (grid_dir / "grid.report.json").write_text(json.dumps(grid))
+        patch = mock.patch.multiple(mc, HERE=here, MC_DIR=self.mc_dir, DETECTOR=self.detector)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.assertEqual(self.command("select", "--tie-tol", "1e-6"), (0, ""))
+
+    @staticmethod
+    def command(*args):
+        with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()):
+            return mc.main(list(args)), err.getvalue()
+
+    def assert_selection_refused(self, reason):
+        before = {p: p.read_bytes() for p in self.mc_dir.iterdir()}
+        for args in (("requests",), ("requests", "--check"), ("grade", "test-record")):
+            with self.subTest(args=args):
+                code, error = self.command(*args)
+                self.assertEqual(code, 1)
+                self.assertIn(reason, error)
+        self.assertEqual({p: p.read_bytes() for p in self.mc_dir.iterdir()}, before)
+        self.assertEqual(list(self.records.iterdir()), [])
+
+    def test_changed_detector_refused_before_requests_or_grade(self):
+        self.detector.write_text("* changed detector\n")
+        self.assert_selection_refused("re-run the grid")
+
+    def test_edited_selection_refused_on_matching_detector(self):
+        path = self.mc_dir / "selection.json"
+        saved = mc.load_report(path)
+        saved["joint"].pop()
+        path.write_text(mc.selection_text(saved))
+        self.assert_selection_refused("selection.json differs")
+
+    def test_verified_selection_can_generate_check_and_grade_with_its_own_tolerance(self):
+        self.assertEqual(self.command("requests"), (0, ""))
+        self.assertEqual(self.command("requests", "--check"), (0, ""))
+        self.assertEqual(self.command("grade", "test-record", "--klt-yield", "true yield"), (0, ""))
+        self.assertIn("**Status**: error", (self.records / "test-record.md").read_text())
+
+    def test_grade_refuses_a_request_that_differs_from_the_generator(self):
+        self.assertEqual(self.command("requests"), (0, ""))
+        path = next(self.mc_dir.glob("*.request.json"))
+        req = mc.load_report(path)
+        req["measurements"][0]["limits"]["max"] = 1.50
+        path.write_text(json.dumps(req))
+        for args in (("requests", "--check"), ("grade", "test-record")):
+            code, error = self.command(*args)
+            self.assertEqual(code, 1)
+            self.assertIn(path.name, error)
+        self.assertEqual(list(self.records.iterdir()), [])
 
 
 class Requests(unittest.TestCase):
@@ -205,7 +304,7 @@ class Grading(unittest.TestCase):
 
     def test_fixed_corner_m_global_is_the_deterministic_point(self):
         run = next(r for r in mc.runs(SELECTION) if r["name"] == "fixed_u10_fs_125c_5p5v")
-        det = mc.deterministic_mglobal(run)
+        det = mc.deterministic_mglobal(run, mc.load_report(GRID))
         self.assertAlmostEqual(det[run["seed"]], 0.9319, places=3)
 
     def test_replay_tolerance_is_stated_before_the_comparison(self):
@@ -219,11 +318,16 @@ class Grading(unittest.TestCase):
 
     def test_record_says_so_when_nothing_ran(self):
         runs = mc.runs(SELECTION)[:1]
-        text = mc.record_text("r", SELECTION, [{"run": runs[0], "status": "missing", "population": None}],
-                              {runs[0]["name"]: {"job_id": "klt-sim-x", "state": "pending"}}, "klt t")
-        self.assertIn("**Status**: error", text)
-        self.assertIn("No statistical result", text)
-        self.assertIn("pending", text)
+        graded = [{"run": runs[0], "status": "missing", "population": None}]
+        for jobs, state in (({}, "unknown"), ({runs[0]["name"]: {"job_id": "klt-sim-x", "state": "pending"}}, "pending")):
+            with self.subTest(jobs=jobs):
+                text = mc.record_text("r", SELECTION, graded, jobs, "klt t")
+                self.assertIn("**Status**: error", text)
+                self.assertIn("No statistical result", text)
+                self.assertIn(f"| {state} |", text)
+                self.assertIn("1 required run(s) have no report", text)
+                for claim in ("fleet accepted", "batch_no_capacity", "stay queued", "not submitted to the fleet"):
+                    self.assertNotIn(claim, text)
 
 
 def _graded_set(n=mc.REPEAT_INDEX + 3):
@@ -327,8 +431,7 @@ class Verdict(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for name, n in (("joint_m1_125c_5p5v", 3), ("repeat_m1_125c_5p5v", 1)):
                 run = dict(runs[name], n=n)
-                report = _report(run, [1.0] * n, netlist_mode="joint")
-                report["environment"]["monte_carlo"] = mc.mc_request(run)["monte_carlo"]
+                report = _report(run, [1.0] * n)
                 g = mc.grade_run(run, report, ["false"], Path(d), {})
                 self.assertEqual(g["status"], "graded")
                 if name.startswith("joint"):
@@ -347,6 +450,98 @@ class BindingAndSamples(unittest.TestCase):
         rows = mc.samples(report, self.run)
         self.assertEqual([r["seed"] for r in rows], [self.run["seed"] + k for k in range(3)])
         self.assertTrue(mc.population(rows)["pass"])
+
+    def test_request_identity_matches_klt_on_the_archived_grid(self):
+        request = mc.load_report(mc.HERE / "testbench" / "grid.request.json")
+        recorded = mc.load_report(GRID)["environment"]["request_identity"]
+        self.assertEqual(mc.request_identity(request), recorded)
+
+    def test_other_definition_with_same_deck_and_seeds_refused_before_yield(self):
+        for change in ("limit", "sweep", "setting", "expression", "missing identity"):
+            with self.subTest(change=change):
+                req = mc.mc_request(self.run)
+                if change == "limit":
+                    req["measurements"][0]["limits"]["max"] = 1.50
+                elif change == "sweep":
+                    req["analysis_steps"][1]["analysis"]["args"] = "Iph 0.002 0 -1e-6"
+                elif change == "setting":
+                    req["analysis_steps"][0]["alter"]["Rset"] *= 2
+                elif change == "expression":
+                    req["measurements"][0]["expr"] = "1.0"
+                report = _report(self.run, [1.0, 1.35, 1.0], request=req)
+                if change == "missing identity":
+                    del report["environment"]["request_identity"]
+                with tempfile.TemporaryDirectory() as d, mock.patch.object(mc, "klt_yield") as grader:
+                    with self.assertRaisesRegex(mc.InputError, "request_identity"):
+                        mc.grade_run(self.run, report, [], Path(d), {})
+                    grader.assert_not_called()
+
+    def test_reported_yield_limits_must_match_even_with_matching_identity(self):
+        report = _report(self.run, [1.0, 1.35, 1.0])
+        next(m for m in report["measurements"] if m["name"] == "rise")["limits"]["max"] = 1.50
+        with self.assertRaisesRegex(mc.InputError, "limits differ"):
+            mc.bind(report, self.run)
+
+    def test_every_seed_must_report_the_requested_condition_and_sections(self):
+        for key, value in (("process", "ff"), ("temperature_c", -40), ("supply_v", {"vdd": 4.5}),
+                           ("process_sections", ["typical"]), ("process_sections", None)):
+            with self.subTest(key=key, value=value):
+                report = _report(self.run, [1.0] * 3)
+                if value is None:
+                    del report["corners"][1][key]
+                else:
+                    report["corners"][1][key] = value
+                with self.assertRaisesRegex(mc.InputError, "requested"):
+                    mc.samples(report, self.run)
+
+    def test_failed_rising_trip_counts_and_contributes_to_statistics(self):
+        report = _report(self.run, [1.0, 1.35, 1.0])
+        self.assertEqual(report["corners"][1]["status"], "fail")
+        p = mc.population(mc.samples(report, self.run))
+        self.assertEqual((p["passes"], p["failed"], p["errored"], p["misses"]), (2, 1, 0, ["rise"]))
+        self.assertEqual(p["rise_error"]["n"], 3)
+        self.assertAlmostEqual(p["worst_rise_error"], 0.35)
+
+    def test_allocation_only_misses_are_measured_and_replay_remains_paired(self):
+        replay = dict(self.run, mode="global")
+        report = _report(replay, [1.0, 1.09, 1.0])
+        self.assertEqual(report["corners"][1]["status"], "fail")  # 1.09 exceeds the replay ratio allocation
+        joint_report = _report(self.run, [1.0] * 3)
+        corner = joint_report["corners"][1]
+        next(m for m in corner["measurements"] if m["name"] == "vrf").update(value=1.11, status="fail")
+        corner["status"] = "fail"
+        joint = mc.samples(joint_report, self.run)
+        pairs, mismatched = mc.replay_globals(joint, mc.samples(report, replay))
+        p = mc.population(joint, pairs)
+        self.assertEqual((len(pairs), mismatched, p["passes"], p["errored"]), (3, 0, 3, 0))
+        self.assertAlmostEqual(p["mglobal"]["max"], 1.09)
+        self.assertAlmostEqual(p["mlocal"]["min"], 1 / 1.09)
+        self.assertFalse(p["mglobal_inside"] or p["vrf_inside"])
+
+    def test_failed_or_missing_sweep_and_inconclusive_measurement_remain_errors(self):
+        for defect in ("step error", "missing step", "inconclusive", "unexplained corner failure"):
+            with self.subTest(defect=defect):
+                report = _report(self.run, [1.0] * 3)
+                corner = report["corners"][1]
+                if defect == "step error":
+                    corner["steps"][1]["status"] = "error"
+                elif defect == "missing step":
+                    corner["steps"].pop()
+                elif defect == "inconclusive":
+                    corner["measurements"][0]["status"] = "inconclusive"
+                else:
+                    corner["status"] = "fail"
+                p = mc.population(mc.samples(report, self.run))
+                self.assertEqual((p["passes"], p["failed"], p["errored"]), (2, 0, 1))
+
+    def test_zero_replay_ratio_is_recorded_and_cannot_normalize_the_joint_draw(self):
+        replay = dict(self.run, mode="global")
+        joint = mc.samples(_report(self.run, [1.0] * 3), self.run)
+        pairs, _ = mc.replay_globals(joint, mc.samples(_report(replay, [1.0, 0.0, 1.0]), replay))
+        p = mc.population(joint, pairs)
+        self.assertEqual((p["mglobal"]["min"], p["mglobal"]["n"], p["mlocal"]["n"], p["unpaired"]), (0.0, 3, 2, 1))
+        problems = mc.premise_failures([{"run": self.run, "status": "graded", "population": p}])
+        self.assertIn("usable replay pair", " ".join(problems))
 
     def test_other_mismatch_scale_is_refused(self):
         report = _report(self.run, [0.9, 1.0, 1.1])
@@ -370,6 +565,13 @@ class BindingAndSamples(unittest.TestCase):
         report = _report(self.run, [0.9, 1.0, 1.1])
         report["corners"].pop()
         with self.assertRaisesRegex(mc.InputError, "fixed list"):
+            mc.samples(report, self.run)
+
+    def test_ambiguous_measurement_refused_before_it_can_count_twice_in_yield(self):
+        report = _report(self.run, [1.0] * 3)
+        measurements = report["corners"][1]["measurements"]
+        measurements.append(next(m for m in measurements if m["name"] == "rise"))
+        with self.assertRaisesRegex(mc.InputError, "duplicate measurements"):
             mc.samples(report, self.run)
 
     def test_a_sample_without_a_trip_is_an_error_not_a_pass(self):
