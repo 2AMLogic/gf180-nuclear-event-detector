@@ -418,6 +418,71 @@ share at both endpoints unchanged.
 Replay the seven DC operating points and the `ss_125c_5.50v` pulse
 comparisons with `python3 -m sim.tb_flag.rint_probe` at `a88ad0d`.
 
+### Where the 10 pF residual comes from (#96)
+
+Record [`20261229-193901-cadb3b9-residual`](tb_flag/records/20261229-193901-cadb3b9-residual.json)
+splits the pulse at tt / 27 °C / 5 V on detector `3e4c34f2…2bbde4` (bench
+script at `cadb3b9`, [raw logs](tb_flag/corners/20261229-193901-cadb3b9-residual/)).
+The fixture, reset, TEST stimulus, 10 kΩ pull-up and 10 pF `FLAG` load are
+those of the row 4 bench. The residual is `W - R_int x C_total`, and the
+terms below add up to it at each endpoint.
+
+| Term (µs) | 10 pF | 10 nF |
+|---|---:|---:|
+| `FLAG` falls through 0.3 VDD to timing node release | -0.004 | -0.004 |
+| Ramp to `VREF`: swing differs from the `R_int` voltage | -0.000 | -1.052 |
+| Ramp to `VREF`: stretch current differs from the `R_int` current | -0.029 | -26.713 |
+| Ramp to `VREF`: effective capacitance differs from the estimate | -0.009 | -1.770 |
+| **`CSET` crosses `VREF` to `RCMP` reaching 0.2 VDD (timer comparator)** | **+1.395** | **+7.790** |
+| `RCMP` to `Q` falling (latch) | +0.036 | +2.950 |
+| `Q` falls to `FLAG` rising through 0.3 VDD | +0.036 | +0.068 |
+| Residual | +1.425 (+14.245 pp) | -18.73 (-0.187 pp) |
+
+- The timer comparator delay is 1.395 of the 1.425 µs at 10 pF. The
+  allocation of ±2 points is ±0.2 µs there. During that delay `CSET` runs on
+  to 1.158 V against a 1.012 V reference. At 10 nF, where the ramp is 1000
+  times slower, it reaches only 1.0125 V, so a static trip offset is about
+  1 mV (about 0.01 µs at 10 pF). The 10 pF term is dynamic delay.
+- Repeating 10 pF at maximum steps of 10 ns, 1 ns and 200 ps gave widths of
+  11.5591, 11.5602 and 11.5603 µs, and residuals of +14.245 to +14.257 points.
+  The numerical step accounts for about 0.001 µs.
+- At both steps the settled and pulse low levels stayed at or below 0.039 V
+  and `FLAG` released to 0.7 VDD. The width, 11.56 µs, is inside 7–13 µs
+  here; the residual is the failed check.
+- The nominal result matches the
+  [first capture](tb_flag/records/20261229-025150-24d9f34-nominal.json)
+  (11.5592 µs, +14.246 points). The input stage and detection comparator have
+  changed since then (#90, #94); no timing or stretcher device has.
+
+The same record resizes timer comparator devices in bench-only copies at
+10 pF. The design is unchanged.
+
+| Trial (bench copy only) | Tail current (µA) | Total `CSET` (pF) | Comparator delay (µs) | Width (µs) | Residual (µs) |
+|---|---:|---:|---:|---:|---:|
+| schematic | 0.41 | 10.00 | 1.395 | 11.559 | 1.425 |
+| tail width x4 | 1.64 | 10.07 | 0.928 | 11.179 | 0.978 |
+| tail width x16 | 6.54 | 10.15 | 0.606 | 10.961 | 0.676 |
+| second stage widths /4 | 0.41 | 10.00 | 1.063 | 11.239 | 1.103 |
+| second stage pull-up width x4 | 0.41 | 10.00 | 1.373 | 11.531 | 1.396 |
+| mirror length /4 | 0.41 | 10.00 | 1.318 | 11.486 | 1.355 |
+| input pair length /4 | 0.41 | 8.73 | 1.011 | 9.947 | 1.098 |
+| tail x16, mirror and input lengths /4 | 6.56 | 8.76 | 0.345 | 9.311 | 0.432 |
+
+**No correction is made.** None of these trials reaches 0.2 µs. The tail and
+input pair changes also move the `CSET` pin capacitance, and the trials do not
+grade standby current, comparator mismatch or any other corner. The limiting
+observation is the timer comparator's delay on a 0.1 V/µs ramp. Still open:
+
+- Which internal node of the comparator sets the delay. The trials show it
+  responds to tail current, input capacitance and second-stage size, but the
+  record does not split the delay between the two stages.
+- Whether a redesigned timer comparator can hold the total delay terms within
+  0.2 µs over the 45-point grid (the recorded grid's 10 pF residual reaches
+  +19.47 points) inside the rows 7 and 8 current budgets and the `CSET`
+  capacitance budget.
+
+Replay with `python3 -m sim.tb_flag.residual_probe`.
+
 ### Run commands
 
 Run these from the repository root.
