@@ -382,7 +382,8 @@ Each record's R column is the signed share at each point, so `R_int` in MΩ is
 
 - The trimmed resistance range is from `ff_27c_4.50v` to `ss_125c_5.50v`,
   leaving 2.31 points to the lower bound and 2.34 to the upper.
-- The nine 10 pF width misses are the nine `ss` points in both grids (#96).
+- The nine 10 pF width misses are the nine `ss` points in both grids. The
+  10 pF residual is examined under #96 below and tracked by #114.
 - In the trimmed grid, FLAG stayed low at 10 nF in the 5 µs run of
   `ff_-40c_4.50v` and in the 1 µs run of `ff_125c_5.00v`. The other step size
   at each of those points released. The affected width, residual and step
@@ -413,6 +414,88 @@ unverified, as are the pad, component and fixture tolerances and the frequency
 dependence of the pin loads. The midpoint pad alone has a ±0.121 pF spread in
 the cited Liberty data. Full row 4 verification also needs the statistical and
 physical evidence of decisions 0004 and 0007.
+
+### Where the 10 pF residual comes from (#96)
+
+The diagnostic measures the pulse at tt / 27 °C / 5 V on detector
+`3e4c34f2…2bbde4`, the baseline before the #105 resistor trim. Its numbers,
+including the sizing trials, have not been re-measured on the trimmed pair. Revision `d10145c` samples voltage and charge over the
+same ramp interval and re-derives each sizing trial from a schematic copy. [Corrected record](tb_flag/records/20261229-213235-d10145c-residual.json)
+and [raw logs](tb_flag/corners/20261229-213235-d10145c-residual/) supersede
+the [earlier diagnostic](tb_flag/records/20261229-194642-d771530-residual.json).
+
+The fixture, reset, TEST stimulus, 10 kΩ pull-up and 10 pF `FLAG` load are
+those of the row 4 bench. The residual is `W - R_int x C_total`, and the
+terms below add up to it at each endpoint.
+
+| Term (µs) | 10 pF | 10 nF |
+|---|---:|---:|
+| `FLAG` falls through 0.3 VDD to timing node release | -0.004 | -0.004 |
+| Ramp to `VREF`: swing differs from the `R_int` voltage | +0.032 | -1.021 |
+| Ramp to `VREF`: stretch current differs from the `R_int` current | -0.029 | -26.713 |
+| Ramp to `VREF`: effective capacitance differs from the estimate | -0.041 | -1.801 |
+| **`CSET` crosses `VREF` to `RCMP` reaching 0.2 VDD (timer comparator)** | **+1.395** | **+7.790** |
+| `RCMP` to `Q` falling (latch) | +0.036 | +2.950 |
+| `Q` falls to `FLAG` rising through 0.3 VDD | +0.036 | +0.068 |
+| Residual | +1.425 (+14.245 pp) | -18.73 (-0.187 pp) |
+
+- The timer comparator delay is 1.395 of the 1.425 µs at 10 pF. The
+  allocation of ±2 points is ±0.2 µs there. When `RCMP` reaches 0.2 VDD,
+  the instantaneous `CSET − VREF` is +144 mV at 10 pF and +0.749 mV at
+  10 nF. Both are transient overdrives. A static trip offset would require
+  a DC measurement.
+- The ramp begins when `QB` falls through 0.5 VDD and ends when `CSET`
+  crosses `VREF`. At 10 pF, `CSET` is +0.309 mV before TEST, −2.881 mV
+  at release and 1.011794 V at the crossing. Starting the voltage swing
+  at release accounts for +0.032 µs. After release, `CSET` dips to
+  −5.423 mV. The probe divides the integrated stretch current by the voltage
+  rise over that same interval to obtain an effective capacitance of
+  9.960 pF. Its −0.041 µs term includes any charge injection after the
+  release crossing. Separating that charge from physical capacitance
+  requires measuring the other branch currents.
+- Repeating 10 pF at maximum steps of 10 ns, 1 ns and 200 ps gave widths of
+  11.5591, 11.5602 and 11.5603 µs, and residuals of +14.245 to +14.257 points.
+  The numerical step accounts for about 0.001 µs.
+- At all three 10 pF steps the settled and pulse low levels stayed at or
+  below 0.039 V and `FLAG` released to 0.7 VDD. The 11.56 µs width is
+  inside the 7–13 µs window. Only the residual fails at this point.
+- The nominal result matches the
+  [first capture](tb_flag/records/20261229-025150-24d9f34-nominal.json)
+  (11.5592 µs, +14.246 points). Between that capture and the measured
+  detector, the input stage and detection comparator changed (#90, #94); no
+  timing or stretcher device did.
+
+Each 10 pF sizing trial starts from the same captured schematic. Changing
+a device width also updates its source and drain areas, perimeters and
+resistance squares in the bench copy.
+
+| Trial (bench copy only) | Tail current (µA) | Total `CSET` (pF) | Comparator delay (µs) | Width (µs) | Residual (µs) |
+|---|---:|---:|---:|---:|---:|
+| schematic | 0.41 | 10.00 | 1.395 | 11.559 | 1.425 |
+| tail width x4 | 1.64 | 10.07 | 0.928 | 11.179 | 0.978 |
+| tail width x16 | 6.54 | 10.15 | 0.606 | 10.961 | 0.676 |
+| second stage widths /4 | 0.41 | 10.00 | 1.055 | 11.223 | 1.088 |
+| second stage pull-up width x4 | 0.41 | 10.00 | 1.374 | 11.533 | 1.398 |
+| mirror length /4 | 0.41 | 10.00 | 1.318 | 11.486 | 1.355 |
+| input pair length /4 | 0.41 | 8.73 | 1.011 | 9.947 | 1.098 |
+| tail x16, mirror and input lengths /4 | 6.56 | 8.76 | 0.345 | 9.310 | 0.431 |
+
+The smallest trial residual is 0.431 µs, above the 0.2 µs allocation.
+The tail and input pair changes also move the `CSET` pin capacitance.
+These trials cover timing at the nominal point. Standby current, comparator
+mismatch and timing at other corners remain open for any redesign. The limiting
+observation is the timer comparator's delay on a 0.1 V/µs ramp. Still open:
+
+- Which internal node of the comparator sets the delay. The trials show it
+  responds to tail current, input capacitance and second-stage size, but the
+  record does not split the delay between the two stages.
+- Whether a redesigned timer comparator can hold the total delay terms within
+  0.2 µs over the 45-point grid (the recorded grid's 10 pF residual reaches
+  +19.25 points on the trimmed pair) inside the rows 7 and 8 current budgets and the `CSET`
+  capacitance budget.
+
+Both questions are tracked by #114. Replay at `d10145c` with
+`python3 -m sim.tb_flag.residual_probe`.
 
 ### Run commands
 
