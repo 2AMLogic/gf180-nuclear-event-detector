@@ -7,6 +7,9 @@ Vtest test 0 0
 Ct cset 0 100p
 Rpu vdd flag 10k
 Cl flag 0 10p
+* The DC operating point can land on the latch's balanced (metastable) state, which
+* holds FLAG low with no pulse; start the latch in reset. TRIG does not depend on it.
+.ic v(xdut.q)=0
 XDUT vdd 0 sense rset test cset flag gf180_nuclear_event_detector
 Iph sense 0 pwl(0 0 20u 0 10.02m 30u 10.03m 30u 20.03m 0 20.04m 0)
 Bntrig ntrig 0 V = v(xdut.trig)/v(vdd)

@@ -35,11 +35,10 @@ Done and evidenced on `main`:
   derived SPICE subcircuit are committed and attested
   ([`design/README.md`](design/README.md), #57, PR #62).
 - **T1 item 10 (Repo hygiene) `met`** (#55).
-- **Row 2 deterministic grid measured: fail**
-  ([record `20261229-004958-243a650`](sim/tb_threshold/records/20261229-004958-243a650.md),
-  #89). All 90 setting/point rows trip within accuracy; the `M_global`
-  allocation and the hysteresis bound are missed (design follow-up #94). The
-  fixed-corner mismatch and joint-population runs remain open.
+- **Row 2 deterministic grid measured: pass**
+  ([record `20261229-092817-21146d8`](sim/tb_threshold/records/20261229-092817-21146d8.md),
+  #94). It supersedes the failing #89 record after a comparator design change.
+  The fixed-corner mismatch and joint-population runs remain open.
 
 Not done:
 

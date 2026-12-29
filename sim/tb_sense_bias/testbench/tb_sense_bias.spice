@@ -1,7 +1,7 @@
 * tb_sense_bias.spice -- GENERATED FILE, do not edit.
 * Derived by python3 sim/tb_sense_bias/generate.py from
 *   design/gf180_nuclear_event_detector.spice
-*     sha256 71382243209d346b1af28a33a1559d59d15ef1dcdc3e49fd70b3a77a491d7287
+*     sha256 3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4
 *     (gf180_nuclear_event_detector, embedded verbatim below) plus this bench's stimulus;
 * python3 sim/tb_sense_bias/generate.py --check fails when this file is stale.
 *
@@ -30,33 +30,37 @@ DSENSE GND SENSE diode_nw2ps_06v0 area='32u * 32u' pj='2*32u + 2*32u' m=1
 * --- Common-gate high-side mirror input (records 0001, 0003): MCG holds SENSE and passes its current to the diode-connected MPIN ---
 XMPIN PG PG VDD VDD pfet_06v0 w=10u l=1.5u nf=1 m=12
 + ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
-XMPSEN CMPP PG VDD VDD pfet_06v0 w=12u l=1.5u nf=1 m=2
+XMPSEN CMPC PG VDD VDD pfet_06v0 w=12u l=1.5u nf=1 m=2
 + ad='int((1+1)/2) * 12u/1 * 0.18u' as='int((1+2)/2) * 12u/1 * 0.18u' pd='2*int((1+1)/2) * (12u/1 + 0.18u)' ps='2*int((1+2)/2) * (12u/1 + 0.18u)' nrd='0.18u / 12u' nrs='0.18u / 12u' sa=0 sb=0 sd=0
 XMCG PG VCG SENSE GND nfet_06v0 w=100u l=0.8u nf=1 m=4
 + ad='int((1+1)/2) * 100u/1 * 0.18u' as='int((1+2)/2) * 100u/1 * 0.18u' pd='2*int((1+1)/2) * (100u/1 + 0.18u)' ps='2*int((1+2)/2) * (100u/1 + 0.18u)' nrd='0.18u / 100u' nrs='0.18u / 100u' sa=0 sb=0 sd=0
 XMIB SENSE NB GND GND nfet_06v0 w=1.75u l=2u nf=1 m=5
 + ad='int((1+1)/2) * 1.75u/1 * 0.18u' as='int((1+2)/2) * 1.75u/1 * 0.18u' pd='2*int((1+1)/2) * (1.75u/1 + 0.18u)' ps='2*int((1+2)/2) * (1.75u/1 + 0.18u)' nrd='0.18u / 1.75u' nrs='0.18u / 1.75u' sa=0 sb=0 sd=0
-XMIBC CMPP NB GND GND nfet_06v0 w=1.75u l=2u nf=1 m=1
-+ ad='int((1+1)/2) * 1.75u/1 * 0.18u' as='int((1+2)/2) * 1.75u/1 * 0.18u' pd='2*int((1+1)/2) * (1.75u/1 + 0.18u)' ps='2*int((1+2)/2) * (1.75u/1 + 0.18u)' nrd='0.18u / 1.75u' nrs='0.18u / 1.75u' sa=0 sb=0 sd=0
+XMIBC CMPC NB GND GND nfet_06v0 w=1.82u l=2u nf=1 m=1
++ ad='int((1+1)/2) * 1.82u/1 * 0.18u' as='int((1+2)/2) * 1.82u/1 * 0.18u' pd='2*int((1+1)/2) * (1.82u/1 + 0.18u)' ps='2*int((1+2)/2) * (1.82u/1 + 0.18u)' nrd='0.18u / 1.82u' nrs='0.18u / 1.82u' sa=0 sb=0 sd=0
 XMCGB VCG PGB VDD VDD pfet_06v0 w=10u l=4u nf=1 m=2
 + ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
 XRCG GND VCG GND ppolyf_u_1k_6p0 r_width=2u r_length=432u m=1
 XCCG VCG GND cap_mim_2f0_m3m4_noshield c_width=40u c_length=40u m=1
 * --- Hysteretic current comparator (record 0002): TRIG asserts when 1/5 of the mirrored sense current exceeds 1/5 of I_set ---
-XMNIN CMPP CMPP GND GND nfet_06v0 w=10u l=2u nf=1 m=1
-+ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
-XMNOUT CMPN CMPP GND GND nfet_06v0 w=10u l=2u nf=1 m=1
-+ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
-XMPOUT CMPN PGR VDD VDD pfet_06v0 w=2u l=3u nf=1 m=6
-+ ad='int((1+1)/2) * 2u/1 * 0.18u' as='int((1+2)/2) * 2u/1 * 0.18u' pd='2*int((1+1)/2) * (2u/1 + 0.18u)' ps='2*int((1+2)/2) * (2u/1 + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0
-XMHSW CMPN TRIG CMPH GND nfet_06v0 w=20u l=1u nf=1 m=1
+XMNIN CMPP CMPP GND GND nfet_06v0 w=20u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
-XMH CMPH IREFP GND GND nfet_06v0 w=14u l=3u nf=1 m=1
-+ ad='int((1+1)/2) * 14u/1 * 0.18u' as='int((1+2)/2) * 14u/1 * 0.18u' pd='2*int((1+1)/2) * (14u/1 + 0.18u)' ps='2*int((1+2)/2) * (14u/1 + 0.18u)' nrd='0.18u / 14u' nrs='0.18u / 14u' sa=0 sb=0 sd=0
+XMNOUT CMPX CMPP GND GND nfet_06v0 w=20u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XMPOUT CMPN PGR VDD VDD pfet_06v0 w=2.08u l=3u nf=1 m=6
++ ad='int((1+1)/2) * 2.08u/1 * 0.18u' as='int((1+2)/2) * 2.08u/1 * 0.18u' pd='2*int((1+1)/2) * (2.08u/1 + 0.18u)' ps='2*int((1+2)/2) * (2.08u/1 + 0.18u)' nrd='0.18u / 2.08u' nrs='0.18u / 2.08u' sa=0 sb=0 sd=0
+XMHSW CMPN TRIG CMPH GND nfet_06v0 w=8u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 8u/1 * 0.18u' as='int((1+2)/2) * 8u/1 * 0.18u' pd='2*int((1+1)/2) * (8u/1 + 0.18u)' ps='2*int((1+2)/2) * (8u/1 + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0
+XMH CMPH IREFP GND GND nfet_06v0 w=15u l=3u nf=1 m=1
++ ad='int((1+1)/2) * 15u/1 * 0.18u' as='int((1+2)/2) * 15u/1 * 0.18u' pd='2*int((1+1)/2) * (15u/1 + 0.18u)' ps='2*int((1+2)/2) * (15u/1 + 0.18u)' nrd='0.18u / 15u' nrs='0.18u / 15u' sa=0 sb=0 sd=0
 XMINVP TRIG CMPN VDD VDD pfet_06v0 w=5u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 5u/1 * 0.18u' as='int((1+2)/2) * 5u/1 * 0.18u' pd='2*int((1+1)/2) * (5u/1 + 0.18u)' ps='2*int((1+2)/2) * (5u/1 + 0.18u)' nrd='0.18u / 5u' nrs='0.18u / 5u' sa=0 sb=0 sd=0
 XMINVN TRIG CMPN GND GND nfet_06v0 w=5u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 5u/1 * 0.18u' as='int((1+2)/2) * 5u/1 * 0.18u' pd='2*int((1+1)/2) * (5u/1 + 0.18u)' ps='2*int((1+2)/2) * (5u/1 + 0.18u)' nrd='0.18u / 5u' nrs='0.18u / 5u' sa=0 sb=0 sd=0
+XMNIC CMPC CMPC CMPP GND nfet_06v0 w=14u l=0.7u nf=1 m=1
++ ad='int((1+1)/2) * 14u/1 * 0.18u' as='int((1+2)/2) * 14u/1 * 0.18u' pd='2*int((1+1)/2) * (14u/1 + 0.18u)' ps='2*int((1+2)/2) * (14u/1 + 0.18u)' nrd='0.18u / 14u' nrs='0.18u / 14u' sa=0 sb=0 sd=0
+XMNOC CMPN CMPC CMPX GND nfet_06v0 w=14u l=0.7u nf=1 m=1
++ ad='int((1+1)/2) * 14u/1 * 0.18u' as='int((1+2)/2) * 14u/1 * 0.18u' pd='2*int((1+1)/2) * (14u/1 + 0.18u)' ps='2*int((1+2)/2) * (14u/1 + 0.18u)' nrd='0.18u / 14u' nrs='0.18u / 14u' sa=0 sb=0 sd=0
 * --- Built-in test: TEST draws a nominal 2.8 x I_set from SENSE (record 0005) ---
 XMTSW SENSE TEST CMT GND nfet_06v0 w=40u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 40u/1 * 0.18u' as='int((1+2)/2) * 40u/1 * 0.18u' pd='2*int((1+1)/2) * (40u/1 + 0.18u)' ps='2*int((1+2)/2) * (40u/1 + 0.18u)' nrd='0.18u / 40u' nrs='0.18u / 40u' sa=0 sb=0 sd=0
