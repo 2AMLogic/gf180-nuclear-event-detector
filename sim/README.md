@@ -213,8 +213,8 @@ never edited; a rerun after a design change mints a new one with
 `--supersedes <prior record id>`. On a host that is meant to simulate, drop
 `--backend batch` to run the same decks locally.
 
-Fleet decks run one ngspice thread per unit (`set num_threads=1`), because
-a worker runs units side by side. With ngspice's default, the first eight
+New fleet submissions run one ngspice thread per unit (`set num_threads=1`),
+because a worker runs units side by side. With ngspice's default, the first eight
 `tb_flag` units of a submission all hit the 600 s unit timeout; with one
 thread the whole grid simulated. The unit times quoted above predate this.
 
@@ -222,7 +222,8 @@ thread the whole grid simulated. The unit times quoted above predate this.
 
 On a batch submit host, set `bench` to either design bench. These two commands
 return after launch. Each prints its scratch workspace and job IDs. Keep each
-workspace on persistent storage, including its `frozen/` and `fleet/` trees.
+workspace on persistent storage, including the submitted `.spice` decks and
+its `frozen/` and `fleet/` trees.
 `--workdir DIR` selects the parent directory.
 
 ```bash
@@ -247,9 +248,10 @@ python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff \
   --attach-from "$selftest_workspace"
 ```
 
-Collection uses KLT's `--attach` and starts zero jobs. It checks the original
-frozen manifest, fragment and request, then verifies each worker's deck and
-included-fragment digests. The normal worker PDK and engine checks still apply.
+Collection uses KLT's `--attach` and starts zero jobs. It validates the original
+frozen manifest, fragment and request, and preserves the original deck bytes
+for jobs submitted with either thread setting. It verifies each worker's deck
+and included-fragment digests along with the worker PDK and engine.
 A previous blocking run can be collected from its `corners/<record-id>/` bundle
 (run) or scratch workspace (selftest) if its job receipt or shard map survives.
 An unfinished shard prevents a record. The KLT transcript in `fleet/` and the

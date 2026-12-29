@@ -621,8 +621,8 @@ def run_grid_fleet(
     :func:`runner.run_point`.
 
     With ``submit_only``, return a launch receipt in the scratch workspace.
-    With ``attach_from``, read the original identity there and grade the
-    worker output in this invocation's own workspace.
+    With ``attach_from``, validate and reuse the original decks and job
+    identity, then grade the worker output in this invocation's own workspace.
 
     The frozen fragment (``tb.include_path``, set by :func:`testbench.freeze`)
     must already exist. Results come back in ``points`` order. Raises
@@ -648,18 +648,30 @@ def run_grid_fleet(
     request_path = root / f"{deck_prefix}fleet-request.json"
     fleet_dir.mkdir(parents=True, exist_ok=True)
 
-    deck_texts: dict[str, str] = {}
+    def render_deck(point: PvtPoint, num_threads: int) -> bytes:
+        return portable_deck(
+            compose_deck(tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts),
+            tb, pdk, fragment_ref, len(point.corner.sections),
+        ).encode("utf-8")
+
+    deck_bytes: dict[str, bytes] = {}
     decks: list[dict] = []
     for point in points:
-        deck_text = portable_deck(
-            # One thread per unit: a worker runs units side by side, and
-            # ngspice's default thread count made them stall each other.
-            compose_deck(tb, pdk, point, num_threads=1, extra_subckts=extra_subckts),
-            tb, pdk, fragment_ref, len(point.corner.sections),
-        )
         name = f"{deck_prefix}{point.corner_id}.spice"
-        (root / name).write_text(deck_text)
-        deck_texts[point.corner_id] = deck_text
+        # Units on a worker run side by side, so give new decks one thread each.
+        deck = render_deck(point, 1)
+        if attach_from is not None:
+            source = attach_from / name
+            try:
+                submitted_deck = source.read_bytes()
+            except OSError as exc:
+                raise FleetError("attach", f"cannot read submitted deck {source}: {exc}") from exc
+            # Older submissions used ngspice's default thread count.
+            if submitted_deck != deck and submitted_deck != render_deck(point, 0):
+                raise FleetError("attach", f"submitted deck {source} differs from the composed deck")
+            deck = submitted_deck
+        (root / name).write_bytes(deck)
+        deck_bytes[point.corner_id] = deck
         decks.append(
             {"id": point.corner_id, "deck": name, "outputs": [], "timeout_s": timeout_s}
         )
@@ -702,23 +714,23 @@ def run_grid_fleet(
     if attach_from is not None:
         provenance["collection"] = "attached"
 
-    units = _reported_units(report, set(deck_texts))
+    units = _reported_units(report, set(deck_bytes))
     job_failed = _job_failures(report, units)
     log_dir.mkdir(parents=True, exist_ok=True)
     results: list[PointResult] = []
     fragment_hash = tb.netlist_sha256
     unhashed_streams = 0
     for point in points:
-        deck_text = deck_texts[point.corner_id]
+        deck = deck_bytes[point.corner_id]
         kept_deck = log_dir / f"{point.corner_id}.spice"
         if kept_deck != root / f"{deck_prefix}{point.corner_id}.spice":
-            kept_deck.write_text(deck_text)
+            kept_deck.write_bytes(deck)
         log_path = log_dir / f"{point.corner_id}.log"
         unit = units[point.corner_id]
         digest = unit.get("deck_sha256")
         if unit.get("status") == "pass" and not digest:
             raise FleetError("deck", f"unit {point.corner_id}: missing deck_sha256")
-        expected_digest = _sha256(deck_text.encode("utf-8"))
+        expected_digest = _sha256(deck)
         if digest and digest != expected_digest:
             raise FleetError(
                 "deck",

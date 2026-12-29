@@ -561,6 +561,11 @@ class FleetDeck(unittest.TestCase):
                 self.assertEqual(json.loads(saved_map.read_text()), {"grid": f"{name}-out"})
 
     def test_submit_and_collect_from_a_previous_workspace(self):
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy):
+                self._check_submit_and_collect(legacy)
+
+    def _check_submit_and_collect(self, legacy: bool):
         with tempfile.TemporaryDirectory() as tmp:
             submitted = Path(tmp) / "first"
             collected = Path(tmp) / "later"
@@ -570,6 +575,12 @@ class FleetDeck(unittest.TestCase):
             _, current_tb, current_pdk, _ = self._deck(collected)
             for root in (submitted, collected):
                 shutil.copyfile(root / "tb.json", root / "frozen" / "tb.json")
+            submitted_deck_path = submitted / f"{point.corner_id}.spice"
+
+            def compose_at_submission(*args, **kwargs):
+                if legacy:
+                    kwargs["num_threads"] = 0
+                return compose_deck(*args, **kwargs)
 
             def launch(argv, **kwargs):
                 self.assertIn("--submit-only", argv)
@@ -584,7 +595,6 @@ class FleetDeck(unittest.TestCase):
                 uid = point.corner_id
                 unit_dir = Path(argv[argv.index("-o") + 1]) / uid
                 unit_dir.mkdir(parents=True)
-                digest = hashlib.sha256((submitted / f"{uid}.spice").read_bytes()).hexdigest()
                 unit = {"id": uid, "status": "pass", "exit_code": 0, "deck_sha256": digest,
                         "stdout": f"{uid}/stdout.bin", "stderr": f"{uid}/stderr.bin",
                         "stdout_sha256": hashlib.sha256(b"m_a = 2\n").hexdigest(),
@@ -596,16 +606,23 @@ class FleetDeck(unittest.TestCase):
                 report = {"status": "pass", "mode": "decks", "units": [unit]}
                 return subprocess.CompletedProcess(argv, 0, json.dumps(report), "")
 
-            with mock.patch.object(fleet.subprocess, "run", side_effect=launch):
+            with mock.patch.object(fleet.subprocess, "run", side_effect=launch), \
+                    mock.patch.object(fleet, "compose_deck", side_effect=compose_at_submission):
                 receipt = fleet.run_grid_fleet(tb, pdk, [point], submitted, submit_only=True)
+            submitted_deck = submitted_deck_path.read_bytes()
+            digest = hashlib.sha256(submitted_deck).hexdigest()
             self.assertEqual(receipt.job_ids, ["klt-sim-original"])
+            self.assertEqual(b"set num_threads=1\n" in submitted_deck, not legacy)
             self.assertFalse((submitted / f"{point.corner_id}.log").exists())
             with mock.patch.object(fleet.subprocess, "run", side_effect=attach), \
                     mock.patch.object(fleet, "check_provenance", return_value={}):
-                result = fleet.run_grid_fleet(current_tb, current_pdk, [point], collected, attach_from=submitted)
+                result = fleet.run_grid_fleet(current_tb, current_pdk, [point], collected,
+                                              log_dir=collected / "logs", attach_from=submitted)
             self.assertEqual(result.results[0].status, "ok")
             self.assertEqual(result.results[0].measurements, {"a": 2})
             self.assertEqual(result.provenance["unhashed_streams"], 0)
+            self.assertEqual((collected / submitted_deck_path.name).read_bytes(), submitted_deck)
+            self.assertEqual(result.results[0].deck_path.read_bytes(), submitted_deck)
             self.assertTrue((collected / "fleet" / "units" / f"{point.corner_id}.json").is_file())
 
             for stream, changed, source in (("stdout", b"m_a = -1\n", "report"),
@@ -635,6 +652,22 @@ class FleetDeck(unittest.TestCase):
                             self.assertRaisesRegex(fleet.FleetError, f"{stream}.*sha256") as caught:
                         fleet.run_grid_fleet(current_tb, current_pdk, [point], collected, attach_from=submitted)
                     self.assertEqual(caught.exception.code, "provenance")
+
+            other_deck = compose_deck(tb, pdk, point, num_threads=1 if legacy else 0)
+            submitted_deck_path.write_bytes(fleet.portable_deck(
+                other_deck, tb, pdk, "frozen/tb.spice", len(point.corner.sections)).encode("utf-8"))
+            shutil.rmtree(outdir, ignore_errors=True)
+            with mock.patch.object(fleet.subprocess, "run", side_effect=attach), \
+                    mock.patch.object(fleet, "check_provenance", return_value={}), \
+                    self.assertRaisesRegex(fleet.FleetError, "the worker ran deck sha256"):
+                fleet.run_grid_fleet(current_tb, current_pdk, [point], collected, attach_from=submitted)
+
+            submitted_deck_path.write_bytes(submitted_deck + b"* changed\n")
+            with mock.patch.object(fleet.subprocess, "run") as klt, \
+                    self.assertRaisesRegex(fleet.FleetError, "differs from the composed deck"):
+                fleet.run_grid_fleet(current_tb, current_pdk, [point], collected, attach_from=submitted)
+            klt.assert_not_called()
+            submitted_deck_path.write_bytes(submitted_deck)
 
             (submitted / "frozen" / "tb.json").write_text("{}")
             with mock.patch.object(fleet.subprocess, "run") as klt, \
