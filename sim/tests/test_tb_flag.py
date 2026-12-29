@@ -122,19 +122,39 @@ class RecordedNominal(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ngspice"), "requires ngspice")
 class Receiver(unittest.TestCase):
-    def measure(self, flag, vdd="5", step="5n", stop="12u"):
+    def measure(self, flag, vdd="5", step="5n", stop="12u", trig="0"):
         with tempfile.TemporaryDirectory() as tmp:
             deck = Path(tmp) / "receiver.spice"
             deck.write_text("\n".join([
                 "* Row 4 receiver regression", f"vdd vdd 0 {vdd}", f"vf flag 0 PWL({flag})",
+                f"vt xdut.trig 0 {trig}",
                 ".control", "set numdgt=10", f"tran {step} {stop} 0 {step}", *generate.receiver(stop),
+                *generate.trigger_check(), "let m_triggered = triggered", "let m_asserted = asserted",
                 "let m_width = width", "let m_vol = vol", "let m_released = released",
-                "print m_width m_vol m_released", ".endc", ".end",
+                "print m_width m_vol m_released m_asserted m_triggered", ".endc", ".end",
             ]) + "\n")
             run = subprocess.run(["ngspice", "-b", str(deck)], capture_output=True, text=True, check=False)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertNotIn("Error:", run.stderr)
             return runner.parse_measurements(run.stdout)
+
+    def test_only_the_rise_that_reaches_high_can_qualify_the_trigger(self):
+        flag = "0 5 2.38u 5 2.39u 0 10u 0 10.01u 5"
+        bump = "0 0 2.1u 0 2.11u 1.55 2.21u 1.55 2.22u 0"
+        # Both traces reach 0.7 VDD after FLAG asserts. Only the second
+        # trace's qualifying excursion crosses 0.3 VDD before assertion.
+        for rise, expected in (("2.80u 0 2.81u 5", 0), ("2.35u 0 2.45u 5", 1)):
+            with self.subTest(rise=rise):
+                m = self.measure(flag, trig=f"PWL({bump} {rise})")
+                self.assertAlmostEqual(m["asserted"] * 1e6, 2.387, places=5)
+                self.assertEqual(m["triggered"], expected)
+
+    def test_trigger_must_start_low_and_reach_high_during_test(self):
+        flag = "0 5 2.38u 5 2.39u 0 10u 0 10.01u 5"
+        for trig in ("0 5 1u 5 1.5u 0 2.1u 0 2.2u 5",
+                     "0 0 2.1u 0 2.2u 2 3.01u 2 3.02u 5"):
+            with self.subTest(trig=trig):
+                self.assertEqual(self.measure(flag, trig=f"PWL({trig})")["triggered"], 0)
 
     def test_touching_vil_does_not_end_the_pulse(self):
         m = self.measure(

@@ -28,6 +28,7 @@ RUNS = (
     ("fine", 10000, "1u", 20e-3),
 )
 ONSET = "2u"
+TEST_END = "3.002u"
 WIDTH_LIMIT = {"min": 0.70, "max": 1.30}
 ALLOCATIONS = {"resistive": 24, "capacitive": 4, "residual": 2}
 PULSE_MEASURES = ("initial", "qbefore", "qbbefore", "triggered", "asserted", "vol", "released", "wratio",
@@ -44,7 +45,7 @@ def fragment(detector=None):
     header = bc.header(BENCH, "Row 4 TEST-edge fixture, loads in pF.", detector)
     return "\n".join(header) + "\n" + detector + f"""
 vdd vdd 0 {{vdd_val}}
-vtest test 0 PWL(0 0 {ONSET} 0 2.002u {{vdd_val}} 3u {{vdd_val}} 3.002u 0)
+vtest test 0 PWL(0 0 {ONSET} 0 2.002u {{vdd_val}} 3u {{vdd_val}} {TEST_END} 0)
 {bc.dut("dut", ("vdd", "0", "sense", "rset", "test", "pin_c", "pin_f"))}
 rset rset 0 100k
 
@@ -111,6 +112,27 @@ def receiver(stop):
     ]
 
 
+def trigger_check():
+    """Time the excursion that first reaches V_IH during TEST against FLAG assertion."""
+    return [
+        "let trigvil = v(xdut.trig) - 0.3*v(vdd)",
+        "let trigvih = v(xdut.trig) - 0.7*v(vdd)",
+        f"meas tran trigbefore max trigvil from=0 to={ONSET}",
+        f"let outside_test = (time lt {ONSET}) or (time gt {TEST_END})",
+        "let trighigh = vecmin(sample + sample_count*(outside_test or (trigvih lt 0)))",
+        "let triggered = 0",
+        "if (trigbefore le 0) and (trighigh lt sample_count) and (asserted gt 0)",
+        # Walk back from that high to the most recent low. Earlier bumps
+        # cannot supply this excursion's crossing time.
+        "  let triglow = vecmax(sample * ((sample lt trighigh) and (trigvil le 0)))",
+        "  let leaving = triglow + 1",
+        ("  let trigtime = time[triglow] - trigvil[triglow]*(time[leaving]-time[triglow])"
+         "/(trigvil[leaving]-trigvil[triglow])"),
+        f"  let triggered = (trigtime ge {ONSET}) and (trigtime le asserted)",
+        "end",
+    ]
+
+
 def analyses(runs=RUNS):
     lines = [
         "op",
@@ -152,14 +174,7 @@ def analyses(runs=RUNS):
             "let qbratio = v(xdut.qb)/v(vdd)",
             f"meas tran qbefore max qratio from=0 to={ONSET}",
             f"meas tran qbbefore min qbratio from=0 to={ONSET}",
-            "let trigratio = v(xdut.trig)/v(vdd)",
-            f"meas tran trigbefore max trigratio from=0 to={ONSET}",
-            f"meas tran trigpeak max trigratio from={ONSET} to=3.002u",
-            "let triggered = 0",
-            "if (trigbefore le 0.3) and (trigpeak ge 0.7) and (asserted gt 0)",
-            f"  meas tran trigtime when trigratio=0.3 rise=1 td={ONSET}",
-            "  let triggered = (trigtime le asserted)",
-            "end",
+            *trigger_check(),
             f"let wratio = width/{total:g}u",  # 1 MOhm x 1 pF = 1 us
             f"let cratio = (const.lumped_pf + const.cset_pin_pf)/{total:g}",
             "let resistive = 100*(const.rint_mohm - 1)",
