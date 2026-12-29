@@ -124,7 +124,7 @@ For nonstandard installs, set `XSCHEM_BINARY`, `XSCHEM_SHAREDIR`, or
 | Block (sheet section) | Devices | Ratified decision | Topology captured |
 | --- | --- | --- | --- |
 | Sensing junction | `DSENSE` | 0001 | `diode_nw2ps_06v0`, 32 µm x 32 µm = 1024 µm², anode at ground, cathode at `SENSE`. |
-| Regulated high-side mirror input | `MPIN`, `MPSEN`, `MSREF`, `MSREFN`, `MAN1`, `MAN2`, `MAP1`, `MAP2`, `MAT` | 0001, 0003 | `MPIN` supplies `SENSE` from VDD; an NMOS-input auxiliary amplifier holds `SENSE` at `NSR` (one `|V_GS|` below VDD) so the junction stays reverse biased and the input is not diode-connected. `MPSEN` mirrors the sense current at 1/5 into the comparator. |
+| Common-gate high-side mirror input | `MPIN`, `MPSEN`, `MCG`, `MIB`, `MIBC`, `MCGB`, `RCG`, `CCG` | 0001, 0003 | The diode-connected `MPIN` supplies `SENSE` from VDD through the common-gate NMOS `MCG`, which holds `SENSE` one `V_GS` below `VCG`, so a pulse raises its current through `SENSE` itself with no amplifier to slew. `VCG` (about 3 V) is a copy of the `MB3` current (`MCGB`) in `RCG`, three times `RREF`, decoupled by `CCG`. `MIB` draws a quiescent bias of about 7 µA so `MCG` stays on with no photocurrent. `MPSEN` mirrors the input current at 1/5 into the comparator, and `MIBC` removes the 1/5 copy of the bias there. |
 | Hysteretic current comparator | `MNIN`, `MNOUT`, `MPOUT`, `MHSW`, `MH`, `MINVP`, `MINVN` | 0002 | The 1/5 sense current is sunk from `CMPN` against the 1/5 reference current sourced by `MPOUT`; an inverter gives `TRIG`. While `TRIG` is high, `MH` sinks a further 0.35 of the reference copy: rising trip at `I_set`, falling trip near 0.65 `I_set`. |
 | Built-in test | `MTSW`, `MTEST` | 0005 | With `TEST` high, `MTSW` connects the `MTEST` current sink to `SENSE`, so the injection passes through the sense mirror and comparator. `MTEST` is sized at 56 times the 1/20 reference copy, a nominal 2.8 × `I_set` at `SENSE`. |
 | Reference current servo | `MR`, `MR2`, `MNR`, `MPRU`, `OTA_R` | 0002 | `OTA_R` holds the `R_SET` pin at `V_ref`, so the pin current is `V_ref / R_set`. `MR2`/`MNR` feed a 1/20 copy to the NMOS mirror that ratios the hysteresis and test currents. |
@@ -164,15 +164,21 @@ programmed values (`1.0 V / R_set`). At those same points, `FLAG` crossed
 Startup and full record 0005 grading remain open. At 1 mA, the
 uninitialized DC operating point can leave the latch in an asserted state.
 
-In the initial capture, a 20 ns rectangular photocurrent pulse at 1.5 times
-the setting failed to assert `FLAG` at the settings tried. The auxiliary
-amplifier's output node carries the gate capacitance of `MPIN` and `MPSEN`
-and moves at the amplifier's slew rate. `tb_response` still needs to
-exercise the record 0003 endpoint of a 5 ns decay time constant.
+The first capture regulated `SENSE` with an auxiliary amplifier driving the
+gate of `MPIN`. Record `20261228-123012-631d066` showed large pulses pulling
+`SENSE` below ground, and issue #90 replaced that input with the common-gate
+one above; the comparison is in `sim/studies/input_stage/`. The nominal TEST
+currents and widths in the previous paragraph, the 20 ns rectangular-pulse
+observation of that capture, and every `tb_standby` and `tb_threshold` result
+taken before the change describe the old circuit. `tb_response` still needs to
+exercise the record 0003 endpoint of a 5 ns decay time constant; the pole at
+the mirror gate node `PG` is unmeasured.
 
-Other known gaps, each an item for its own record's bench: the regulated
-input regulates at one `|V_GS|` below VDD, so the junction sees about 1.3 V
-less than the rail; `MPIN` and `MPSEN` see different drain voltages, a
+Other known gaps, each an item for its own record's bench: `SENSE` sits
+near 1.4 V to 2 V, set by `VCG` less the `MCG` gate-source voltage, so the
+junction sees much less than the rail and its capacitance is correspondingly
+higher than at 5 V; the `MIB`/`MIBC` bias cancellation is a further systematic
+term in the threshold; `MPIN` and `MPSEN` see different drain voltages, a
 systematic term in record 0002's `M_global`; the reference's spread over the
 grid, its temperature behaviour and the timing resistance's voltage
 coefficient are unmeasured (records 0002 and 0004); the `pplus_u` well-bias
@@ -180,7 +186,7 @@ qualification record 0007 requires has not been done; the MIM capacitors are
 about 0.02 mm² of the record 0009 area budget before layout; and the
 `TEST` pin has no internal pull-down.
 
-The native xschem 3.4.7 regression compares all 73 MOS instances, including
+The native xschem 3.4.7 regression compares all 70 MOS instances, including
 the model, pin order, nets and every effective MOS parameter. It also
 exports a fixture with instance overrides, rotation and mirroring.
 
