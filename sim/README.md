@@ -96,6 +96,8 @@ PDK needed). Under the hood the CLI is the generic harness:
   cross-check, which are not grid evidence. For the original JSON labels on
   trip currents, see the
   [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
+- [`tb_response/`](tb_response/README.md) measures row 3 pulse capture and delay using
+  the rising trip recorded for each setting and corner on the same detector.
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
   commands are under *Replaying `tb_flag`* below.
