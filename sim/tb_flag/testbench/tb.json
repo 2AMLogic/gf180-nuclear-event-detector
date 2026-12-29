@@ -1,0 +1,417 @@
+{
+  "name": "tb_flag",
+  "description": "Flag output at both programmed endpoints (row 4).",
+  "claim": "Decision 0004 deterministic levels, fixed-nominal widths and signed allocations under the estimated loads.",
+  "netlist": "tb_flag.spice",
+  "netlist_provenance": "schematic (embedded derived detector)",
+  "nominal_supply_v": 5,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "options": [
+    "method=gear"
+  ],
+  "analyses": [
+    "op",
+    "let const.dc_vol_v = v(flag)",
+    "let const.dc_gate_ratio = v(xdut.q)/v(vdd)",
+    "let const.rint_mohm = v(xdut.rint)/(-@r.xdut.xrpint.rt2[i])/1e6",
+    "ac lin 1 1Meg 1Meg",
+    "let const.flag_pin_pf = real(imag(i(vpf)/v(pin_f))/(2*pi*1e6)*1e12)",
+    "let flag_fixture = (10 - 7.79 - const.flag_pin_pf)*1e-12",
+    "if flag_fixture gt 0",
+    "  alter cffix = $&flag_fixture",
+    "end",
+    "save i(vpc) v(pin_c)",
+    "tran 100n 445u 0 100n",
+    "meas tran qup integ i(vpc) from=20u to=220u",
+    "meas tran qdown integ i(vpc) from=240u to=440u",
+    "meas tran vlo find v(pin_c) at=20u",
+    "meas tran vhi find v(pin_c) at=220u",
+    "let const.cset_pin_pf = (qup-qdown)/(2*(vhi-vlo))*1e12",
+    "let const.fixture_pf = @cffix[capacitance]*1e12",
+    "let flag_lumped_pf = (@cffix[capacitance]+@cfrx[capacitance]+@cfpad[capacitance])*1e12",
+    "let const.flag_total_pf = flag_lumped_pf + const.flag_pin_pf",
+    "alter rprobe = 1e16",
+    "alter rhold = 1e16",
+    "alter rholdb = 1e16",
+    "save v(flag) v(vdd) v(xdut.trig) v(xdut.q) v(xdut.qb)",
+    "alter cext = 4.837p",
+    "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
+    "tran 10n 2.5e-05 0 10n",
+    "let vil = v(flag) - 0.3*v(vdd)",
+    "let vih = v(flag) - 0.7*v(vdd)",
+    "meas tran initial min vih from=0 to=2u",
+    "let endtime = 2.5e-05",
+    "let lasttime = time[length(time)-1]",
+    "let asserted = -1",
+    "let width = 0",
+    "meas tran vol min v(flag) from=2u",
+    "let released = 0",
+    "let firstlow = vecmin(time + 2*endtime*((time lt 2u) or (vil ge 0)))",
+    "if (initial ge 0) and (firstlow le endtime)",
+    "  meas tran asserted when vil=0 fall=1 td=2u",
+    "  let firstup = vecmin(time + 2*endtime*((time le firstlow) or (vil le 0)))",
+    "  if firstup le endtime",
+    "    meas tran deasserted when vil=0 rise=1 td=2u",
+    "    let width = deasserted - asserted",
+    "    meas tran vol min v(flag) from=$&asserted to=$&deasserted",
+    "    let nextlow = vecmin(time + 2*endtime*((time le firstup) or (vil ge 0)))",
+    "    let released = vecmax((time ge firstup) and (time lt nextlow) and (vih ge 0))",
+    "  else",
+    "    meas tran vol min v(flag) from=$&asserted",
+    "  end",
+    "end",
+    "let qratio = v(xdut.q)/v(vdd)",
+    "let qbratio = v(xdut.qb)/v(vdd)",
+    "meas tran qbefore max qratio from=0 to=2u",
+    "meas tran qbbefore min qbratio from=0 to=2u",
+    "let trigratio = v(xdut.trig)/v(vdd)",
+    "meas tran trigbefore max trigratio from=0 to=2u",
+    "meas tran trigpeak max trigratio from=2u to=3.002u",
+    "let triggered = 0",
+    "if (trigbefore le 0.3) and (trigpeak ge 0.7) and (asserted gt 0)",
+    "  meas tran trigtime when trigratio=0.3 rise=1 td=2u",
+    "  let triggered = (trigtime le asserted)",
+    "end",
+    "let wratio = width/10u",
+    "let cratio = (const.lumped_pf + const.cset_pin_pf)/10",
+    "let resistive = 100*(const.rint_mohm - 1)",
+    "let capacitive = 100*const.rint_mohm*(cratio - 1)",
+    "let residual = 0",
+    "if width gt 0",
+    "  let residual = 100*(wratio - const.rint_mohm*cratio)",
+    "end",
+    "let const.initial_short = initial",
+    "let const.qbefore_short = qbefore",
+    "let const.qbbefore_short = qbbefore",
+    "let const.triggered_short = triggered",
+    "let const.asserted_short = asserted",
+    "let const.vol_short = vol",
+    "let const.released_short = released",
+    "let const.wratio_short = wratio",
+    "let const.lasttime_short = lasttime",
+    "let const.width_short = width",
+    "let const.cratio_short = cratio",
+    "let const.resistive_short = resistive",
+    "let const.capacitive_short = capacitive",
+    "let const.residual_short = residual",
+    "alter cext = 9994.837p",
+    "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
+    "tran 5u 0.02 0 5u",
+    "let vil = v(flag) - 0.3*v(vdd)",
+    "let vih = v(flag) - 0.7*v(vdd)",
+    "meas tran initial min vih from=0 to=2u",
+    "let endtime = 0.02",
+    "let lasttime = time[length(time)-1]",
+    "let asserted = -1",
+    "let width = 0",
+    "meas tran vol min v(flag) from=2u",
+    "let released = 0",
+    "let firstlow = vecmin(time + 2*endtime*((time lt 2u) or (vil ge 0)))",
+    "if (initial ge 0) and (firstlow le endtime)",
+    "  meas tran asserted when vil=0 fall=1 td=2u",
+    "  let firstup = vecmin(time + 2*endtime*((time le firstlow) or (vil le 0)))",
+    "  if firstup le endtime",
+    "    meas tran deasserted when vil=0 rise=1 td=2u",
+    "    let width = deasserted - asserted",
+    "    meas tran vol min v(flag) from=$&asserted to=$&deasserted",
+    "    let nextlow = vecmin(time + 2*endtime*((time le firstup) or (vil ge 0)))",
+    "    let released = vecmax((time ge firstup) and (time lt nextlow) and (vih ge 0))",
+    "  else",
+    "    meas tran vol min v(flag) from=$&asserted",
+    "  end",
+    "end",
+    "let qratio = v(xdut.q)/v(vdd)",
+    "let qbratio = v(xdut.qb)/v(vdd)",
+    "meas tran qbefore max qratio from=0 to=2u",
+    "meas tran qbbefore min qbratio from=0 to=2u",
+    "let trigratio = v(xdut.trig)/v(vdd)",
+    "meas tran trigbefore max trigratio from=0 to=2u",
+    "meas tran trigpeak max trigratio from=2u to=3.002u",
+    "let triggered = 0",
+    "if (trigbefore le 0.3) and (trigpeak ge 0.7) and (asserted gt 0)",
+    "  meas tran trigtime when trigratio=0.3 rise=1 td=2u",
+    "  let triggered = (trigtime le asserted)",
+    "end",
+    "let wratio = width/10000u",
+    "let cratio = (const.lumped_pf + const.cset_pin_pf)/10000",
+    "let resistive = 100*(const.rint_mohm - 1)",
+    "let capacitive = 100*const.rint_mohm*(cratio - 1)",
+    "let residual = 0",
+    "if width gt 0",
+    "  let residual = 100*(wratio - const.rint_mohm*cratio)",
+    "end",
+    "let const.initial_long = initial",
+    "let const.qbefore_long = qbefore",
+    "let const.qbbefore_long = qbbefore",
+    "let const.triggered_long = triggered",
+    "let const.asserted_long = asserted",
+    "let const.vol_long = vol",
+    "let const.released_long = released",
+    "let const.wratio_long = wratio",
+    "let const.lasttime_long = lasttime",
+    "let const.width_long = width",
+    "let const.cratio_long = cratio",
+    "let const.resistive_long = resistive",
+    "let const.capacitive_long = capacitive",
+    "let const.residual_long = residual",
+    "alter cext = 9994.837p",
+    "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
+    "tran 1u 0.02 0 1u",
+    "let vil = v(flag) - 0.3*v(vdd)",
+    "let vih = v(flag) - 0.7*v(vdd)",
+    "meas tran initial min vih from=0 to=2u",
+    "let endtime = 0.02",
+    "let lasttime = time[length(time)-1]",
+    "let asserted = -1",
+    "let width = 0",
+    "meas tran vol min v(flag) from=2u",
+    "let released = 0",
+    "let firstlow = vecmin(time + 2*endtime*((time lt 2u) or (vil ge 0)))",
+    "if (initial ge 0) and (firstlow le endtime)",
+    "  meas tran asserted when vil=0 fall=1 td=2u",
+    "  let firstup = vecmin(time + 2*endtime*((time le firstlow) or (vil le 0)))",
+    "  if firstup le endtime",
+    "    meas tran deasserted when vil=0 rise=1 td=2u",
+    "    let width = deasserted - asserted",
+    "    meas tran vol min v(flag) from=$&asserted to=$&deasserted",
+    "    let nextlow = vecmin(time + 2*endtime*((time le firstup) or (vil ge 0)))",
+    "    let released = vecmax((time ge firstup) and (time lt nextlow) and (vih ge 0))",
+    "  else",
+    "    meas tran vol min v(flag) from=$&asserted",
+    "  end",
+    "end",
+    "let qratio = v(xdut.q)/v(vdd)",
+    "let qbratio = v(xdut.qb)/v(vdd)",
+    "meas tran qbefore max qratio from=0 to=2u",
+    "meas tran qbbefore min qbratio from=0 to=2u",
+    "let trigratio = v(xdut.trig)/v(vdd)",
+    "meas tran trigbefore max trigratio from=0 to=2u",
+    "meas tran trigpeak max trigratio from=2u to=3.002u",
+    "let triggered = 0",
+    "if (trigbefore le 0.3) and (trigpeak ge 0.7) and (asserted gt 0)",
+    "  meas tran trigtime when trigratio=0.3 rise=1 td=2u",
+    "  let triggered = (trigtime le asserted)",
+    "end",
+    "let wratio = width/10000u",
+    "let cratio = (const.lumped_pf + const.cset_pin_pf)/10000",
+    "let resistive = 100*(const.rint_mohm - 1)",
+    "let capacitive = 100*const.rint_mohm*(cratio - 1)",
+    "let residual = 0",
+    "if width gt 0",
+    "  let residual = 100*(wratio - const.rint_mohm*cratio)",
+    "end",
+    "let const.initial_fine = initial",
+    "let const.qbefore_fine = qbefore",
+    "let const.qbbefore_fine = qbbefore",
+    "let const.triggered_fine = triggered",
+    "let const.asserted_fine = asserted",
+    "let const.vol_fine = vol",
+    "let const.released_fine = released",
+    "let const.wratio_fine = wratio",
+    "let const.lasttime_fine = lasttime",
+    "let const.width_fine = width",
+    "let const.cratio_fine = cratio",
+    "let const.resistive_fine = resistive",
+    "let const.capacitive_fine = capacitive",
+    "let const.residual_fine = residual"
+  ],
+  "measure": {
+    "dc_vol_v": "const.dc_vol_v",
+    "dc_gate_ratio": "const.dc_gate_ratio",
+    "rint_mohm": "const.rint_mohm",
+    "cset_pin_pf": "const.cset_pin_pf",
+    "flag_pin_pf": "const.flag_pin_pf",
+    "flag_total_pf": "const.flag_total_pf",
+    "fixture_pf": "const.fixture_pf",
+    "initial_short": "const.initial_short",
+    "qbefore_short": "const.qbefore_short",
+    "qbbefore_short": "const.qbbefore_short",
+    "triggered_short": "const.triggered_short",
+    "asserted_short": "const.asserted_short",
+    "vol_short": "const.vol_short",
+    "released_short": "const.released_short",
+    "wratio_short": "const.wratio_short",
+    "lasttime_short": "const.lasttime_short",
+    "width_short": "const.width_short",
+    "cratio_short": "const.cratio_short",
+    "resistive_short": "const.resistive_short",
+    "capacitive_short": "const.capacitive_short",
+    "residual_short": "const.residual_short",
+    "initial_long": "const.initial_long",
+    "qbefore_long": "const.qbefore_long",
+    "qbbefore_long": "const.qbbefore_long",
+    "triggered_long": "const.triggered_long",
+    "asserted_long": "const.asserted_long",
+    "vol_long": "const.vol_long",
+    "released_long": "const.released_long",
+    "wratio_long": "const.wratio_long",
+    "lasttime_long": "const.lasttime_long",
+    "width_long": "const.width_long",
+    "cratio_long": "const.cratio_long",
+    "resistive_long": "const.resistive_long",
+    "capacitive_long": "const.capacitive_long",
+    "residual_long": "const.residual_long",
+    "initial_fine": "const.initial_fine",
+    "qbefore_fine": "const.qbefore_fine",
+    "qbbefore_fine": "const.qbbefore_fine",
+    "triggered_fine": "const.triggered_fine",
+    "asserted_fine": "const.asserted_fine",
+    "vol_fine": "const.vol_fine",
+    "released_fine": "const.released_fine",
+    "wratio_fine": "const.wratio_fine",
+    "lasttime_fine": "const.lasttime_fine",
+    "width_fine": "const.width_fine",
+    "cratio_fine": "const.cratio_fine",
+    "resistive_fine": "const.resistive_fine",
+    "capacitive_fine": "const.capacitive_fine",
+    "residual_fine": "const.residual_fine",
+    "step_delta_us": "1e6*(const.width_long-const.width_fine)"
+  },
+  "checks": {
+    "dc_vol_v": {
+      "max": 1
+    },
+    "dc_gate_ratio": {
+      "min": 0.99
+    },
+    "rint_mohm": {
+      "min_exclusive": 0
+    },
+    "cset_pin_pf": {
+      "min": 0
+    },
+    "flag_pin_pf": {
+      "min": 0
+    },
+    "flag_total_pf": {
+      "min": 9.999,
+      "max": 10.001
+    },
+    "initial_short": {
+      "min": 0
+    },
+    "qbefore_short": {
+      "max": 0.3
+    },
+    "qbbefore_short": {
+      "min": 0.7
+    },
+    "triggered_short": {
+      "min": 1
+    },
+    "vol_short": {
+      "max": 1
+    },
+    "released_short": {
+      "min": 1
+    },
+    "wratio_short": {
+      "min": 0.7,
+      "max": 1.3
+    },
+    "lasttime_short": {
+      "min": 2.5e-05
+    },
+    "resistive_short": {
+      "min": -24,
+      "max": 24
+    },
+    "capacitive_short": {
+      "min": -4,
+      "max": 4
+    },
+    "residual_short": {
+      "min": -2,
+      "max": 2
+    },
+    "initial_long": {
+      "min": 0
+    },
+    "qbefore_long": {
+      "max": 0.3
+    },
+    "qbbefore_long": {
+      "min": 0.7
+    },
+    "triggered_long": {
+      "min": 1
+    },
+    "vol_long": {
+      "max": 1
+    },
+    "released_long": {
+      "min": 1
+    },
+    "wratio_long": {
+      "min": 0.7,
+      "max": 1.3
+    },
+    "lasttime_long": {
+      "min": 0.02
+    },
+    "resistive_long": {
+      "min": -24,
+      "max": 24
+    },
+    "capacitive_long": {
+      "min": -4,
+      "max": 4
+    },
+    "residual_long": {
+      "min": -2,
+      "max": 2
+    },
+    "initial_fine": {
+      "min": 0
+    },
+    "qbefore_fine": {
+      "max": 0.3
+    },
+    "qbbefore_fine": {
+      "min": 0.7
+    },
+    "triggered_fine": {
+      "min": 1
+    },
+    "vol_fine": {
+      "max": 1
+    },
+    "released_fine": {
+      "min": 1
+    },
+    "wratio_fine": {
+      "min": 0.7,
+      "max": 1.3
+    },
+    "lasttime_fine": {
+      "min": 0.02
+    },
+    "resistive_fine": {
+      "min": -24,
+      "max": 24
+    },
+    "capacitive_fine": {
+      "min": -4,
+      "max": 4
+    },
+    "residual_fine": {
+      "min": -2,
+      "max": 2
+    }
+  },
+  "evidence": {
+    "notes": [
+      "Receiver margins use instantaneous VDD. A missing V_IL crossing pair fails width. In that case width and the unavailable residual are encoded as zero; the allocation table marks the missing measurement.",
+      "CSET totals include a fixed 2.966 pF pad, 0.50 pF fixture, the external part and the pin capacitance estimated from matched 200 us ramps over the timing swing. FLAG includes a 2.79 pF pad, 5 pF receiver, fixture and measured asserted-state pin capacitance.",
+      "Pre-layout estimates. Pad, package and part tolerances, frequency-dependent pin loading, R_int voltage coefficient, local resistor spread and physical junction leakage at the VDD-tied well (0007) remain unverified."
+    ]
+  }
+}
