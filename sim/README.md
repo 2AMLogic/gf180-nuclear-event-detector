@@ -309,12 +309,15 @@ The nominal tt / 5 V / 27 °C design record measured 0.03861 V with the
 driver held on. Both pulses reached 0.03826 V or lower and returned to
 0.7 VDD. Widths were 11.5592 µs at 10 pF and 10.11565 ms at 10 nF.
 At 10 pF the resistance, capacitance and residual shares were +1.3433,
-+0.0025 and **+14.2464 points**. The residual exceeds its ±2-point
++0.0025 and **+14.2465 points**. The residual exceeds its ±2-point
 allocation. At 10 nF all three shares passed, and the 5 µs maximum step
 gave a width 0.05 µs shorter than the 1 µs step. The two control widths
 were 9.99996 ms and 13.99997 ms. The full 45-point batch record remains
-open on #91. [Nominal measurements](tb_flag/records/20261229-025150-24d9f34-nominal.json)
-and [raw ngspice logs](tb_flag/corners/20261229-025150-24d9f34-nominal/).
+open on #91. [Nominal measurements](tb_flag/records/20261229-044342-1b2f270-nominal.json)
+and [raw ngspice logs](tb_flag/corners/20261229-044342-1b2f270-nominal/).
+
+This replay supersedes the earlier nominal capture after fixes to receiver
+crossing detection and input capture. [Earlier nominal record](tb_flag/records/20261229-025150-24d9f34-nominal.json).
 
 ### Run commands
 
@@ -326,10 +329,11 @@ python3 -m sim.tb_flag.nominal
 python3 -m sim.harness.cli run sim/tb_flag --backend batch --max-workers 8 --unit-timeout 600 --max-units-per-job 8
 ```
 
-The nominal command runs just tt / 5 V / 27 °C. It prints the original
-design measurements and two 10 nF control runs using the same receiver
-and width checker. In the control copies only the lengths of the two
-series timing resistors change. The command checks the calibrated fixture
+The nominal command runs tt / 5 V / 27 °C using a frozen copy of the
+validated fragment for each case. It prints the design measurements and
+two 10 nF control runs using the same receiver and width checker. In the
+control fragments only the lengths of the two series timing resistors
+change. The command checks the calibrated fixture
 against all limits, raises the resistance and requires a width failure at
 1.400 ±0.001 times nominal. It exits successfully when the simulations
 complete and the negative control behaves as required. The design's
