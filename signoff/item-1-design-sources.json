@@ -24,14 +24,14 @@
         "role": "source",
         "path": "design/gf180_nuclear_event_detector.sch",
         "passed": true,
-        "content_hash": "sha256:352b7af1826de463a204218313c0e8b0dcf214d864f11e79097832c0ff7aeb54"
+        "content_hash": "sha256:7cff964fbdd6f638f3d398edd344f9aecc83f431d0b22fa491369ecd9a8e8c41"
       },
       {
         "check": "present",
         "role": "derived",
         "path": "design/gf180_nuclear_event_detector.spice",
         "passed": true,
-        "content_hash": "sha256:71382243209d346b1af28a33a1559d59d15ef1dcdc3e49fd70b3a77a491d7287"
+        "content_hash": "sha256:3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4"
       },
       {
         "check": "command",
@@ -51,9 +51,9 @@
     "description": "Design sources: the xschem schematic design/gf180_nuclear_event_detector.sch, its deterministic derivation design/derive_netlist.py, and the SPICE subcircuit derived from them. Freshness is the derivation's own --check mode, which re-derives the netlist from the schematic in memory (standard library only, no xschem or PDK) and fails unless it matches the committed file byte for byte, so a schematic edit without a re-derivation, or a hand edit of the netlist, is stale. This attests that the netlist is what the derivation produces from the committed schematic; it does not attest that the design meets any target-spec row, which the design benches grade."
   },
   "provenance": {
-    "klt_version": "0.10.4.dev10+g057f6f37ade3",
-    "klt_git_commit": "057f6f37ade3a54006514ee587d6784f6e797fa8",
-    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@057f6f37ade3a54006514ee587d6784f6e797fa8",
+    "klt_version": "0.10.15.dev965+g3666c94f6c85",
+    "klt_git_commit": "3666c94f6c853782dc4f4f14ac815dc14c336200",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@3666c94f6c853782dc4f4f14ac815dc14c336200",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
@@ -71,14 +71,14 @@
             "path": "design/gf180_nuclear_event_detector.sch",
             "scope": "repo"
           },
-          "content_hash": "sha256:352b7af1826de463a204218313c0e8b0dcf214d864f11e79097832c0ff7aeb54"
+          "content_hash": "sha256:7cff964fbdd6f638f3d398edd344f9aecc83f431d0b22fa491369ecd9a8e8c41"
         },
         {
           "path": {
             "path": "design/gf180_nuclear_event_detector.spice",
             "scope": "repo"
           },
-          "content_hash": "sha256:71382243209d346b1af28a33a1559d59d15ef1dcdc3e49fd70b3a77a491d7287"
+          "content_hash": "sha256:3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4"
         },
         {
           "path": {
@@ -88,7 +88,7 @@
           "content_hash": "sha256:c3b844802d54c61c9acbad173977eba7db560b284ab13c4633b2d55accabd509"
         }
       ],
-      "content_hash": "sha256:fa6c56fca8ab9ef75cca57d93a4fa18308b149226b1b44e5479f9c8cb69f9946"
+      "content_hash": "sha256:d195f8d37ff39018a0c1f4b10752033ecd6869bbf3abd1053d08ff8e233d6a8a"
     }
   }
 }

@@ -85,16 +85,16 @@ PDK needed). Under the hood the CLI is the generic harness:
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
   not a `tb.json` fragment; see *Replaying `tb_threshold`*.
-  Record [`20261229-004958-243a650`](tb_threshold/records/20261229-004958-243a650.md)
-  grades the deterministic 45-point grid (batch job `klt-sim-7742da0d9695`):
-  **fail**. Every point trips and releases, and rising-trip accuracy
-  (0.819 to 0.985 x `I_set`) and `V_R` are within limits. `M_global` is below its
-  0.92 floor at 36 (10 uA) and 19 (1 mA) of 45 points (worst 0.839), and
-  hysteresis is below 0.30 x `I_set` at 6 and 10 points, all at 125 C (worst
-  0.281). The design follow-up is issue #94. Row 2's fixed-corner mismatch and
-  joint-population runs are still open. `corners/20261225-105021-ae8cb1a/` holds
-  only an earlier control and cross-check, which are not grid evidence. For
-  the original JSON labels on trip currents, see the
+  Record [`20261229-092817-21146d8`](tb_threshold/records/20261229-092817-21146d8.md)
+  grades the current detector over the deterministic 45-point grid (batch job
+  `klt-sim-6339c02f7045`): **pass**, 0 of 90 setting/point rows miss. Worst
+  `M_global` 0.932 (floor 0.92), worst hysteresis 0.338 x `I_set` (floor 0.30).
+  It supersedes `20261229-004958-243a650` (fail, previous circuit); the causes
+  and the change are in [`studies/threshold_transfer/`](studies/threshold_transfer/).
+  Row 2's fixed-corner mismatch and joint-population runs are still open.
+  `corners/20261225-105021-ae8cb1a/` holds only an earlier control and
+  cross-check, which are not grid evidence. For the original JSON labels on
+  trip currents, see the
   [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
