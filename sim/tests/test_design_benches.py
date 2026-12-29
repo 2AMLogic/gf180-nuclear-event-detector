@@ -236,7 +236,8 @@ class FleetDeck(unittest.TestCase):
             model_lib=tmp / "sm141064.ngspice", model_lib_rel="libs.tech/ngspice/sm141064.ngspice",
         )
         point = PvtPoint(corner=CORNERS["tt"], temp_c=27.0, vdd=5.0)
-        return compose_deck(tb, pdk, point), tb, pdk, point
+        # The fleet composes single-threaded decks (units share a worker).
+        return compose_deck(tb, pdk, point, num_threads=1), tb, pdk, point
 
     def test_targets_become_worker_resolvable_and_nothing_else_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -359,6 +360,8 @@ class FleetDeck(unittest.TestCase):
                 run = fleet.run_grid_fleet(tb, pdk, [point], Path(tmp))
             self.assertEqual(run.results[0].status, "failed")
             self.assertIn("job", run.results[0].message)
+            deck = (Path(tmp) / f"{point.corner_id}.spice").read_text()
+            self.assertIn("set num_threads=1\n", deck)
 
     def test_recovered_job_state_changes_the_record_verdict(self):
         for location, state in (("job", "timeout"), ("job", "failed"), ("job", "cancelled"),

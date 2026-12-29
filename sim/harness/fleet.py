@@ -652,7 +652,9 @@ def run_grid_fleet(
     decks: list[dict] = []
     for point in points:
         deck_text = portable_deck(
-            compose_deck(tb, pdk, point, extra_subckts=extra_subckts),
+            # One thread per unit: a worker runs units side by side, and
+            # ngspice's default thread count made them stall each other.
+            compose_deck(tb, pdk, point, num_threads=1, extra_subckts=extra_subckts),
             tb, pdk, fragment_ref, len(point.corner.sections),
         )
         name = f"{deck_prefix}{point.corner_id}.spice"
