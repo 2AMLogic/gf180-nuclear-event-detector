@@ -96,6 +96,9 @@ PDK needed). Under the hood the CLI is the generic harness:
   only an earlier control and cross-check, which are not grid evidence. For
   the original JSON labels on trip currents, see the
   [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
+- `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
+  width and release against decision 0004. The nominal and fleet replay
+  commands are under *Replaying `tb_flag`* below.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 Record `20261229-024233-d866546` (`tb_sense_bias`, pass) grades the current
@@ -270,6 +273,93 @@ sections, and the fleet's own reconcile did not relaunch two such shards
 within 50 minutes while the records above were taken. When that happens,
 submit the grid again with `--submit-only` and collect the new workspace; an
 unfinished shard in the old one prevents its record.
+
+## Replaying `tb_flag`
+
+A 1 µs TEST pulse at the 10 µA setting drives the comparator after 2 µs
+of reset-initialized operation. The bench checks Q, QB and FLAG throughout
+that initial period. To qualify the trigger, TRIG must start low, rise
+through 0.3 VDD by FLAG assertion and reach 0.7 VDD during TEST on the
+same excursion. At each endpoint the bench measures the minimum FLAG voltage
+during the first pulse, times the interval between the first falling and
+next rising 0.3 VDD crossings, and checks for 0.7 VDD before another
+assertion. Both receiver levels use instantaneous VDD. A separate operating
+point holds the latch on to measure settled low voltage with the same 10 kΩ
+pull-up to VDD.
+
+### Pre-layout capacitance budgets
+
+| Node | Nominal total | Pad | Estimated DUT pin at nominal | Other fixture | External component |
+|---|---:|---:|---:|---:|---:|
+| CSET | 10 pF | 2.966 pF | 1.697 pF | 0.50 pF | 4.837 pF |
+| CSET | 10,000 pF | 2.966 pF | 1.697 pF | 0.50 pF | 9,994.837 pF |
+| FLAG | 10 pF | 2.79 pF | 0.076 pF | 2.134 pF | 5 pF receiver |
+
+The external timing parts stay fixed on the grid. The CSET pad estimate is
+the midpoint of the 2.845–3.087 pF `in_s` PAD range in decision 0004.
+At each point a separate transient holds the latch on and drives CSET
+from zero to the operating reference voltage and back. Both ramps take
+200 µs. Subtracting the two signed pin-current integrals cancels the
+steady conductive current over the same bias range. Dividing by twice
+the measured voltage swing gives the pin capacitance estimate. A 1 MHz
+admittance measurement at the asserted FLAG pin sets the remaining receiver
+fixture capacitance to reach 10 pF. The pulse runs disconnect the measurement
+sources and release the latch holds.
+
+The record reports the effective resistance from the DC terminal voltage
+and current of the operating series pair. With `r = R_int / 1 MΩ` and
+`c = C_total / C_nom`, each endpoint has three signed errors in points of
+the fixed 10 µs or 10 ms nominal. The limits on `100(r − 1)`,
+`100r(c − 1)` and `100(W/W0 − rc)` are ±24, ±4 and ±2 respectively.
+The 10 ms simulation runs twice at every point, with 5 µs and 1 µs
+maximum steps. The grid record reports their width difference and the
+worst measured width and allocations.
+
+Pad, component and fixture tolerances and the frequency dependence of the
+pin loads remain unverified. The midpoint pad alone has a ±0.121 pF
+spread in the cited Liberty data. The resistance voltage coefficient,
+instance-local spread and physical junction leakage at the VDD-tied well
+(decision 0007) also remain unverified.
+
+### Measured result
+
+The nominal tt / 5 V / 27 °C design record measured 0.03861 V with the
+driver held on. Both pulses reached 0.03824 V or lower and returned to
+0.7 VDD. Widths were 11.5589 µs at 10 pF and 10.11558 ms at 10 nF.
+At 10 pF the resistance, capacitance and residual shares were +1.3433,
++0.0025 and **+14.2435 points**. The residual exceeds its ±2-point
+allocation. At 10 nF all three shares passed, and the 5 µs maximum step
+gave a width 0.12 µs shorter than the 1 µs step. The two control widths
+were 9.99996 ms and 14.00001 ms. The full 45-point batch record remains
+open on #91. [Nominal measurements](tb_flag/records/20261229-075530-00016a1-nominal.json)
+and [raw ngspice logs](tb_flag/corners/20261229-075530-00016a1-nominal/).
+
+This replay grades the detector from #90 with the corrected TRIG excursion
+check. It supersedes the two captures of the previous input stage.
+[Initial capture](tb_flag/records/20261229-025150-24d9f34-nominal.json)
+and [replay after the receiver and input capture fixes](tb_flag/records/20261229-044342-1b2f270-nominal.json).
+
+### Run commands
+
+Run these from the repository root.
+
+```bash
+python3 sim/tb_flag/generate.py --check
+python3 -m sim.tb_flag.nominal
+python3 -m sim.harness.cli run sim/tb_flag --backend batch --max-workers 8 --unit-timeout 600 --max-units-per-job 8
+```
+
+The nominal command runs tt / 5 V / 27 °C using a frozen copy of the
+validated fragment for each case. It prints the design measurements and
+two 10 nF control runs using the same receiver and width checker. In the
+control fragments only the lengths of the two series timing resistors
+change. The command checks the calibrated fixture
+against all limits, raises the resistance and requires a width failure at
+1.400 ±0.001 times nominal. It exits successfully when the simulations
+complete and the negative control behaves as required. The design's
+electrical verdict is in its own result. Use `--record NEW.json` to
+save a fresh nominal record. The batch command writes the 45-point record
+and retains the decks, toolchain provenance and worker logs.
 
 ## Replaying `tb_threshold`
 
