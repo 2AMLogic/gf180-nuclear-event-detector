@@ -167,7 +167,8 @@ uninitialized DC operating point can leave the latch in an asserted state.
 The first capture regulated `SENSE` with an auxiliary amplifier driving the
 gate of `MPIN`. Record `20261228-123012-631d066` showed large pulses pulling
 `SENSE` below ground, and issue #90 replaced that input with the common-gate
-one above; the comparison is in `sim/studies/input_stage/`. The nominal TEST
+one above; record `20261229-024233-d866546` passes row 1 on it, and the
+comparison is in `sim/studies/input_stage/`. The nominal TEST
 currents and widths in the previous paragraph, the 20 ns rectangular-pulse
 observation of that capture, and every `tb_standby` and `tb_threshold` result
 taken before the change describe the old circuit. `tb_response` still needs to
