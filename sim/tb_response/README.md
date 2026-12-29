@@ -30,6 +30,19 @@ This writes `nominal.json` in the work directory. Both record commands return
 0 for a pass, 3 for a completed electrical failure or inconclusive result,
 and 1 for a simulation, provenance or input error.
 
+## Nominal measurement
+
+At tt, 27 °C and 5 V, all four 10 µA cases and both 1 mA cases with 5 ns
+decay missed capture. At 1 mA and 1 µs decay the 0.1 ns and 1 ns rises
+produced valid flags in 9.77 ns and 9.57 ns. All eight half-step verdicts
+agreed, and both below-trip controls remained quiet.
+[Nominal record](records/20261229-185041-709c0da-nominal.json)
+
+At the slower valid capture, PG crossing its DC trip voltage to TRIG rising
+through half supply took 4.49 ns, the longest measured stage interval.
+At 10 µA and 1 µs decay, PG reached its reference for both rises and TRIG
+stayed below half supply. The full PVT result requires the batch grid.
+
 ## Stimulus and receiver
 
 The manifest specifies 5.0 V nominal and 10% tolerance. At each of the 45
