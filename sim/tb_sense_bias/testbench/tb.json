@@ -1,7 +1,7 @@
 {
   "name": "tb_sense_bias",
   "description": "Sensing element (target-spec row 1, record 0001): the quiescent sensing-junction reverse bias and junction capacitance at every grid point, and record 0001's modelled photocurrent pulse applied in parallel with the junction -- peaks 10 uA, 100 uA and 1 mA (the active threshold range of record 0002, each at its own R_set), rise 0.1 ns and 1 ns, decay 5 ns and 1 us (both ends of each specified range) -- with the pulse current measured at the mirror input and the response at the comparator input. Shapes: s0: rise 0.1n, decay 5n; s1: rise 0.1n, decay 1u; s2: rise 1n, decay 5n; s3: rise 1n, decay 1u.",
-  "claim": "BLOCK CLAIM under verification (row 1), graded by this record's status: at every grid point the junction is reverse-biased within 0 < V(SENSE) <= VDD, quiescent and through every pulse, and at least 90 % of each pulse's photocurrent charge in the observation window is supplied through the mirror input. The peak transfer ratio and the comparator response are recorded, not graded here (rows 2 and 3 grade them). A pass covers the simulated model: the diode model has no collection-efficiency term, and the junction area is checked against the layout by LVS at the layout stage.",
+  "claim": "BLOCK CLAIM under verification (row 1), graded by this record's status: at every grid point the junction is reverse-biased within 0 < V(SENSE) <= VDD, quiescent and through every pulse, and at least 90 % of each pulse's photocurrent charge in the observation window is supplied through the mirror input, as integrated (tq) and net of a no-pulse detector (tqn). The peak transfer ratio and the comparator response are recorded, not graded here (rows 2 and 3 grade them). A pass covers the simulated model: the diode model has no collection-efficiency term, and the junction area is checked against the layout by LVS at the layout stage.",
   "netlist": "tb_sense_bias.spice",
   "netlist_provenance": "schematic (the derived detector subcircuit embedded verbatim by sim/tb_sense_bias/generate.py with this bench's stimulus and fixture; never taken through layout)",
   "nominal_supply_v": 5.0,
@@ -52,7 +52,7 @@
     "let cj9 = @d.x9.dsense[cd]",
     "let cj10 = @d.x10.dsense[cd]",
     "let cj11 = @d.x11.dsense[cd]",
-    "save v(sense0) v(vdd0) v(flag0) i(vph0) @m.x0.xmpin.m0[id] @m.x0.xmpsen.m0[id] v(x0.cmpp) v(x0.cmpn) v(x0.trig) v(sense1) v(vdd1) v(flag1) i(vph1) @m.x1.xmpin.m0[id] @m.x1.xmpsen.m0[id] v(x1.cmpp) v(x1.cmpn) v(x1.trig) v(sense2) v(vdd2) v(flag2) i(vph2) @m.x2.xmpin.m0[id] @m.x2.xmpsen.m0[id] v(x2.cmpp) v(x2.cmpn) v(x2.trig) v(sense3) v(vdd3) v(flag3) i(vph3) @m.x3.xmpin.m0[id] @m.x3.xmpsen.m0[id] v(x3.cmpp) v(x3.cmpn) v(x3.trig) v(sense4) v(vdd4) v(flag4) i(vph4) @m.x4.xmpin.m0[id] @m.x4.xmpsen.m0[id] v(x4.cmpp) v(x4.cmpn) v(x4.trig) v(sense5) v(vdd5) v(flag5) i(vph5) @m.x5.xmpin.m0[id] @m.x5.xmpsen.m0[id] v(x5.cmpp) v(x5.cmpn) v(x5.trig) v(sense6) v(vdd6) v(flag6) i(vph6) @m.x6.xmpin.m0[id] @m.x6.xmpsen.m0[id] v(x6.cmpp) v(x6.cmpn) v(x6.trig) v(sense7) v(vdd7) v(flag7) i(vph7) @m.x7.xmpin.m0[id] @m.x7.xmpsen.m0[id] v(x7.cmpp) v(x7.cmpn) v(x7.trig) v(sense8) v(vdd8) v(flag8) i(vph8) @m.x8.xmpin.m0[id] @m.x8.xmpsen.m0[id] v(x8.cmpp) v(x8.cmpn) v(x8.trig) v(sense9) v(vdd9) v(flag9) i(vph9) @m.x9.xmpin.m0[id] @m.x9.xmpsen.m0[id] v(x9.cmpp) v(x9.cmpn) v(x9.trig) v(sense10) v(vdd10) v(flag10) i(vph10) @m.x10.xmpin.m0[id] @m.x10.xmpsen.m0[id] v(x10.cmpp) v(x10.cmpn) v(x10.trig) v(sense11) v(vdd11) v(flag11) i(vph11) @m.x11.xmpin.m0[id] @m.x11.xmpsen.m0[id] v(x11.cmpp) v(x11.cmpn) v(x11.trig)",
+    "save v(sense0) v(vdd0) v(flag0) i(vph0) @m.x0.xmpin.m0[id] @m.x0.xmpsen.m0[id] v(x0.cmpp) v(x0.cmpn) v(x0.trig) v(sense1) v(vdd1) v(flag1) i(vph1) @m.x1.xmpin.m0[id] @m.x1.xmpsen.m0[id] v(x1.cmpp) v(x1.cmpn) v(x1.trig) v(sense2) v(vdd2) v(flag2) i(vph2) @m.x2.xmpin.m0[id] @m.x2.xmpsen.m0[id] v(x2.cmpp) v(x2.cmpn) v(x2.trig) v(sense3) v(vdd3) v(flag3) i(vph3) @m.x3.xmpin.m0[id] @m.x3.xmpsen.m0[id] v(x3.cmpp) v(x3.cmpn) v(x3.trig) v(sense4) v(vdd4) v(flag4) i(vph4) @m.x4.xmpin.m0[id] @m.x4.xmpsen.m0[id] v(x4.cmpp) v(x4.cmpn) v(x4.trig) v(sense5) v(vdd5) v(flag5) i(vph5) @m.x5.xmpin.m0[id] @m.x5.xmpsen.m0[id] v(x5.cmpp) v(x5.cmpn) v(x5.trig) v(sense6) v(vdd6) v(flag6) i(vph6) @m.x6.xmpin.m0[id] @m.x6.xmpsen.m0[id] v(x6.cmpp) v(x6.cmpn) v(x6.trig) v(sense7) v(vdd7) v(flag7) i(vph7) @m.x7.xmpin.m0[id] @m.x7.xmpsen.m0[id] v(x7.cmpp) v(x7.cmpn) v(x7.trig) v(sense8) v(vdd8) v(flag8) i(vph8) @m.x8.xmpin.m0[id] @m.x8.xmpsen.m0[id] v(x8.cmpp) v(x8.cmpn) v(x8.trig) v(sense9) v(vdd9) v(flag9) i(vph9) @m.x9.xmpin.m0[id] @m.x9.xmpsen.m0[id] v(x9.cmpp) v(x9.cmpn) v(x9.trig) v(sense10) v(vdd10) v(flag10) i(vph10) @m.x10.xmpin.m0[id] @m.x10.xmpsen.m0[id] v(x10.cmpp) v(x10.cmpn) v(x10.trig) v(sense11) v(vdd11) v(flag11) i(vph11) @m.x11.xmpin.m0[id] @m.x11.xmpsen.m0[id] v(x11.cmpp) v(x11.cmpn) v(x11.trig) @m.x12.xmpin.m0[id] @m.x13.xmpin.m0[id] @m.x14.xmpin.m0[id]",
     "tran 1n 3.3u",
     "let mirror0 = @m.x0.xmpin.m0[id]",
     "meas tran baseline0 find mirror0 at=299.999n",
@@ -209,12 +209,25 @@
     "meas tran cmpphi11 max v(x11.cmpp) from=300n to=3.3u",
     "meas tran cmpnlo11 min v(x11.cmpn) from=300n to=3.3u",
     "meas tran trighi11 max v(x11.trig) from=300n to=3.3u",
-    "meas tran flaglo11 min v(flag11) from=300n to=3.3u"
+    "meas tran flaglo11 min v(flag11) from=300n to=3.3u",
+    "let mirror12 = @m.x12.xmpin.m0[id]",
+    "meas tran baseline12 find mirror12 at=299.999n",
+    "let excess12 = mirror12 - baseline12",
+    "meas tran qmirror12 integ excess12 from=300n to=3.3u",
+    "let mirror13 = @m.x13.xmpin.m0[id]",
+    "meas tran baseline13 find mirror13 at=299.999n",
+    "let excess13 = mirror13 - baseline13",
+    "meas tran qmirror13 integ excess13 from=300n to=3.3u",
+    "let mirror14 = @m.x14.xmpin.m0[id]",
+    "meas tran baseline14 find mirror14 at=299.999n",
+    "let excess14 = mirror14 - baseline14",
+    "meas tran qmirror14 integ excess14 from=300n to=3.3u"
   ],
   "options": [
     "method=gear"
   ],
   "measure": {
+    "tqn_p10_s0": "(qmirror0-qmirror12)/qphoto0",
     "vsense_p10_s0": "op1.vs0",
     "vsenser_p10_s0": "op1.vsr0",
     "cj_p10_s0": "op1.cj0*1e12",
@@ -230,6 +243,7 @@
     "cmpn_p10_s0": "cmpnlo0",
     "trig_p10_s0": "trighi0",
     "flagr_p10_s0": "flaglo0/v(vdd0)[0]",
+    "tqn_p10_s1": "(qmirror1-qmirror12)/qphoto1",
     "vsense_p10_s1": "op1.vs1",
     "vsenser_p10_s1": "op1.vsr1",
     "cj_p10_s1": "op1.cj1*1e12",
@@ -245,6 +259,7 @@
     "cmpn_p10_s1": "cmpnlo1",
     "trig_p10_s1": "trighi1",
     "flagr_p10_s1": "flaglo1/v(vdd1)[0]",
+    "tqn_p10_s2": "(qmirror2-qmirror12)/qphoto2",
     "vsense_p10_s2": "op1.vs2",
     "vsenser_p10_s2": "op1.vsr2",
     "cj_p10_s2": "op1.cj2*1e12",
@@ -260,6 +275,7 @@
     "cmpn_p10_s2": "cmpnlo2",
     "trig_p10_s2": "trighi2",
     "flagr_p10_s2": "flaglo2/v(vdd2)[0]",
+    "tqn_p10_s3": "(qmirror3-qmirror12)/qphoto3",
     "vsense_p10_s3": "op1.vs3",
     "vsenser_p10_s3": "op1.vsr3",
     "cj_p10_s3": "op1.cj3*1e12",
@@ -275,6 +291,7 @@
     "cmpn_p10_s3": "cmpnlo3",
     "trig_p10_s3": "trighi3",
     "flagr_p10_s3": "flaglo3/v(vdd3)[0]",
+    "tqn_p100_s0": "(qmirror4-qmirror13)/qphoto4",
     "vsense_p100_s0": "op1.vs4",
     "vsenser_p100_s0": "op1.vsr4",
     "cj_p100_s0": "op1.cj4*1e12",
@@ -290,6 +307,7 @@
     "cmpn_p100_s0": "cmpnlo4",
     "trig_p100_s0": "trighi4",
     "flagr_p100_s0": "flaglo4/v(vdd4)[0]",
+    "tqn_p100_s1": "(qmirror5-qmirror13)/qphoto5",
     "vsense_p100_s1": "op1.vs5",
     "vsenser_p100_s1": "op1.vsr5",
     "cj_p100_s1": "op1.cj5*1e12",
@@ -305,6 +323,7 @@
     "cmpn_p100_s1": "cmpnlo5",
     "trig_p100_s1": "trighi5",
     "flagr_p100_s1": "flaglo5/v(vdd5)[0]",
+    "tqn_p100_s2": "(qmirror6-qmirror13)/qphoto6",
     "vsense_p100_s2": "op1.vs6",
     "vsenser_p100_s2": "op1.vsr6",
     "cj_p100_s2": "op1.cj6*1e12",
@@ -320,6 +339,7 @@
     "cmpn_p100_s2": "cmpnlo6",
     "trig_p100_s2": "trighi6",
     "flagr_p100_s2": "flaglo6/v(vdd6)[0]",
+    "tqn_p100_s3": "(qmirror7-qmirror13)/qphoto7",
     "vsense_p100_s3": "op1.vs7",
     "vsenser_p100_s3": "op1.vsr7",
     "cj_p100_s3": "op1.cj7*1e12",
@@ -335,6 +355,7 @@
     "cmpn_p100_s3": "cmpnlo7",
     "trig_p100_s3": "trighi7",
     "flagr_p100_s3": "flaglo7/v(vdd7)[0]",
+    "tqn_p1000_s0": "(qmirror8-qmirror14)/qphoto8",
     "vsense_p1000_s0": "op1.vs8",
     "vsenser_p1000_s0": "op1.vsr8",
     "cj_p1000_s0": "op1.cj8*1e12",
@@ -350,6 +371,7 @@
     "cmpn_p1000_s0": "cmpnlo8",
     "trig_p1000_s0": "trighi8",
     "flagr_p1000_s0": "flaglo8/v(vdd8)[0]",
+    "tqn_p1000_s1": "(qmirror9-qmirror14)/qphoto9",
     "vsense_p1000_s1": "op1.vs9",
     "vsenser_p1000_s1": "op1.vsr9",
     "cj_p1000_s1": "op1.cj9*1e12",
@@ -365,6 +387,7 @@
     "cmpn_p1000_s1": "cmpnlo9",
     "trig_p1000_s1": "trighi9",
     "flagr_p1000_s1": "flaglo9/v(vdd9)[0]",
+    "tqn_p1000_s2": "(qmirror10-qmirror14)/qphoto10",
     "vsense_p1000_s2": "op1.vs10",
     "vsenser_p1000_s2": "op1.vsr10",
     "cj_p1000_s2": "op1.cj10*1e12",
@@ -380,6 +403,7 @@
     "cmpn_p1000_s2": "cmpnlo10",
     "trig_p1000_s2": "trighi10",
     "flagr_p1000_s2": "flaglo10/v(vdd10)[0]",
+    "tqn_p1000_s3": "(qmirror11-qmirror14)/qphoto11",
     "vsense_p1000_s3": "op1.vs11",
     "vsenser_p1000_s3": "op1.vsr11",
     "cj_p1000_s3": "op1.cj11*1e12",
@@ -601,6 +625,54 @@
       "description": "Transfer criterion, peak 1m at R_set of the 1000 uA setting, shape s3: the charge supplied through the mirror-input device in the observation window (its current less its pre-pulse level, integrated; qmir) is at least 90% of the photocurrent charge delivered in the same window (qph). This is record 0001's 'the current reaches the mirror input': the photocurrent draws on the sensing node, and only the mirror input can replenish it -- a mirror input that does not respond leaves the charge drawn from the junction capacitance and qmir near zero. The peak ratio tpk is reported, not graded: how fast the mirror follows the edge is the response-time row's question (record 0003).",
       "min": 0.9
     },
+    "tqn_p10_s0": {
+      "description": "Net transfer, peak 10u, shape s0: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p10_s1": {
+      "description": "Net transfer, peak 10u, shape s1: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p10_s2": {
+      "description": "Net transfer, peak 10u, shape s2: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p10_s3": {
+      "description": "Net transfer, peak 10u, shape s3: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p100_s0": {
+      "description": "Net transfer, peak 100u, shape s0: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p100_s1": {
+      "description": "Net transfer, peak 100u, shape s1: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p100_s2": {
+      "description": "Net transfer, peak 100u, shape s2: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p100_s3": {
+      "description": "Net transfer, peak 100u, shape s3: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p1000_s0": {
+      "description": "Net transfer, peak 1m, shape s0: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p1000_s1": {
+      "description": "Net transfer, peak 1m, shape s1: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p1000_s2": {
+      "description": "Net transfer, peak 1m, shape s2: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
+    "tqn_p1000_s3": {
+      "description": "Net transfer, peak 1m, shape s3: tq with the mirror-input charge of the same setting's no-pulse detector subtracted from qmir, so that a drift of the pre-pulse level cannot count as transferred charge. Graded at the same limit as tq, and in addition to it.",
+      "min": 0.9
+    },
     "vsense_p10_s0": {
       "description": "Quiescent sensing-junction reverse bias in volts (10 uA setting, shape s0): record 0001's reverse-bias range is read from this measurement's grid minimum and maximum. The process floor is the negative-control hook: the regulated input's bias follows the MOS corners and must collapse to zero when the selftest forces every family to typical.",
       "min_spread_pct_by_axis": {
@@ -618,6 +690,7 @@
     "notes": [
       "Pulse model (record 0001): current source in parallel with the sensing junction, positive from SENSE to ground; exp(-t/tau_decay) - exp(-t/tau_rise) after onset at 300 ns, scaled so its peak equals the requested one.",
       "Observation window: onset to 3u later (three decay time constants of the slowest shape; 95 % of its charge). Both charges in the transfer criterion are integrated over the same window from the simulated waveforms. The mirror baseline is sampled 1 ps before onset.",
+      "tqn subtracts from qmir the same quantity measured on a detector of the same setting that gets no photocurrent; it is graded beside tq at the same limit.",
       "The one-shot latch is put into reset through the block's own path before the pulse (CSET held at VDD, then released to 0 V); the timing pin stays at 0 V, so a latch set by the pulse does not time out inside the window.",
       "Gear integration (manifest options): the trapezoidal rule rang in a stiff loop at the top setting on the first bring-up."
     ]
