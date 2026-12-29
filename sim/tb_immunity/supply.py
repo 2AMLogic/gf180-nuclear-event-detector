@@ -303,6 +303,7 @@ def cuts(cases, results):
 
 def checks(cases, results):
     extra = []
+    natural_fault = any(c.kind == "large" and results[c.uid]["verdict"] == "fail" for c in cases)
     for setting in ISET:
         nominal = [c for c in cases if c.kind == "ripple" and is_nominal(c) and c.setting == setting]
         # Prefer 100 kHz. A measured quiet companion establishes causality if
@@ -312,7 +313,7 @@ def checks(cases, results):
             key=lambda c: (results[c.uid]["verdict"] != "pass", abs(math.log10(c.hz / 100_000)), c.hz),
         )
         extra.append(replace(baseline, kind="pulse"))
-        if setting == "10uA":
+        if setting == "10uA" and not natural_fault:
             extra.append(replace(baseline, kind="forced"))
     worst = worst_ripple(cases, results)
     if worst:

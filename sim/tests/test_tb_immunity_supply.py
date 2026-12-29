@@ -135,6 +135,7 @@ class Acquisition(unittest.TestCase):
             row = {
                 "id": cases[0].uid,
                 "status": "pass",
+                "exit_code": 0,
                 "deck_sha256": run.sha(path.read_bytes()),
                 "include_sha256": {"detector.spice": "mismatch"},
             }
@@ -144,3 +145,29 @@ class Acquisition(unittest.TestCase):
             path.write_text("* wrong case")
             with self.assertRaisesRegex(ValueError, "executed deck"):
                 run.read_stage(work, cases, PDK, local=True)
+
+    def test_cancelled_shard_and_corrupted_wave_cannot_pass(self):
+        c = NOMINAL[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            run.prepare(work, [c], PDK)
+            out = work / "out" / c.uid
+            out.mkdir(parents=True)
+            for stream in ("stdout.bin", "stderr.bin"):
+                (out / stream).write_text("")
+            (out / "wave.txt").write_text("altered")
+            run.dump(out / "unit.json", {"output_sha256": {"wave.txt": "original"}})
+            row = {
+                "id": c.uid,
+                "status": "pass",
+                "exit_code": 0,
+                "deck_sha256": run.sha(s.deck(c, PDK).encode()),
+                "include_sha256": {"detector.spice": run.sha(s.powerup.DETECTOR.read_bytes())},
+                "stdout": f"{c.uid}/stdout.bin",
+                "stderr": f"{c.uid}/stderr.bin",
+            }
+            for env, reason in (({"remote": {"state": "cancelled"}}, "cancelled"), ({}, "worker hash")):
+                run.dump(work / "report.json", {"units": [row], "environment": env})
+                rows, _ = run.read_stage(work, [c], PDK, local=True)
+                self.assertEqual(rows[c.uid]["verdict"], "error")
+                self.assertIn(reason, rows[c.uid]["reason"])

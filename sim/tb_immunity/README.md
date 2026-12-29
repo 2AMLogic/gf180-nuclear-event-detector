@@ -57,8 +57,8 @@ The second request uses the first results to select:
 - One real photocurrent pulse at each programming endpoint during nominal-PVT
   ripple. The deck measures the rising DC trip at half-rail TRIG. The pulse
   must exceed that trip and produce a valid low at FLAG during the pulse.
-  Its matched quiet deck must pass. A delayed external 10 Ω shunt at FLAG
-  also checks the receiver failure path.
+  Its matched quiet deck must pass. If the larger sines produce no false
+  flag, a delayed external 10 Ω shunt at FLAG exercises the failure path.
 - Two cuts for each PVT, setting and ripple amplitude that failed. One refines
   the interval leading to the first failed frequency in ten subdivisions,
   where a lower pass exists. The other varies amplitude in tenths at the

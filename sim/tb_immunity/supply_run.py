@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from sim.harness import report, runner, toolchain
+from sim.harness import fleet, report, runner, toolchain
 from sim.harness.pdk import find_pdk
 from sim.tb_immunity import powerup
 from sim.tb_immunity.supply import (
@@ -78,10 +78,14 @@ def read_stage(work, cases, pdk, local=False):
         raise ValueError(f"{work}: detector differs from this checkout")
 
     results = {}
+    job_errors = fleet._job_failures(payload, rows)
+    out = work / "out"
     for c in cases:
         uid = c.uid
         row = rows.get(uid, {})
-        status = row.get("status", "missing unit")
+        status = job_errors.get(uid) or row.get("status", "missing unit")
+        if status == "pass" and (row.get("timed_out") or row.get("exit_code") != 0):
+            status = f"simulator timeout or invalid exit code {row.get('exit_code')!r}"
         if status != "pass":
             results[uid] = {"verdict": "error", "reason": status, "diagnostics": row.get("diagnostics")}
             continue
@@ -91,17 +95,20 @@ def read_stage(work, cases, pdk, local=False):
             raise ValueError(f"{uid}: staged or executed deck differs from the requested case")
         if powerup.include_hashes(work, uid, row).get("detector.spice") != detector_sha:
             raise ValueError(f"{uid}: worker detector hash missing or mismatched")
-        wave = work / "out" / uid / "wave.txt"
         try:
-            log = "\n".join(
-                (work / "out" / row[s]).read_text(errors="replace") for s in ("stdout", "stderr")
-            )
+            wave = fleet._unit_file(out, uid, "wave.txt")
+            receipt_path = fleet._unit_file(out, uid, "unit.json")
+            receipt = json.loads(receipt_path.read_text()) if receipt_path.is_file() else {}
+            log, _ = fleet._unit_output(out, row, receipt.get("result", {}))
+            digest = sha(wave.read_bytes())
+            stamped = receipt.get("output_sha256", {}).get("wave.txt")
+            if stamped is not None and stamped != digest:
+                raise ValueError("collected waveform differs from the worker hash")
             result = evaluate(c, status, log, wave)
-        except (OSError, KeyError, TypeError) as exc:
-            result = {"verdict": "error", "reason": f"missing simulator log: {exc}"}
+            result["wave_sha256"] = digest
+        except (OSError, ValueError, fleet.FleetError) as exc:
+            result = {"verdict": "error", "reason": str(exc)}
         result["deck_sha256"] = expected
-        if wave.is_file():
-            result["wave_sha256"] = sha(wave.read_bytes())
         results[uid] = result
     return results, provenance
 
@@ -173,11 +180,11 @@ def control_results(cases, results):
             f"- Larger-ripple control · {len(tripped)} of {valid} completed trials produced a receiver "
             f"failure, including `{tripped[0].uid}`."
         )
-    else:
-        lines.append(
-            f"- No false flag observed in {valid} completed larger-ripple trials of {len(large)} scheduled "
-            "(0.5 and 1 V peak at the five target frequencies, tt / 27 °C / 5 V, 10 µA)."
-        )
+        return lines, passed
+    lines.append(
+        f"- No false flag observed in {valid} completed larger-ripple trials of {len(large)} scheduled "
+        "(0.5 and 1 V peak at the five target frequencies, tt / 27 °C / 5 V, 10 µA)."
+    )
     forced = next(c for c in cases if c.kind == "forced")
     fault = results[forced.uid]
     baseline = Case(forced.point, forced.setting, "ripple", forced.hz)
@@ -320,22 +327,19 @@ def archive(bundle, stages, witnesses):
     """Freeze every actual deck and log, and the full limiting and control traces."""
     with ZipFile(bundle / "evidence.zip", "x", compression=ZIP_DEFLATED) as z:
         for work, cases in stages:
-            report_rows = json.loads((work / "report.json").read_text())["units"]
-            by_id = {row["id"]: row for row in report_rows}
             for c in cases:
                 uid = c.uid
-                src = work / "out" / uid
                 path = work / "decks" / f"{uid}.spice"
                 if path.is_file():
                     z.write(path, f"{uid}/{path.name}")
-                row = by_id.get(uid, {})
                 for stream in ("stdout", "stderr"):
-                    if row.get(stream):
-                        log = work / "out" / row[stream]
-                        if log.is_file():
-                            z.write(log, f"{uid}/{stream}.log")
-                if uid in witnesses and (src / "wave.txt").is_file():
-                    z.write(src / "wave.txt", f"{uid}/wave.txt")
+                    log = fleet._unit_file(work / "out", uid, stream + ".bin")
+                    if log.is_file():
+                        z.write(log, f"{uid}/{stream}.log")
+                if uid in witnesses:
+                    wave = fleet._unit_file(work / "out", uid, "wave.txt")
+                    if wave.is_file():
+                        z.write(wave, f"{uid}/wave.txt")
         z.write(stages[0][0] / "decks/detector.spice", "detector.spice")
 
 
