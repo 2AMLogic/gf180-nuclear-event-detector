@@ -1184,3 +1184,14 @@ C {devices/lab_pin.sym} 280 5350 1 1 {name=l85_S lab=GND}
 N 280 5280 320 5280 {lab=GND}
 C {devices/lab_pin.sym} 320 5280 0 0 {name=l85_B lab=GND}
 
+C {symbols/ppolyf_u_1k_6p0.sym} 520 5280 0 0 {name=RQPD
+W=1u
+L=500u
+model=ppolyf_u_1k_6p0
+}
+N 520 5250 520 5210 {lab=Q}
+C {devices/lab_pin.sym} 520 5210 1 0 {name=l86_P lab=Q}
+N 520 5310 520 5350 {lab=GND}
+C {devices/lab_pin.sym} 520 5350 1 1 {name=l86_M lab=GND}
+N 500 5280 460 5280 {lab=GND}
+C {devices/lab_pin.sym} 460 5280 0 1 {name=l86_B lab=GND}

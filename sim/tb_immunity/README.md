@@ -44,3 +44,7 @@ The design fault is filed as issue #100.
 The record holds one `C_total` and no Monte Carlo. `record` writes the checks,
 the choice of `C_total`, the step limits and the `V_ref` settling criterion
 into each record under `records/`. Records are append-only.
+
+The [post-ramp pulse check](post_ramp/README.md) exercises latch assertion
+and release at both settings on the circuit with `RQPD`. The power-up grid
+record above predates the common-gate input and the latch pull-down.

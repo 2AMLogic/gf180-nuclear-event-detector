@@ -1,7 +1,7 @@
 * tb_standby.spice -- GENERATED FILE, do not edit.
 * Derived by python3 sim/tb_standby/generate.py from
 *   design/gf180_nuclear_event_detector.spice
-*     sha256 71382243209d346b1af28a33a1559d59d15ef1dcdc3e49fd70b3a77a491d7287
+*     sha256 898c64e816b36e6fbcbfa51ceca0ea798763c9e6a4de9ce4b4d9f865ba9df9c3
 *     (gf180_nuclear_event_detector, embedded verbatim below) plus this bench's stimulus;
 * python3 sim/tb_standby/generate.py --check fails when this file is stale.
 *
@@ -188,6 +188,7 @@ XMPBQ2 QB Q NQBM VDD pfet_06v0 w=6u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 6u/1 * 0.18u' as='int((1+2)/2) * 6u/1 * 0.18u' pd='2*int((1+1)/2) * (6u/1 + 0.18u)' ps='2*int((1+2)/2) * (6u/1 + 0.18u)' nrd='0.18u / 6u' nrs='0.18u / 6u' sa=0 sb=0 sd=0
 XMFLAG FLAG Q GND GND nfet_06v0 w=20u l=1u nf=1 m=2
 + ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XRQPD GND Q GND ppolyf_u_1k_6p0 r_width=1u r_length=500u m=1
 .ends gf180_nuclear_event_detector
 
 * ---- setting 100k: R_set = 100k, nominal I_set = 1.0 V / R_set = 10 uA ----

@@ -130,7 +130,7 @@ For nonstandard installs, set `XSCHEM_BINARY`, `XSCHEM_SHAREDIR`, or
 | Reference current servo | `MR`, `MR2`, `MNR`, `MPRU`, `OTA_R` | 0002 | `OTA_R` holds the `R_SET` pin at `V_ref`, so the pin current is `V_ref / R_set`. `MR2`/`MNR` feed a 1/20 copy to the NMOS mirror that ratios the hysteresis and test currents. |
 | 1.0 V reference | `MB1`-`MB3`, `DB1`, `DB2`, `RBA`, `RBB`, `RPTAT`, `RREF`, `OTA_BG`, `MPSU`, `MNSUD`, `MNSU` | 0002, 0004 | Current-mode bandgap: `OTA_BG` equalises the two `P+/Nwell` diode branches (1 and 16 units), giving a CTAT current in `RBA`/`RBB` and a PTAT current in `RPTAT`; their sum in `RREF` is `V_ref`. `MPSU`/`MNSUD`/`MNSU` start it and are cut off by `V_ref` once it runs. `MBB`/`MNB` and `MBP`/`MNBP` provide the NMOS (`NB`) and PMOS (`GBP`) bias copies the other blocks use. |
 | Timing current | `RPINT`, `RNINT`, `MPI`, `MTC`, `MTIU`, `OTA_I` | 0004, 0007 | `OTA_I` holds the top of `R_int` at `V_ref`, so `MPI` carries `V_ref / R_int` = 1 µA; `MTC` mirrors it into `CSET`. `R_int` is the record's compensated series pair: 585 kΩ `ppolyf_u_1k_6p0` + 408 kΩ `pplus_u`, the p+ well at VDD (record 0007's conditional exception). |
-| Stretcher | `MRST`, `OTA_T`, `MTPU`, `MNQ1`-`MPBQ2`, `MFLAG` | 0004 | One-shot: `TRIG` sets a NOR latch (`Q`), which turns on the open-drain `MFLAG` and releases `CSET`; the 1 µA charges `CSET` from ground until `OTA_T` sees `V_ref`, which resets the latch and closes `MRST`. Width is `R_int · C_total`. |
+| Stretcher | `MRST`, `OTA_T`, `MTPU`, `MNQ1`-`MPBQ2`, `RQPD`, `MFLAG` | 0004 | One-shot: `TRIG` sets a NOR latch (`Q`), which turns on the open-drain `MFLAG` and releases `CSET`; the 1 µA charges `CSET` from ground until `OTA_T` sees `V_ref`, which resets the latch and closes `MRST`. Width is `R_int · C_total`. |
 
 The four `OTA_*` groups are the same two-stage amplifier: a long-channel
 PMOS-input pair with an NMOS mirror load, then an NMOS common-source output
@@ -138,9 +138,12 @@ with a PMOS load from `GBP` (rail-to-rail output, output-side input
 non-inverting). `COR`, `COB` and `COI` are its MIM Miller capacitors; the
 bandgap's copy has a resistor tail because it cannot depend on the bias it
 starts. `MPRU` and `MTIU` hold the two servo pass devices off until their
-amplifiers are biased, and `MTPU` holds the timer comparator's output high
-until `V_ref` exists, so the latch comes out of a power-up reset (`Q` low,
-`FLAG` released).
+amplifiers are biased, and `MTPU` pulls up the timer comparator's
+reset output during startup. Before either NOR gate can drive strongly,
+`RQPD` gives `Q` a DC path to ground. This biases the latch toward the
+released state even before the comparator can reset it. The 500-square
+high-resistance poly strip (nominally 500 kΩ) loads the high state by about
+10 µA at 5 V. Its terminals are at ground potential when `Q` is low.
 
 ## Status of this capture
 
