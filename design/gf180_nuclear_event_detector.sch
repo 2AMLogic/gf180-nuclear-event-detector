@@ -783,11 +783,11 @@ C {devices/lab_pin.sym} 1820 3450 1 0 {name=l54_G lab=OB1}
 N 1820 3550 1820 3590 {lab=PGB}
 C {devices/lab_pin.sym} 1820 3590 1 1 {name=l54_B lab=PGB}
 
-T {== Timing current: I_timing = V_ref / R_int = 1 uA, R_int = 585 kohm poly + 408 kohm p+ (records 0004, 0007) ==} 0 3960 0 0 0.4 0.4 {}
+T {== Timing current: I_timing = V_ref / R_int = 1 uA, R_int = compensated poly + p+ series pair, lengths trimmed by 0.974 (records 0004, 0007) ==} 0 3960 0 0 0.4 0.4 {}
 C {symbols/ppolyf_u_1k_6p0.sym} 0 4180 0 0 {name=RPINT
 model=ppolyf_u_1k_6p0
 W=2u
-L=1170u
+L=1139.58u
 }
 N 0 4210 0 4250 {lab=RINTM}
 C {devices/lab_pin.sym} 0 4250 1 1 {name=l55_M lab=RINTM}
@@ -799,7 +799,7 @@ C {devices/lab_pin.sym} -60 4180 0 1 {name=l55_B lab=GND}
 C {symbols/pplus_u.sym} 260 4180 0 0 {name=RNINT
 model=pplus_u
 W=2u
-L=4410u
+L=4295.34u
 }
 N 260 4210 260 4250 {lab=GND}
 C {devices/lab_pin.sym} 260 4250 1 1 {name=l56_M lab=GND}

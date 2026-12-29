@@ -1,7 +1,7 @@
 * tb_standby.spice -- GENERATED FILE, do not edit.
 * Derived by python3 sim/tb_standby/generate.py from
 *   design/gf180_nuclear_event_detector.spice
-*     sha256 3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4
+*     sha256 17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc
 *     (gf180_nuclear_event_detector, embedded verbatim below) plus this bench's stimulus;
 * python3 sim/tb_standby/generate.py --check fails when this file is stale.
 *
@@ -131,9 +131,9 @@ XMOB2N PGB OB1 GND GND nfet_06v0 w=20u l=1u nf=1 m=1
 XMOB2P PGB GBP VDD VDD pfet_06v0 w=10u l=4u nf=1 m=1
 + ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
 XCOB OB1 PGB cap_mim_2f0_m3m4_noshield c_width=70u c_length=70u m=1
-* --- Timing current: I_timing = V_ref / R_int = 1 uA, R_int = 585 kohm poly + 408 kohm p+ (records 0004, 0007) ---
-XRPINT RINTM RINT GND ppolyf_u_1k_6p0 r_width=2u r_length=1170u m=1
-XRNINT GND RINTM VDD pplus_u r_width=2u r_length=4410u m=1
+* --- Timing current: I_timing = V_ref / R_int = 1 uA, R_int = compensated poly + p+ series pair, lengths trimmed by 0.974 (records 0004, 0007) ---
+XRPINT RINTM RINT GND ppolyf_u_1k_6p0 r_width=2u r_length=1139.58u m=1
+XRNINT GND RINTM VDD pplus_u r_width=2u r_length=4295.34u m=1
 XMTIU TIG GND VDD VDD pfet_06v0 w=0.5u l=50u nf=1 m=1
 + ad='int((1+1)/2) * 0.5u/1 * 0.18u' as='int((1+2)/2) * 0.5u/1 * 0.18u' pd='2*int((1+1)/2) * (0.5u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.5u/1 + 0.18u)' nrd='0.18u / 0.5u' nrs='0.18u / 0.5u' sa=0 sb=0 sd=0
 XMPI RINT TIG VDD VDD pfet_06v0 w=2u l=30u nf=1 m=1
