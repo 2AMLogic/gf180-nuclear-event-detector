@@ -7,13 +7,14 @@ python3 -m sim.tb_flag.residual_probe [--record NEW.json]
 
 Same fixture, reset, TEST stimulus and FLAG load as ``generate``; only saved
 vectors, measurements and (for the repeats) the maximum transient step differ.
-With ``--record`` the deck and raw log are kept under ``corners/<record stem>``.
+With ``--record`` the gzipped raw logs are kept under ``corners/<record stem>``.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import json
 import platform
 import re
@@ -186,14 +187,10 @@ def main(argv=None):
 
     point = PvtPoint(CORNERS["tt"], 27, 5.0)
     git = report.git_provenance(g.HERE.parents[1])
-    if args.record:
-        if args.record.exists():
-            parser.error(f"records are append-only: {args.record} exists")
-        work = g.HERE / "corners" / args.record.stem
-        work.mkdir(parents=True, exist_ok=False)
-    else:
-        (g.HERE / "_build").mkdir(exist_ok=True)
-        work = Path(tempfile.mkdtemp(prefix="residual-", dir=g.HERE / "_build"))
+    if args.record and args.record.exists():
+        parser.error(f"records are append-only: {args.record} exists")
+    (g.HERE / "_build").mkdir(exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="residual-", dir=g.HERE / "_build"))
     testbench.freeze(tb, work / "frozen")
     result = runner.run_point(tb, pdk, point, work, num_threads=1, timeout_s=1800)
     evidence = {
@@ -228,9 +225,14 @@ def main(argv=None):
         }
     text = json.dumps(evidence, indent=2, allow_nan=False) + "\n"
     if args.record:
+        logs = g.HERE / "corners" / args.record.stem
+        logs.mkdir(parents=True, exist_ok=False)
+        for label, folder in (("design", work), *((n, work / n) for n in TRIALS)):
+            raw = (folder / f"{point.corner_id}.log").read_bytes()
+            (logs / f"{label}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
         with args.record.open("x", encoding="utf-8") as fp:
             fp.write(text)
-    print(f"Deck and raw log: {work}")
+    print(f"Decks and raw logs: {work}")
     for name in VALUES:
         row = "".join(f"{result.measurements.get(f'{name}_{t}', float('nan')):14.6g}"
                       for t, *_ in RUNS)
