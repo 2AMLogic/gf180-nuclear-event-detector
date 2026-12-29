@@ -104,6 +104,16 @@ PDK needed). Under the hood the CLI is the generic harness:
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
   commands are under *Replaying `tb_flag`* below.
+- [`tb_bit/`](tb_bit/README.md) exercises the internal TEST injection at both
+  threshold and timing endpoints. The
+  [two-point probe](tb_bit/records/20261229-185956-b9d520d.md) on detector
+  `3e4c34f2…bbde4` **failed** at ss / 125 °C / 5.5 V. All four 10 pF cases
+  (both settings, native and stressed TEST) measured 14.301–14.306 µs
+  against the 13 µs upper limit. All eight nominal receiver cases and both
+  disconnected controls passed. The slow-point 10 nF cases passed. The
+  longest measured delay was 129.5 ns under low-current stress. The four
+  native rising trips reproduced the row 2 fleet values at the two points.
+  The 45-point fleet record is outstanding on #109.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 Record `20261229-024233-d866546` (`tb_sense_bias`, pass) grades the current
@@ -113,6 +123,11 @@ detector over the full grid, with a `-selftest.md` companion. It supersedes
 (`tb_standby`, fail) was taken on that previous circuit and has not been re-run
 on the current one. The December 16 record `20261216-014222-8d697b7` graded the
 archived versions of both benches. Earlier records stay as evidence.
+
+The timing-resistor trim (#105) changed the detector after the `tb_bit`, `tb_threshold`,
+`tb_sense_bias`, `tb_standby` and `tb_immunity` records named in this file.
+Where they say "current detector" they mean the one before the trim. Those
+benches have not been rerun on the trimmed circuit.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -335,93 +350,74 @@ instance-local spread and physical junction leakage at the VDD-tied well
 
 ### Measured result
 
-The nominal tt / 5 V / 27 °C design record measured 0.03861 V with the
-driver held on. Both pulses reached 0.03824 V or lower and returned to
-0.7 VDD. Widths were 11.5589 µs at 10 pF and 10.11558 ms at 10 nF.
-At 10 pF the resistance, capacitance and residual shares were +1.3433,
-+0.0025 and **+14.2435 points**. The residual exceeds its ±2-point
-allocation. At 10 nF all three shares passed, and the 5 µs maximum step
-gave a width 0.12 µs shorter than the 1 µs step. The two control widths
-were 9.99996 ms and 14.00001 ms. [Nominal measurements](tb_flag/records/20261229-075530-00016a1-nominal.json)
-and [raw ngspice logs](tb_flag/corners/20261229-075530-00016a1-nominal/).
-
-This replay grades the detector from #90 with the corrected TRIG excursion
-check. It supersedes the two captures of the previous input stage.
-[Initial capture](tb_flag/records/20261229-025150-24d9f34-nominal.json)
-and [replay after the receiver and input capture fixes](tb_flag/records/20261229-044342-1b2f270-nominal.json).
+The current detector has both timing-resistor body lengths trimmed by 0.974
+(#105; netlist SHA-256
+`17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc`).
+At tt / 5 V / 27 °C the driver held on measured 0.03861 V, both pulses
+released, and the widths were 11.2807 µs at 10 pF and 9.85286 ms at 10 nF.
+The 10 pF residual was +14.10 points against its ±2-point allocation (#96);
+the 10 nF checks passed. The two control widths were 9.99997 ms and
+13.99998 ms, and the raised fixture failed the width and resistance checks as
+intended. [Nominal measurements](tb_flag/records/20261229-195846-ed62732-nominal.json)
+and [raw logs](tb_flag/corners/20261229-195846-ed62732-nominal/).
 
 ### Grid result: fail
 
-Record [`20261229-112721-3d0bc2c`](tb_flag/records/20261229-112721-3d0bc2c.md)
-grades all 45 PVT points at both endpoints on detector
-`71382243209d346b1af28a33a1559d59d15ef1dcdc3e49fd70b3a77a491d7287`.
-Every point simulated.
+Two 45-point fleet grids used the same fixture, PDK
+(`open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`) and engine
+(ngspice 47). They differ only in the two resistor lengths.
+[Baseline](tb_flag/records/20261229-195907-9794d00.md) is the detector before
+the trim (netlist `3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4`).
+[Trimmed](tb_flag/records/20261229-195907-f11758b.md) is the current detector.
+It supersedes the pre-#94 record
+[`20261229-112721-3d0bc2c`](tb_flag/records/20261229-112721-3d0bc2c.md).
+All 45 points simulated in both.
+Each record's R column is the signed share at each point, so `R_int` in MΩ is
+1 + R/100.
 
-| Check | 10 pF | 10 nF |
+| Check | Baseline, 10 pF / 10 nF | Trimmed, 10 pF / 10 nF |
 |---|---|---|
-| `V_OL`, settled / during the pulse (at most 1.0 V) | pass, max 0.066 / 0.065 V | pass, max 0.066 / 0.065 V |
-| Release to 0.7 VDD | 45/45 | 45/45 |
-| Width within ±30 % | **36/45**, 9.26 to 14.30 µs | 45/45, 8.02 to 12.47 ms |
-| Resistance share `r - 1` (±24 points) | **42/45**, -19.60 to +24.90 | **42/45**, -19.60 to +24.90 |
-| Capacitance share `r x (c - 1)` (±4 points) | 45/45, -1.36 to +0.99 | 45/45, within ±0.002 |
-| Residual `W/W0 - r x c` (±2 points) | **0/45**, +10.57 to +19.47 | 45/45, -0.38 to -0.13 |
+| Resistance share `r - 1` (±24 points) | 42/45 / 42/45, -19.60 to +24.90 | **45/45 / 45/45**, -21.69 to +21.66 |
+| Capacitance share (±4 points) | 45/45, -1.36 to +0.99 / within ±0.002 | 45/45, -1.32 to +0.96 / within ±0.002 |
+| Residual (±2 points) | 0/45, +10.57 to +19.46 / 45/45 | 0/45, +10.46 to +19.25 / 44 measured, all pass |
+| Width within ±30 % | 36/45, 9.26 to 14.30 µs / 45/45, 8.02 to 12.47 ms | 36/45, 9.03 to 13.96 µs / 44/45, 7.81 to 12.15 ms |
+| `V_OL` settled / pulse (at most 1.0 V) | max 0.066 / 0.065 V | max 0.066 / 0.065 V |
+| Release to 0.7 VDD | 45/45 / 45/45 | 45/45 / **44/45** |
+| 10 nF width, 5 µs step minus 1 µs step | -0.65 to +0.04 µs | -0.49 to +0.02 µs (43 points) |
 
-- The nine 10 pF width misses are all nine `ss` points. The worst width and
-  worst residual are at `ss_125c_5.50v` (14.30 µs, +19.47 points). The
-  residual is tracked by #96.
-- The three resistance share misses are `ss` at 125 °C at all three
-  supplies; the worst is `ss_125c_5.50v` (#105).
-- The worst capacitance share is at `ss_125c_4.50v`, 10 pF.
-- The 10 nF width at the 5 µs maximum step minus that at 1 µs runs from
-  -0.65 µs (`ss_27c_4.50v`) to +0.04 µs (`fs_-40c_4.50v`). The record lists
-  it at each point.
+- The trimmed resistance range is from `ff_27c_4.50v` to `ss_125c_5.50v`,
+  leaving 2.31 points to the lower bound and 2.34 to the upper.
+- The nine 10 pF width misses are the nine `ss` points in both grids (#96).
+- In the trimmed grid, FLAG stayed low at 10 nF in the 5 µs run of
+  `ff_-40c_4.50v` and in the 1 µs run of `ff_125c_5.00v`. The other step size
+  at each of those points released. The affected width, residual and step
+  difference are unmeasured in that record.
 
-These are pre-layout estimates, with the unverified terms listed above.
+### Flag latch at its balance point
 
-### Timing resistor study after the comparator change (#105)
+In both unreleased runs `Q` and `QB` are equal at mid-level, the unstable
+balance point of the NOR latch. The baseline circuit does the same at other
+maximum steps, and both circuits release in every probed case at
+`reltol=1e-4`. [Probe](tb_flag/records/20261229-204919-a1bccec-latch.md);
+replay with `python3 -m sim.tb_flag.latch_probe`. So the trim did not
+introduce this. It does show that the self-timed reset can bring the simulated
+latch to its balance point. How the physical circuit resolves there is
+unverified, and no record here shows reliable release.
 
-The #94 detector at `9e72031` (netlist SHA-256
-`3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4`)
-reproduced the historical resistance miss at all three `ss` / 125 °C supplies.
-At 4.5, 5.0 and 5.5 V the operating pair measured 1.24902634, 1.24902671
-and 1.24902708 MΩ, respectively. The earlier fleet record above belongs to
-the pre-#94 detector.
+### Timing resistor length
 
-Two bench trials scaled the poly and p+ body lengths together. All shares
-use the fixed 1 MΩ reference from decision 0004. In the seven DC probes the
-minimum was at `ff_27c_4.50v` and the maximum at `ss_125c_5.50v` for all
-three geometries. Margins are percentage points inside the respective limit.
+The [operating-point study](tb_flag/records/20261229-171244-a88ad0d-rint.md)
+compared length scales 1, 0.987 and 0.974 at seven points before the trim was
+adopted. The 0.987 scale follows decision 0004's nominal-centering estimate.
+0.974 balances the two extremes around 1 MΩ and was taken for its larger
+minimum margin. Replay it at `a88ad0d`.
 
-| Length scale | R at tt / 27 °C / 5 V (MΩ) | Sampled R range (MΩ) | Signed share range (pp) | Margin to −24 / +24 (pp) |
-|---|---:|---:|---:|---:|
-| 1 (schematic) | 1.013433 | 0.803952–1.249027 | −19.6048 to +24.9027 | +4.3952 / −0.9027 |
-| 0.987 | 1.000260 | 0.793503–1.232791 | −20.6497 to +23.2791 | +3.3503 / +0.7209 |
-| 0.974 | 0.987087 | 0.783053–1.216555 | −21.6947 to +21.6555 | +2.3053 / +2.3445 |
-
-The 0.987 scale follows decision 0004's nominal-centering estimate. A
-common scale near `2 / (0.803952 + 1.249027)` balances the two measured
-extremes around 1 MΩ. The 0.974 trial uses 1139.58 µm of poly and
-4295.34 µm of p+, each 2 µm wide, and gives the larger minimum margin.
-At `ss_125c_5.50v` it shortened the receiver pulse from 14.3016 to
-13.9592 µs at 10 pF and from 12.4643 to 12.1411 ms at 10 nF. The short
-width still exceeds 13 µs and its +19.2511-point residual exceeds ±2
-points (#96). Both pulses released to 0.7 VDD. The 10 nF checks passed
-with the trial. [Operating points and receiver measurements for all three geometries](tb_flag/records/20261229-171244-a88ad0d-rint.md)
-
-At tt / 27 °C / 5 V the #94 detector's widths were 11.5591 µs and
-10.1156 ms. The 10 nF control fixtures produced 9.99996 and 14.00000 ms.
-The raised fixture failed the width and resistance checks as intended.
-[Nominal measurements](tb_flag/records/20261229-170752-9e72031-nominal.json)
-and [raw logs](tb_flag/corners/20261229-170752-9e72031-nominal/).
-
-The 0.974 geometry is a candidate for the 45-point fleet comparison on
-#105. A deterministic pass requires 0.76–1.24 MΩ at every point. The
-voltage coefficient, instance-local spread and VDD-tied well leakage still
-need characterization. Narrowing the width range leaves the resistance
-share at both endpoints unchanged.
-
-Replay the seven DC operating points and the `ss_125c_5.50v` pulse
-comparisons with `python3 -m sim.tb_flag.rint_probe` at `a88ad0d`.
+These are pre-layout estimates. The resistance voltage coefficient,
+instance-local spread and VDD-tied well leakage (decision 0007) are
+unverified, as are the pad, component and fixture tolerances and the frequency
+dependence of the pin loads. The midpoint pad alone has a ±0.121 pF spread in
+the cited Liberty data. Full row 4 verification also needs the statistical and
+physical evidence of decisions 0004 and 0007.
 
 ### Run commands
 
@@ -430,7 +426,7 @@ Run these from the repository root.
 ```bash
 python3 sim/tb_flag/generate.py --check
 python3 -m sim.tb_flag.nominal
-python3 -m sim.harness.cli run sim/tb_flag --backend batch --max-workers 8 --unit-timeout 600 --max-units-per-job 8
+python3 -m sim.harness.cli run sim/tb_flag --backend batch --max-workers 16 --unit-timeout 300 --capacity-wait 2400
 ```
 
 The nominal command runs tt / 5 V / 27 °C using a frozen copy of the
