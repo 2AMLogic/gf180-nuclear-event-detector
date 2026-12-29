@@ -121,3 +121,17 @@ netlist SHA-256 3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bbde4
 
 The 10 uA delays at 1.25 x trip exceed row 3's 200 ns on both netlists. This
 is not the `tb_response` stimulus and row 3 has no bench yet.
+
+## Standby current
+
+Mean VDD current 2.5 ms to 3 ms after a 1 ms ramp, `FLAG` released, at tt 27 C
+5 V, ff 125 C 5.5 V and ss -40 C 4.5 V, both settings: the change is between
+-0.2 and -0.1 uA (95.7 to 1173.4 uA on the new netlist). `tb_standby` has not
+been run on either of the last two netlists.
+
+## Not re-run on this netlist
+
+`tb_sense_bias` (record `20261229-024233-d866546`), `tb_flag` and `tb_immunity`
+records were taken on the previous netlist. A `tb_sense_bias` fleet rerun was
+attempted on 2026-12-29 and stopped at its 45 minute limit: the three jobs
+never launched for lack of fleet capacity and were cancelled.
