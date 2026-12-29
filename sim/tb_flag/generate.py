@@ -31,6 +31,9 @@ ONSET = "2u"
 TEST_END = "3.002u"
 WIDTH_LIMIT = {"min": 0.70, "max": 1.30}
 ALLOCATIONS = {"resistive": 24, "capacitive": 4, "residual": 2}
+# The poly rt2 element is oriented from its interior towards RINT.
+RINT_CURRENT = "-@r.xdut.xrpint.rt2[i]"
+RINT_MOHM = f"v(xdut.rint)/({RINT_CURRENT})/1e6"
 PULSE_MEASURES = ("initial", "qbefore", "qbbefore", "triggered", "asserted", "vol", "released", "wratio",
             "lasttime", "width", "cratio", *ALLOCATIONS)
 
@@ -138,8 +141,7 @@ def analyses(runs=RUNS):
         "op",
         "let const.dc_vol_v = v(flag)",
         "let const.dc_gate_ratio = v(xdut.q)/v(vdd)",
-        # The poly rt2 element is oriented from its interior towards RINT.
-        "let const.rint_mohm = v(xdut.rint)/(-@r.xdut.xrpint.rt2[i])/1e6",
+        f"let const.rint_mohm = {RINT_MOHM}",
         "ac lin 1 1Meg 1Meg",
         "let const.flag_pin_pf = real(imag(i(vpf)/v(pin_f))/(2*pi*1e6)*1e12)",
         # Set the receiver fixture to the specified loaded total at this PVT.
