@@ -96,11 +96,11 @@ PDK needed). Under the hood the CLI is the generic harness:
   cross-check, which are not grid evidence. For the original JSON labels on
   trip currents, see the
   [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
-  Its statistical extension is `tb_threshold/mc.py` (see *Statistical runs* below):
-  `testbench/mc/selection.json` holds the conditions derived from that record
-  and `testbench/mc/*.request.json` the one `klt sim` Monte Carlo request per
-  population and condition. Record [`20261229-185233-9794d00`](tb_threshold/records/20261229-185233-9794d00.md)
-  is the first submission; its status line says whether the fleet ran it.
+  Its statistical extension is `tb_threshold/mc.py` (see *Statistical runs*
+  below). **No selection or Monte Carlo request is committed**: the timing-pair
+  trim (#105) changed the detector after that deterministic record, so the
+  sample conditions cannot be derived until the grid is re-run. There is no
+  statistical result; the latest statistical record's status is `error`.
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
   commands are under *Replaying `tb_flag`* below.
@@ -470,6 +470,10 @@ omitted corner is recorded as an error.
 the conditions; every statistical run is one `klt sim` Monte Carlo request at
 one condition, so no population is ever pooled with another:
 
+The commands below need a deterministic record of the current detector: re-run
+the grid (above), set `DETERMINISTIC_RECORD` in `mc.py` to it, and commit what
+`select` and `requests` write. `select` refuses a record of another netlist.
+
 ```bash
 python3 -m sim.tb_threshold.mc select            # testbench/mc/selection.json from the deterministic record
 python3 -m sim.tb_threshold.mc requests          # testbench/mc/<run>.request.json, seeds fixed beforehand
@@ -478,8 +482,9 @@ python3 -m sim.tb_threshold.mc select --check && python3 -m sim.tb_threshold.mc 
 
 `select` takes, per setting, corner and active limit (accuracy low and high,
 hysteresis), the supply and temperature with the smallest margin in record
-`20261229-092817-21146d8`, keeping every point tied within one graded sweep
-step (`0.0005 x I_set`): 30 fixed-corner runs and 6 joint conditions. Run *i*
+`DETERMINISTIC_RECORD`, keeping every point tied within one graded sweep
+step (`0.0005 x I_set`); on record `20261229-092817-21146d8` (pre-trim) that
+gave 30 fixed-corner runs and 6 joint conditions. Run *i*
 draws seeds `110000 + 1000 i + k`, k = 0..299 (`seed_mode: sequential`); the
 global-only replay of a joint run shares its seeds, and two one-seed repeats
 replay k = 17 of a fixed-corner and of a joint run. The bench is

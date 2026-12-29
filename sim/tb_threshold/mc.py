@@ -831,6 +831,10 @@ def main(argv=None) -> int:
     grade.add_argument("--klt-yield", default="klt yield", help="command that runs klt yield")
     args = parser.parse_args(argv)
     MC_DIR.mkdir(exist_ok=True)
+    if args.command != "select" and not (MC_DIR / "selection.json").is_file():
+        print("no testbench/mc/selection.json: run `select` first, on a deterministic record of the "
+              "current detector", file=sys.stderr)
+        return 1
     if args.command == "select":
         path = MC_DIR / "selection.json"
         text = selection_text(select(load_report(HERE / "corners" / DETERMINISTIC_RECORD / "grid.report.json"), args.tie_tol))

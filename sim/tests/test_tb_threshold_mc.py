@@ -5,16 +5,32 @@ No simulator, PDK or ``klt yield`` needed: the tests grade synthetic rows.
 
 from __future__ import annotations
 
-import copy
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sim.tb_threshold import mc
 
 GRID = mc.HERE / "corners" / mc.DETERMINISTIC_RECORD / "grid.report.json"
-SELECTION = json.loads((mc.MC_DIR / "selection.json").read_text())
+
+
+def _select_on_recorded_detector(tie=mc.TIE_TOLERANCE):
+    """``select`` as if ``design/`` still held the detector the grid record ran.
+
+    The selection logic is tested against that record whether or not the design
+    has moved on since; nothing derived here is committed or submitted.
+    """
+    report = mc.load_report(GRID)
+    snapshot = next(e["sha256"] for e in report["environment"]["netlist_closure"]
+                    if e["path"].endswith(mc.DETECTOR.name))
+    real = mc.sha256
+    with mock.patch.object(mc, "sha256", lambda p: snapshot if p == mc.DETECTOR else real(p)):
+        return mc.select(report, tie)
+
+
+SELECTION = _select_on_recorded_detector()
 
 
 def _row(seed, rise, hyst, ratio, gdiff_up, gdiff_dn=None, **values):
@@ -52,23 +68,18 @@ def _report(run, rises, netlist_mode=None):
 
 
 class Selection(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.report = mc.load_report(GRID)
-
     def test_ties_within_the_sweep_step_are_all_sampled(self):
-        sel = mc.select(self.report)
+        sel = _select_on_recorded_detector()
         self.assertEqual(sel["tie_tolerance"], mc.bench.STEPS["fine"])
         self.assertEqual(len(sel["fixed"]), 30)
         self.assertEqual(len(sel["joint"]), 6)
-        self.assertEqual(sel["detector_sha256"], mc.sha256(mc.DETECTOR))
 
     def test_tighter_tolerance_selects_fewer_conditions(self):
-        sel = mc.select(self.report, tie=1e-6)
+        sel = _select_on_recorded_detector(tie=1e-6)
         self.assertEqual((len(sel["fixed"]), len(sel["joint"])), (23, 5))
 
     def test_binding_conditions_match_the_deterministic_record(self):
-        sel = mc.select(self.report, tie=1e-6)
+        sel = _select_on_recorded_detector(tie=1e-6)
         self.assertIn({"setting": "m1", "corner": "fs", "temperature_c": 125, "supply_v": 5.5,
                        "limits": ["lo", "hy"]}, sel["fixed"])
         joint = {(j["setting"], j["temperature_c"], j["supply_v"]): j["selected_by"] for j in sel["joint"]}
@@ -76,14 +87,23 @@ class Selection(unittest.TestCase):
         self.assertEqual(joint[("m1", 125, 5.5)], ["fs:lo", "fs:hy"])
 
     def test_other_detector_is_refused(self):
-        report = copy.deepcopy(self.report)
+        report = mc.load_report(GRID)
         report["environment"]["netlist_closure"] = []
         with self.assertRaisesRegex(ValueError, "re-run the grid"):
             mc.select(report)
 
     def test_committed_selection_and_requests_are_current(self):
-        self.assertEqual((mc.MC_DIR / "selection.json").read_text(), mc.selection_text(mc.select(self.report)))
-        for name, text in mc.request_files(SELECTION).items():
+        """Either none is committed, or all of it is derived on the current detector."""
+        path = mc.MC_DIR / "selection.json"
+        committed = sorted(p.name for p in mc.MC_DIR.glob("*.request.json"))
+        if not path.is_file():
+            self.assertEqual(committed, [], "requests without the selection they come from")
+            return
+        selection = mc.select(mc.load_report(GRID))  # refuses a stale grid
+        self.assertEqual(path.read_text(), mc.selection_text(selection))
+        files = mc.request_files(selection)
+        self.assertEqual(committed, sorted(files))
+        for name, text in files.items():
             with self.subTest(name=name):
                 self.assertEqual((mc.MC_DIR / name).read_text(), text)
 
