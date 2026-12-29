@@ -125,7 +125,7 @@ For nonstandard installs, set `XSCHEM_BINARY`, `XSCHEM_SHAREDIR`, or
 | --- | --- | --- | --- |
 | Sensing junction | `DSENSE` | 0001 | `diode_nw2ps_06v0`, 32 µm x 32 µm = 1024 µm², anode at ground, cathode at `SENSE`. |
 | Common-gate high-side mirror input | `MPIN`, `MPSEN`, `MCG`, `MIB`, `MIBC`, `MCGB`, `RCG`, `CCG` | 0001, 0003 | The diode-connected `MPIN` supplies `SENSE` from VDD through the common-gate NMOS `MCG`, which holds `SENSE` one `V_GS` below `VCG`, so a pulse raises its current through `SENSE` itself with no amplifier to slew. `VCG` (about 3 V) is a copy of the `MB3` current (`MCGB`) in `RCG`, three times `RREF`, decoupled by `CCG`. `MIB` draws a quiescent bias of about 7 µA so `MCG` stays on with no photocurrent. `MPSEN` mirrors the input current at 1/5 into the comparator, and `MIBC` removes the 1/5 copy of the bias there. |
-| Hysteretic current comparator | `MNIN`, `MNOUT`, `MPOUT`, `MHSW`, `MH`, `MINVP`, `MINVN` | 0002 | The 1/5 sense current is sunk from `CMPN` against the 1/5 reference current sourced by `MPOUT`; an inverter gives `TRIG`. While `TRIG` is high, `MH` sinks a further 0.35 of the reference copy: rising trip at `I_set`, falling trip near 0.65 `I_set`. |
+| Hysteretic current comparator | `MNIN`, `MNIC`, `MNOUT`, `MNOC`, `MPOUT`, `MHSW`, `MH`, `MINVP`, `MINVN` | 0002 | The 1/5 sense current is sunk from `CMPN` against the 1/5 reference current sourced by `MPOUT`; an inverter gives `TRIG`. `MNIC` and `MNOC` cascode the NMOS mirror: `MNIC` sits on the diode-connected `MNIN`, so `MNOUT` sees the same drain voltage as `MNIN`, and `MPSEN` and `MIBC` sit one gate-source voltage higher. While `TRIG` is high, `MH` sinks a further 0.375 of the reference copy (sized): rising trip near `I_set`, falling trip near 0.63 `I_set`. The `MPOUT` and `MIBC` widths are trimmed against the remaining drain-voltage terms (issue #94). |
 | Built-in test | `MTSW`, `MTEST` | 0005 | With `TEST` high, `MTSW` connects the `MTEST` current sink to `SENSE`, so the injection passes through the sense mirror and comparator. `MTEST` is sized at 56 times the 1/20 reference copy, a nominal 2.8 × `I_set` at `SENSE`. |
 | Reference current servo | `MR`, `MR2`, `MNR`, `MPRU`, `OTA_R` | 0002 | `OTA_R` holds the `R_SET` pin at `V_ref`, so the pin current is `V_ref / R_set`. `MR2`/`MNR` feed a 1/20 copy to the NMOS mirror that ratios the hysteresis and test currents. |
 | 1.0 V reference | `MB1`-`MB3`, `DB1`, `DB2`, `RBA`, `RBB`, `RPTAT`, `RREF`, `OTA_BG`, `MPSU`, `MNSUD`, `MNSU` | 0002, 0004 | Current-mode bandgap: `OTA_BG` equalises the two `P+/Nwell` diode branches (1 and 16 units), giving a CTAT current in `RBA`/`RBB` and a PTAT current in `RPTAT`; their sum in `RREF` is `V_ref`. `MPSU`/`MNSUD`/`MNSU` start it and are cut off by `V_ref` once it runs. `MBB`/`MNB` and `MBP`/`MNBP` provide the NMOS (`NB`) and PMOS (`GBP`) bias copies the other blocks use. |
@@ -180,14 +180,15 @@ near 1.4 V to 2 V, set by `VCG` less the `MCG` gate-source voltage, so the
 junction sees much less than the rail and its capacitance is correspondingly
 higher than at 5 V; the `MIB`/`MIBC` bias cancellation is a further systematic
 term in the threshold; `MPIN` and `MPSEN` see different drain voltages, a
-systematic term in record 0002's `M_global`; the reference's spread over the
+systematic term in record 0002's `M_global` that the `MPOUT` and `MIBC` width
+trims offset rather than remove (`sim/probes/threshold_transfer.py`); the reference's spread over the
 grid, its temperature behaviour and the timing resistance's voltage
 coefficient are unmeasured (records 0002 and 0004); the `pplus_u` well-bias
 qualification record 0007 requires has not been done; the MIM capacitors are
 about 0.02 mm² of the record 0009 area budget before layout; and the
 `TEST` pin has no internal pull-down.
 
-The native xschem 3.4.7 regression compares all 70 MOS instances, including
+The native xschem 3.4.7 regression compares all 72 MOS instances, including
 the model, pin order, nets and every effective MOS parameter. It also
 exports a fixture with instance overrides, rotation and mirroring.
 
