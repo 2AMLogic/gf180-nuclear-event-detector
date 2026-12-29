@@ -1,14 +1,22 @@
 """Row 4 generation, signed budgets and receiver crossings."""
 
+import gzip
+import json
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from sim.harness import runner, testbench
-from sim.harness.corners import build_grid, resolve_corners, supply_points
-from sim.tb_flag import generate, nominal
+from sim.harness import report, runner, testbench
+from sim.harness.corners import (
+    CORNERS,
+    PvtPoint,
+    build_grid,
+    resolve_corners,
+    supply_points,
+)
+from sim.tb_flag import generate, nominal, summarize
 
 
 class FlagBench(unittest.TestCase):
@@ -31,6 +39,35 @@ class FlagBench(unittest.TestCase):
         changed = [a.split()[0] for a, b in zip(source.splitlines(), trimmed) if a != b]
         self.assertEqual(len(trimmed), len(source.splitlines()))
         self.assertEqual(changed, ["XRPINT", "XRNINT"])
+
+
+class RecordedNominal(unittest.TestCase):
+    # This is a replay of the archived capture even after the circuit changes.
+    record_id = "20261229-025150-24d9f34-nominal"
+
+    def test_signed_allocations_and_control_against_raw_simulator_results(self):
+        data = json.loads((generate.HERE / "records" / f"{self.record_id}.json").read_text())
+        for name, case in data["cases"].items():
+            log = generate.HERE / "corners" / self.record_id / f"{name}.log.gz"
+            m = runner.parse_measurements(gzip.decompress(log.read_bytes()).decode())
+            self.assertEqual(m, case["measurements"])
+            for tag in ("short", "long", "fine") if name == "design" else ("long",):
+                with self.subTest(name=name, tag=tag):
+                    r, c, w = m["rint_mohm"], m[f"cratio_{tag}"], m[f"wratio_{tag}"]
+                    self.assertAlmostEqual(m[f"resistive_{tag}"], 100 * (r - 1), places=6)
+                    self.assertAlmostEqual(m[f"capacitive_{tag}"], 100 * r * (c - 1), places=6)
+                    self.assertAlmostEqual(m[f"residual_{tag}"], 100 * (w - r * c), places=6)
+        self.assertTrue(nominal.control_passes(data["cases"]))
+
+        # The grid summation hook must identify the worst endpoint using the
+        # same measurements and verdict as the harness.
+        m = data["cases"]["design"]["measurements"]
+        point = runner.PointResult(PvtPoint(CORNERS["tt"], 27, 5), "ok", measurements=m)
+        tb = testbench.load(generate.HERE)
+        failures = report.evaluate_checks(tb.checks, [point], {})
+        lines = summarize.summarize({"checks": {"failures": failures}}, [point], tb)
+        self.assertIn("Worst measured residual was +14.2464 points at `tt_27c_5.00v`, 10 pF.",
+                      "\n".join(lines))
 
 
 @unittest.skipUnless(shutil.which("ngspice"), "requires ngspice")

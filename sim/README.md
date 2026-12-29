@@ -303,6 +303,19 @@ spread in the cited Liberty data. The resistance voltage coefficient,
 instance-local spread and physical junction leakage at the VDD-tied well
 (decision 0007) also remain unverified.
 
+### Measured result
+
+The nominal tt / 5 V / 27 °C design record measured 0.03861 V with the
+driver held on. Both pulses reached 0.03826 V or lower and returned to
+0.7 VDD. Widths were 11.5592 µs at 10 pF and 10.11565 ms at 10 nF.
+At 10 pF the resistance, capacitance and residual shares were +1.3433,
++0.0025 and **+14.2464 points**. The residual exceeds its ±2-point
+allocation. At 10 nF all three shares passed, and the 5 µs maximum step
+gave a width 0.05 µs shorter than the 1 µs step. The two control widths
+were 9.99996 ms and 13.99997 ms. The full 45-point batch record remains
+open on #91. [Nominal measurements](tb_flag/records/20261229-025150-24d9f34-nominal.json)
+and [raw ngspice logs](tb_flag/corners/20261229-025150-24d9f34-nominal/).
+
 ### Run commands
 
 Run these from the repository root.
