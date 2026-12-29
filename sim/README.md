@@ -357,6 +357,8 @@ the trim (netlist `3e4c34f26e5ff1fd9a79880856d6c09c39c90ce4adc7c73196db9286ea2bb
 It supersedes the pre-#94 record
 [`20261229-112721-3d0bc2c`](tb_flag/records/20261229-112721-3d0bc2c.md).
 All 45 points simulated in both.
+Each record's R column is the signed share at each point, so `R_int` in MΩ is
+1 + R/100.
 
 | Check | Baseline, 10 pF / 10 nF | Trimmed, 10 pF / 10 nF |
 |---|---|---|
