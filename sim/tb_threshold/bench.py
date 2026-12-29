@@ -271,6 +271,23 @@ def _expected_points() -> set:
     return {(p, t, v) for p in PROCESSES for t in TEMPERATURES_C for v in SUPPLIES_V}
 
 
+def simulation_errors(report: dict) -> dict:
+    """``{point: [diagnostic codes]}`` for units whose simulation did not complete cleanly.
+
+    ``klt sim`` marks a ``.meas`` with no crossing with the ``measurement``
+    code. That alone is an electrical result, not a simulation error.
+    """
+    out = {}
+    for corner in report["corners"]:
+        codes = sorted({d["code"] for d in corner.get("diagnostics", [])
+                        if d.get("severity") == "error" and d["code"] != "measurement"})
+        unexplained = (corner.get("status") == "error" and not codes and not any(
+            d["code"] == "measurement" for d in corner.get("diagnostics", [])))
+        if codes or unexplained:
+            out[point_of(corner)] = codes or ["unclassified"]
+    return out
+
+
 def grade_grid(report: dict) -> dict:
     """``{label: [(point, derived)]}`` over all 45 points; a dropped point fails."""
     seen = {point_of(c): values(c) for c in report["corners"]}
@@ -279,7 +296,13 @@ def grade_grid(report: dict) -> dict:
         raise ValueError(f"report corners are not the grid: {sorted(unexpected)}")
     order = sorted(_expected_points(),
                    key=lambda p: (PROCESSES.index(p[0]), p[1], p[2]))
-    return {label: [(p, derive(seen.get(p, {}), label)) for p in order] for label in SETTINGS}
+    graded = {label: [(p, derive(seen.get(p, {}), label)) for p in order] for label in SETTINGS}
+    errors = simulation_errors(report)
+    for rows in graded.values():
+        for point, d in rows:
+            if point in errors or point not in seen:
+                d["failures"].insert(0, "simulation error")
+    return graded
 
 
 def sha256(path: Path) -> str:
@@ -297,6 +320,9 @@ def record(record_id: str) -> str:
     graded = grade_grid(grid)
     failed = sum(1 for rows in graded.values() for _, d in rows if d["failures"])
 
+    errors = simulation_errors(grid)
+    cross_job = (cross["environment"].get("remote") or {}).get("job_id")
+    cross_where = f"batch job `{cross_job}`" if cross_job else "local"
     ctl = values(control["corners"][0])
     ctl_rows, ctl_ok = [], True
     for label, (_, i_set) in SETTINGS.items():
@@ -315,7 +341,7 @@ def record(record_id: str) -> str:
 
     out = [
         f"# {record_id}", "",
-        f"**Status**: {'fail' if failed or not ctl_ok else 'pass'}",
+        f"**Status**: {'error' if errors else 'fail' if failed or not ctl_ok else 'pass'}",
         "**Experiment**: tb_threshold (target-spec row 2, record 0002), deterministic grid only", "",
         "**Claim**: DC rising and falling trips of the captured schematic netlist at the two",
         "programmed endpoints over the 45-point grid, both statistical switches off.",
@@ -331,6 +357,8 @@ def record(record_id: str) -> str:
         f"- Snapshot of both: `netlist-snapshots/{record_id}.spice`",
         f"- PDK: gf180mcuD, {json.loads((ROOT / 'sim' / 'toolchain.json').read_text())['pdk_version']}",
         f"- klt report status: `{grid.get('status')}` (limits are graded here, not by klt)",
+        f"- Simulation errors: **{len(errors)} of 45 units**"
+        + "".join(f"; {p[0]} {_cond(p)} ({', '.join(c)})" for p, c in errors.items()),
         f"- Points with at least one miss, over both settings: **{failed} of 90**",
         "", "## Method", "",
         "- Photocurrent `Iph` is forced from `SENSE` to ground and swept as a DC sweep,",
@@ -407,7 +435,7 @@ def record(record_id: str) -> str:
         "|---|---|---|---|---|",
         *ctl_rows, "",
         f"Control verdict: **{'holds' if ctl_ok else 'DOES NOT HOLD'}**.", "",
-        "## Transient cross-check (tt, 27 C, 5 V, 10 uA), local single unit", "",
+        f"## Transient cross-check (tt, 27 C, 5 V, 10 uA), single unit, {cross_where}", "",
         "A 10 ms up and 10 ms down triangle of 0 to 30 uA. Currents are the stimulus value",
         "at each crossing.", "",
         "| Timing capacitor | TRIG rise | TRIG fall | FLAG assert | FLAG release |",

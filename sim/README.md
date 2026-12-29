@@ -80,10 +80,15 @@ PDK needed). Under the hood the CLI is the generic harness:
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
   not a `tb.json` fragment; see *Replaying `tb_threshold`*.
-  **The 45-point grid has not been run: there is no grid report or record yet,
-  and row 2 is unmeasured** (the batch fleet refused the launches with
-  `batch_no_capacity`, issue #74). `corners/20261225-105021-ae8cb1a/` holds only
-  the control and the one-corner cross-check, which are not grid evidence.
+  Record [`20261229-004958-243a650`](tb_threshold/records/20261229-004958-243a650.md)
+  grades the deterministic 45-point grid (batch job `klt-sim-7742da0d9695`):
+  **fail**. Every point trips and releases, and rising-trip accuracy
+  (0.819 to 0.985 x `I_set`) and `V_R` are within limits. `M_global` is below its
+  0.92 floor at 36 (10 uA) and 19 (1 mA) of 45 points (worst 0.839), and
+  hysteresis is below 0.30 x `I_set` at 6 and 10 points, all at 125 C (worst
+  0.281). The design follow-up is issue #94. Row 2's fixed-corner mismatch and
+  joint-population runs are still open. `corners/20261225-105021-ae8cb1a/` holds
+  only an earlier control and cross-check, which are not grid evidence.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 Records `20261228-133613-631d066` (`tb_standby`) and `20261228-123012-631d066`

@@ -69,6 +69,19 @@ class Grid(unittest.TestCase):
         self.assertIsNone(margin)
         self.assertEqual(len(points), 1)
 
+    def test_simulation_errors_are_distinct_from_missing_crossings(self):
+        report = _report()
+        missing, broken = report["corners"][:2]
+        missing.update(status="error",
+                       diagnostics=[{"severity": "error", "code": "measurement"}])
+        broken.update(status="error",
+                      diagnostics=[{"severity": "error", "code": "timeout"}])
+        self.assertEqual(bench.simulation_errors(report),
+                         {bench.point_of(broken): ["timeout"]})
+        rows = bench.grade_grid(report)["u10"]
+        self.assertEqual([p for p, d in rows if "simulation error" in d["failures"]],
+                         [bench.point_of(broken)])
+
     def test_point_outside_the_grid_is_refused(self):
         report = _report()
         report["corners"].append(_corner(("tt", 85, 5.0)))
