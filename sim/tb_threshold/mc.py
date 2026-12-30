@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT))
 
 from sim.mc_model_check.generate import PDK_STAMP_SHA256  # noqa: E402
 from sim.tb_threshold import bench  # noqa: E402
+from sim.tb_threshold.bench import sha256  # noqa: E402
 
 DETERMINISTIC_RECORD = "20261229-092817-21146d8"
 DETECTOR = ROOT / "design" / "gf180_nuclear_event_detector.spice"
@@ -78,10 +79,6 @@ OPTIONS = {
     "summarise_coverage": True,
 }
 BATCH = {"job_timeout_s": 3600, "capacity_wait_s": 600}
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load_report(path: Path) -> dict:
