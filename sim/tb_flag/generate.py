@@ -112,7 +112,9 @@ def receiver(stop, onset=ONSET, initial_start="0"):
         "    let width = deasserted - asserted",
         "    meas tran vol min v(flag) from=$&asserted to=$&deasserted",
         "    let nextlow = vecmin(sample + sample_count*(outside or (sample le firstup) or (vil ge 0)))",
-        "    let released = vecmax((outside eq 0) and (sample ge firstup) and (sample lt nextlow) and (vih ge 0))",
+        # The sustained-release check starts from this same sample.
+        "    let firsthigh = vecmin(sample + sample_count*(outside or (sample lt firstup) or (vih lt 0)))",
+        "    let released = firsthigh lt nextlow",
         "  else",
         f"    meas tran vol min v(flag) from=$&asserted to={stop}",
         "  end",
@@ -146,13 +148,13 @@ def sustained_release():
 
     Follows ``receiver``, whose ``released`` says only that a high was reached.
     ``holdmargin`` is the minimum of v(flag) - 0.7 v(vdd), in volts, over every
-    sample from the first such high through the observation end; -1 when FLAG
-    never released.
+    sample from ``firsthigh`` (the receiver's own qualifying high, inclusive)
+    through the observation end; -1 when FLAG never released, in which case
+    ``released`` stays zero and ``firsthigh`` may be absent.
     """
     return [
         "let holdmargin = -1",
         "if released gt 0",
-        "  let firsthigh = vecmin(sample + sample_count*(outside or (sample le firstup) or (vih lt 0)))",
         "  let held = (outside eq 0) and (sample ge firsthigh)",
         "  let holdmargin = vecmin(vih*held + 1k*(1 - held))",
         "  let released = holdmargin ge 0",

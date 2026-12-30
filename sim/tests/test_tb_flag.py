@@ -210,6 +210,20 @@ class Receiver(unittest.TestCase):
                 self.assertAlmostEqual(m["holdmargin"], margin, places=3)
                 self.assertAlmostEqual(m["width"] * 1e3, 9.997, places=2)
 
+    def test_one_high_sample_then_low_is_not_a_release(self):
+        # FLAG is high for only about 5 us at 10 ms, one accepted sample, then
+        # stays at 0 V: the receiver's qualifying high must be graded too.
+        with self.subTest("stays low"):
+            m = self.measure("0 5 2.36u 5 2.38u 0 9.999999m 0 10m 5 10.004m 5 10.004001m 0",
+                             step="5u", stop="20m", sustained=True)
+            self.assertEqual(m["released"], 0)
+            self.assertAlmostEqual(m["holdmargin"], -3.5, places=3)
+        with self.subTest("dips after the first high and recovers"):
+            m = self.measure("0 5 2.36u 5 2.38u 0 9.999999m 0 10m 5 10.004m 5 10.004001m 3 "
+                             "15m 3 15.000001m 5", step="5u", stop="20m", sustained=True)
+            self.assertEqual(m["released"], 0)
+            self.assertAlmostEqual(m["holdmargin"], -0.5, places=3)
+
     def test_never_released_has_no_hold_margin(self):
         m = self.measure("0 5 3u 5 4u 0", sustained=True)
         self.assertEqual((m["released"], m["holdmargin"]), (0, -1))
