@@ -25,7 +25,7 @@ from sim.tb_immunity.supply import (
     primary_cases,
     worst_ripple,
 )
-from sim.tb_response.provenance import attributed_jobs, digest as sha, unit_passed
+from sim.tb_response.provenance import attributed_jobs, digest as sha, retained_origins, unit_passed
 
 
 def dump(path, value):
@@ -362,9 +362,8 @@ def archive(bundle, stages, witnesses, results, detector_sha):
             prefix = f"reports/{stage}"
             final_sha = provenance["report_sha256"]
             write_checked(z, work / "report.json", f"{prefix}/report.json", final_sha)
-            for digest in sorted({j["report_sha256"] for j in provenance["jobs"]} - {final_sha}):
-                name = f"origin-reports/{digest}.json"
-                write_checked(z, work / name, f"{prefix}/{name}", digest)
+            for digest, raw in retained_origins(work, provenance["jobs"], final_sha):
+                z.writestr(f"{prefix}/origin-reports/{digest}.json", raw)
             for c in cases:
                 uid = c.uid
                 result = results[uid]

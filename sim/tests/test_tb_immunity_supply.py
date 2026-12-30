@@ -237,6 +237,8 @@ class WorkerEvidence(unittest.TestCase):
         with patch.object(s.powerup.subprocess, "run") as klt:
             s.powerup.submit(self.work, resume=True)
             self.assertIn("--resume", klt.call_args.args[0])
+        saved = self.work / "origin-reports" / f"{run.sha(original_bytes)}.json"
+        saved.rename(saved.with_name("interrupted-submission.json"))
         run.dump(report, final)
         results, prov = run.read_stage(self.work, self.cases, self.pdk)
         self.assertEqual([r["verdict"] for r in results.values()], ["fail", "fail"])

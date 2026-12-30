@@ -25,6 +25,21 @@ def save_origin_report(work: Path):
             (origins / f"{digest(raw)}.json").write_bytes(raw)
 
 
+def retained_origins(work, jobs, final_sha):
+    """Yield the exact earlier reports used in collection, independent of scratch filenames."""
+    needed = {job["report_sha256"] for job in jobs} - {final_sha}
+    for path in sorted((work / "origin-reports").glob("*.json")):
+        if not needed:
+            break
+        raw = path.read_bytes()
+        sha = digest(raw)
+        if sha in needed:
+            needed.remove(sha)
+            yield sha, raw
+    if needed:
+        raise ValueError("originating worker reports changed since collection")
+
+
 def cached_ids(report):
     resume = report["environment"].get("resume") or {}
     ids = set(resume.get("resumed_ids", []))
