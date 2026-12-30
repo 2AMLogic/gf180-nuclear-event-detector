@@ -30,7 +30,7 @@ CUTS = (-1e-6, -100e-9, -20e-9, -5e-9, 0.0, 5e-9)
 FINE = (("f2", 2e-9, "1e-4"), ("f05", 0.5e-9, "1e-4"), ("g2", 2e-9, "1e-3"))
 # The row 4 grid's own settings (ngspice default reltol) at its two steps.
 GRID = (("g5u", "5u"), ("g1u", "1u"))
-BEFORE, AFTER = 3e-6, 20e-6  # resolved window around the crossover
+BEFORE, AFTER = 0.5e-6, 6e-6  # resolved window around the crossover
 OFFSETS = (-1e-6, -200e-9, -50e-9, -10e-9, -2e-9, 0, 0.5e-9, 1e-9, 2e-9, 5e-9, 20e-9,
            50e-9, 100e-9, 150e-9, 200e-9, 300e-9, 500e-9, 1e-6, 5e-6)
 SIGNALS = (("rcmp", "v(xdut.rcmp)"), ("q", "v(xdut.q)"), ("qb", "v(xdut.qb)"),
