@@ -31,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sim.mc_model_check.generate import PDK_STAMP_SHA256, pdk_stamp  # noqa: E402
+from sim.mc_model_check.generate import PDK_STAMP_SHA256  # noqa: E402
 from sim.tb_threshold import bench  # noqa: E402
 
 DETERMINISTIC_RECORD = "20261229-092817-21146d8"
@@ -271,7 +271,6 @@ GLOBALS = ("vth0_n", "vth0_p", "rsh_ppolyf", "rsh_pplus")
 #: ``klt yield`` confidence: a two-sided 90 % Clopper-Pearson interval whose
 #: lower endpoint is the one-sided 95 % bound record 0002 cites for 300 passes.
 YIELD_CONFIDENCE = "0.90"
-KLT_YIELD = ["klt", "yield"]
 #: A missed factor allocation is recorded separately from the trip verdict (decision 0002).
 TRIP_CHECKS = ("up.start", "rise", "hyst")
 #: ``klt yield`` must report an estimate for each of these on every population.
@@ -575,10 +574,6 @@ def _fmt(x, digits=4):
 def _cond(run: dict) -> str:
     where = f"{run['temperature_c']:g} C / {run['supply_v']:.1f} V"
     return f"{run['corner']} {where}" if run.get("corner") else where
-
-
-def _stat_line(s: dict) -> str:
-    return f"mean {s['mean']:.4f}, sigma {s['sigma']:.4f}, min {s['min']:.4f}, max {s['max']:.4f}"
 
 
 def mlocal_document(rows: list[dict], values: dict, source: str, path: Path) -> Path:
