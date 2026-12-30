@@ -495,9 +495,8 @@ resistance squares in the bench copy.
 
 The smallest trial residual is 0.431 µs, above the 0.2 µs allocation.
 The tail and input pair changes also move the `CSET` pin capacitance.
-These trials cover timing at the nominal point. Standby current, comparator
-mismatch and timing at other corners remain open for any redesign. The limiting
-observation is the timer comparator's delay on a 0.1 V/µs ramp. Still open:
+These pre-trim trials cover the nominal 0.1 V/µs ramp. They left two
+questions for the trimmed-detector study below.
 
 - Which internal node of the comparator sets the delay. The trials show it
   responds to tail current, input capacitance and second-stage size, but the
@@ -507,8 +506,36 @@ observation is the timer comparator's delay on a 0.1 V/µs ramp. Still open:
   +19.25 points on the trimmed pair) inside the rows 7 and 8 current budgets and the `CSET`
   capacitance budget.
 
-Both questions are tracked by #114. Replay at `d10145c` with
-`python3 -m sim.tb_flag.residual_probe`.
+Replay the pre-trim study at `d10145c` with `python3 -m sim.tb_flag.residual_probe`.
+
+### Timer comparator stage delays on the trimmed detector (#114)
+
+On detector `17ba477f…e5dacc`, time the first falling 1.0 V crossing at
+`OT1`, the gate of the second-stage pull-down. At the rising `CSET = VREF`
+crossing, `OT1` is still 2.818 V at tt and 2.947 V at ss. When it reaches
+1.0 V, `RCMP` is only 3.1 and 4.6 mV respectively. This boundary measures
+the gate slew before appreciable output rise. The comparator endpoint is
+the first rising `RCMP = 0.2 × VDD` crossing after TEST.
+
+| 10 pF, maximum step 200 ps | CSET crossing to OT1 (µs) | OT1 to RCMP (µs) | End to end (µs) | Receiver residual (µs) |
+|---|---:|---:|---:|---:|
+| [tt / 27 °C / 5 V](tb_flag/records/20261230-013311-0d50a80-tt-stages.json) | 1.24743 | 0.13288 | 1.38031 | +1.41011 |
+| [ss / 125 °C / 5.5 V](tb_flag/records/20261230-013312-0d50a80-ss-stages.json) | 1.69577 | 0.18372 | 1.87949 | +1.92720 |
+
+The first interval accounts for about 90% of the comparator delay at both
+points. The two intervals sum to the end-to-end delay within 0.2 ns at each
+point. Changing the maximum step from 10 ns to 1 ns and then 200 ps changes
+either interval by at most 0.13 ns. The 10 pF residual allocation is ±0.2 µs.
+
+Replay from `0d50a80` with `python3 -m sim.tb_flag.residual_probe --stage-point tt`
+and `--stage-point ss`. Both records identify the frozen fixture and detector,
+loads, simulator and PDK. The crossing measurements are retained in the
+[tt log](tb_flag/corners/20261230-013311-0d50a80-tt-stages/design.log.gz) and
+[ss log](tb_flag/corners/20261230-013312-0d50a80-ss-stages/design.log.gz).
+
+The [timer sizing study](studies/timer_comparator/README.md) compares four
+bench-only changes on this detector, including the tradeoff between receiver
+width and an unintended FLAG assertion during power-up.
 
 ### Run commands
 

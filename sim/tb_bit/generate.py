@@ -45,7 +45,7 @@ PULSE_FIELDS = (
 )
 
 
-def fragment(stage, original):
+def fragment(stage, original, *, pin_pf=flag.CSET_PIN):
     tap = "XMTSW SENSE TEST CMT GND "
     if original.count(tap) != 1:
         raise ValueError("expected a single XMTSW from SENSE to CMT")
@@ -89,7 +89,7 @@ rpu pu flag 10k
 cfload flag 0 {10 - flag.FLAG_PIN:g}p
 ccpad cset 0 {flag.CSET_PAD:g}p
 ccfix cset 0 {flag.CSET_FIXTURE:g}p
-cext cset 0 {flag.external_pf(10):g}p
+cext cset 0 {flag.external_pf(10, pin_pf):g}p
 rhold vdd xdut.q 1
 rholdb xdut.qb 0 1
 .ic v(xdut.q)=0 v(xdut.qb)={{vdd_val}}
@@ -202,7 +202,7 @@ def pulse_measurements(on, off, end, start):
     ]
 
 
-def manifest(stage, spreads=None, accuracies=None):
+def manifest(stage, spreads=None, accuracies=None, *, pin_pf=flag.CSET_PIN):
     analyses = [
         "save v(vdd) v(flag) v(pin_f) i(vpf) v(test) v(xdut.q) v(xdut.qb)",
         "save v(xdut.trig) i(v.xdut.vdel) i(v.xdut.vraw)",
@@ -234,7 +234,7 @@ def manifest(stage, spreads=None, accuracies=None):
             if stage == "characterize":
                 stop = 120e-6
             analyses += [
-                f"alter cext={flag.external_pf(total):.12g}p",
+                f"alter cext={flag.external_pf(total, pin_pf):.12g}p",
                 f"tran {step} {stop:g} 0 {step}",
                 f"if time[length(time)-1] lt {stop * (1 - 1e-9):.12g}",
                 "  echo INCOMPLETE_TRANSIENT",
