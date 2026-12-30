@@ -846,7 +846,7 @@ def _write_frozen(path: Path, data: bytes) -> None:
     """Exclusively create ``path`` with ``data``, verify it, make it read-only."""
     with open(path, "xb") as fh:
         fh.write(data)
-    if hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(data).digest():
+    if path.read_bytes() != data:
         raise OSError(f"{path}: frozen copy does not match the captured bytes")
     try:  # best effort; not every platform/filesystem honours it
         os.chmod(path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
