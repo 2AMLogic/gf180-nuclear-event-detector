@@ -79,9 +79,10 @@ PDK needed). Under the hood the CLI is the generic harness:
 - [`tb_immunity/`](tb_immunity/README.md) grades the three supply disturbances
   in row 6. Power-up record `20261229-034830-8d8bdad` **fails** at 173 of 180
   points (168 at both step limits). The step and sine-ripple fixtures start
-  with the rail settled and TEST at 0 V. Record
-  [`20261230-055422-dff3c44`](tb_immunity/records/20261230-055422-dff3c44.md),
-  on the trimmed detector, **passes** all 180 steps and 450 ripple points.
+  with the rail settled and TEST at 0 V. The trimmed detector's archive
+  reports 180 passing steps and 450 passing ripple points. **Grid verification
+  is incomplete** because the archive lacks per-unit fleet provenance.
+  [Evidence correction](tb_immunity/records/20261230-062222-d7255c4-worker-provenance.md)
 - `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),

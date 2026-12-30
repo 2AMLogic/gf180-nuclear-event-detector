@@ -48,7 +48,8 @@ The first request has 630 graded decks and 10 larger-ripple controls at tt,
 27 °C, 5 V and 10 µA (0.5 and 1 V peak at every tested frequency, up to the
 6 V device rating). Each submission uses `klt sim --backend batch
 --wait-for-capacity 600`. An interrupted submission can use `submit --resume`
-on the same directory.
+on the same directory. Before KLT replaces the report, the submit command
+saves it in `origin-reports/`. Keep that directory with the collected output.
 
 The second request uses the first results to select:
 
@@ -65,11 +66,19 @@ The second request uses the first results to select:
   worst frequency. The record reports sampled pass/fail brackets and compares
   their products with the 0006 cap scaled by the quiet DSENSE capacitance.
 
-`record` checks the worker PDK, engine, deck and detector hashes. It appends
-one Markdown record and a `corners/` bundle with per-case measurements, fleet
-job identities, frozen decks, logs and full traces for the limiting repeat
-and controls. Status 3 means a measured electrical failure and 4 means an
-incomplete or inconsistent measurement. Inspect the record for each result.
+`record` checks the executing worker's PDK and engine for each graded unit.
+The staged deck must match the generated fixture and the worker deck hash,
+and the worker's included detector must match the checkout. A disk-resumed
+unit needs a source report matching its deck and waveform hashes. A unit with unknown origin grades as an error. The checker reads each
+waveform once and compares those bytes with the hash in the fleet report and
+any completion receipt for that unit and deck.
+
+The appended Markdown record links to a `corners/` bundle. In `results.json`,
+each stage lists the source report digest and the unit IDs for each job.
+`evidence.zip` retains the final and contributing reports under
+`reports/primary/` and `reports/checks/`, alongside the decks, simulator
+logs, available receipts and selected full traces. Exit 3 means an electrical
+failure. Exit 4 means the recorded measurement was incomplete or inconsistent.
 
 For a single-PVT fixture check with the pinned PDK and a local ngspice, run
 `python3 -m sim.tb_immunity.supply_run nominal --work sim/tb_immunity/_build/supply-nominal`.
@@ -77,23 +86,28 @@ Its `summary.md`, deck-list reports and waveforms stay in scratch.
 
 ### Recorded supply-step and ripple result
 
-**Both cases of row 6 pass in schematic simulation.** Record
-[`20261230-055422-dff3c44`](records/20261230-055422-dff3c44.md), detector
-SHA-256 `17ba477f…e5dacc`.
+**Verification of the 45-corner grid is incomplete.** The archive lists nine
+primary jobs and one checks job. It lacks the worker reports that connect
+those jobs to the 662 cases. All 662 decks match the requested stimuli and
+all five retained waveforms reproduce their measurements. The original
+reports or a new fleet acquisition are needed to verify the full grid.
+[Worker provenance correction](records/20261230-062222-d7255c4-worker-provenance.md)
 
-- 180 of 180 step points and 450 of 450 ripple points pass, with no errors.
-- Lowest FLAG/VDD is 0.921 for a step (up, 10 µA, ff / 125 °C / 4.5 V) and
-  0.948 for ripple (10 MHz, 10 µA, ff / 125 °C / 4.5 V). The half-step repeat
-  of the ripple point reproduces it.
-- A pulse above the measured trip raises the flag during ripple at both
-  settings.
-- **Larger ripple does raise a false flag**, at tt / 27 °C / 5 V and 10 µA.
-  At 10 kHz, 0.5 V peak passes and 0.6 V peak fails. At 1 V peak, 3.7 kHz
-  passes and 4.6 kHz fails, while 100 kHz and above pass again. The junction
-  displacement current there is about 0.003 of the threshold current or less,
-  so the `f × V` cap of decision 0006 does not describe this failure. The
-  cause has not been investigated, and the amplitude margin has not been
-  measured at other PVT points or frequencies.
+The original record reports 180 of 180 steps and 450 of 450 ripple points
+passing on detector `17ba477f…e5dacc`. Its lowest FLAG/VDD was 0.921 for a
+step (up, 10 µA, ff / 125 °C / 4.5 V) and 0.948 for ripple (10 MHz at the
+same point). Both programming endpoints detected a pulse during ripple.
+[Original measurements](records/20261230-055422-dff3c44.md)
+
+At tt / 27 °C / 5 V and 10 µA, the archived 10 kHz, 1 V-peak control trace
+shows a false flag. The original diagnostic sweeps placed the 10 kHz
+amplitude threshold between 0.5 and 0.6 V peak and the 1 V-peak frequency
+threshold between 3.7 and 4.6 kHz, with passes again at 100 kHz and above.
+Those sweep bounds share the grid's provenance limitation. In the retained
+failing trace the peak junction displacement current is 0.00519 of the
+programmed threshold. The original record discusses this observation
+in relation to decision 0006's `f × V` cap. The cause and amplitude margin
+at other PVT points remain open.
 
 ## Power-up
 

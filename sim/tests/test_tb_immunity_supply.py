@@ -290,3 +290,32 @@ class WorkerEvidence(unittest.TestCase):
         run.dump(directory / "unit.json", receipt)
         row["output_sha256"] = {"wave.txt": run.sha(self.quiet)}
         self.assertEqual(grade(), "error")
+
+
+class ArchivedSupplyGrid(unittest.TestCase):
+    def test_original_record_decks_and_retained_waveforms(self):
+        bundle = s.powerup.HERE / "corners" / "20261230-055422-dff3c44"
+        record = json.loads((bundle / "results.json").read_bytes())
+        results = record["results"]
+        primary = CASES + s.large_ripple_controls(CASES)
+        cases = {c.uid: c for c in primary + s.checks(primary, results)}
+        self.assertEqual(cases.keys(), results.keys())
+        config = json.loads((s.powerup.REPO / "sim/pdk.json").read_bytes())
+        pdk = SimpleNamespace(variant=config["default_variant"], model_lib_rel=config["model_lib"],
+                              design_include_rel=config["design_include"])
+        with ZipFile(bundle / "evidence.zip") as archive:
+            self.assertEqual(run.sha(archive.read("detector.spice")), record["detector_sha256"])
+            for uid, case in cases.items():
+                deck = archive.read(f"{uid}/{uid}.spice")
+                self.assertEqual(run.sha(deck), results[uid]["deck_sha256"], uid)
+                self.assertEqual(deck, s.deck(case, pdk).encode(), uid)
+            waves = [n for n in archive.namelist() if n.endswith("/wave.txt")]
+            self.assertEqual(len(waves), 5)
+            for name in waves:
+                uid = name.split("/")[0]
+                wave = archive.read(name)
+                self.assertEqual(run.sha(wave), results[uid]["wave_sha256"], uid)
+                log = "\n".join(archive.read(f"{uid}/{stream}.log").decode() for stream in ("stdout", "stderr"))
+                replay = s.evaluate(cases[uid], "pass", log, wave)
+                measurements = {k: v for k, v in results[uid].items() if k not in ("deck_sha256", "wave_sha256")}
+                self.assertEqual(replay, measurements, uid)
