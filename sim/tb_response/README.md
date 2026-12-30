@@ -15,9 +15,10 @@ Use a new work directory for each preparation. Submit from a host holding
 `batch-runner-submit` and the fleet provisioner. Submission passes
 `--wait-for-capacity 600`. Collection verifies the worker PDK, engine, unit
 coverage, deck and waveform digests before publishing an append-only directory
-under `records/`. It holds the per-case measurements in `result.json`, the klt
-report, the raw waveform of the slowest valid capture and one primary waveform
-per capture-failure reason. The waveform columns are time (s), photocurrent (A),
+under `records/`. Each `toolchain.jobs` entry lists the unit IDs, the worker's
+PDK stamp and the SHA-256 of its KLT report. The record includes the reports,
+per-case measurements, the raw waveform of the slowest valid capture and one
+primary waveform per capture-failure reason. The waveform columns are time (s), photocurrent (A),
 SENSE, PG, TRIG, Q and FLAG (V).
 
 To exercise the same decks and checker at tt, 27 °C and 5 V:
@@ -30,14 +31,22 @@ This writes `nominal.json` in the work directory. Both record commands return
 0 for a pass, 3 for a completed electrical failure or inconclusive result,
 and 1 for a simulation, provenance or input error.
 
-## 45-corner result
+## 45-corner record
 
-[Record `20261230-035820-ec38a59`](records/20261230-035820-ec38a59/result.json)
-**fails row 3**. It ran detector `3e4c34f2…bbde4` against threshold record
-`20261229-092817-21146d8`. Of 360 qualifying pulses, 72 were on time
-(7.67–12.26 ns), 288 were not captured and none were late. All 360 half-step
-repeats agreed, both below-trip controls stayed quiet and the 201 ns fixture
-graded late. Neither current setting passes.
+**Worker provenance is incomplete.** The archived report binds 66 of 722 units
+to job `klt-sim-add9d9217578` and the pinned PDK. Among its 33 qualifying
+pulses, 25 never asserted FLAG and eight exceeded the width limit. Each had a
+matching half-step verdict. The other 656 units were resumed from disk. Their
+originating job reports or a fleet rerun are needed to verify the full grid.
+[Worker provenance correction](records/20261230-043842-36e98b4-worker-provenance.json)
+
+The original archive records the following measurements for detector
+`3e4c34f2…bbde4` and threshold record `20261229-092817-21146d8`. Its
+full-grid counts and timing observations below include the 656 unverified
+units. It reports 72 of 360 qualifying pulses on time (7.67–12.26 ns), 288
+uncaptured, zero late, agreement across all half-step repeats, two quiet
+controls and a late verdict for the 201 ns fixture.
+[Original result](records/20261230-035820-ec38a59/result.json)
 
 | Setting | Rise | Decay | On time | Never asserted | Invalid width |
 |---|---|---|---|---|---|
@@ -45,8 +54,8 @@ graded late. Neither current setting passes.
 | 1 mA | 0.1, 1 ns | 5 ns | 0 / 90 | 90 | 0 |
 | 1 mA | 0.1, 1 ns | 1 µs | 72 / 90 | 0 | 18 |
 
-- No uncaptured pulse brought TRIG to half supply. The signal stopped at or
-  before PG in all 270 of them.
+- In the 270 cases where FLAG never asserted, the signal stopped at or before
+  PG and TRIG stayed below half supply.
 - The 18 invalid pulses are the nine `ss` points at both rise times. FLAG
   asserted, but stayed low for 13.7–14.3 µs against the 13 µs limit.
 - At the slowest valid capture (`sf`, 125 °C, 4.5 V, 1 mA, 0.1 ns rise, 1 µs
@@ -59,9 +68,32 @@ default record there. The trim changed the two timing resistors. Its effect on
 these verdicts has not been measured. To rerun, record a threshold grid on the
 new netlist and pass its ID with `--threshold-record`.
 
-A shard refused for fleet capacity can be resubmitted from the work directory
-with `klt sim request.json --backend batch --format json --report-out
-report.json -o out --wait-for-capacity 600 --resume`.
+### Recovering or rerunning the pre-trim grid
+
+For the historical run, extract its detector and pass `--detector "$detector"`
+to each bench command. The default checks the detector in `design/`.
+
+```sh
+detector=$(mktemp)
+git show ec38a5967fb34f61cb8395b3a82cf7586b829822:design/gf180_nuclear_event_detector.spice > "$detector"
+```
+
+If the original work directory survives, place the earlier KLT batch reports
+there under `origin-reports/*.json` and run
+`python3 -m sim.tb_response.bench record --work "$work" --detector "$detector"`.
+A completed shard in a partial report can establish the origin of its units.
+For each disk-resumed unit, collection matches its ID, deck and waveform hashes
+to the originating job's executed PDK stamp.
+
+To rerun missing units, prepare a fresh work directory on the submit host.
+Copy only verified `out/<unit-id>/` completions from the original run into
+the new `out/`, and their KLT reports into `origin-reports/`. For this
+archive, the correction lists the 66 verified unit IDs and their source report
+is `klt.report.json.gz` (decompress it to a `.json` file). Run
+`python3 -m sim.tb_response.bench resume --work "$work" --detector "$detector"`,
+then `record` with the same arguments. With no retained outputs, use `submit`
+to run the full grid. After a capacity refusal, `resume` saves the preceding
+report before asking KLT to retry.
 
 ## Nominal measurement
 
@@ -80,8 +112,9 @@ stayed below half supply.
 
 The manifest specifies 5.0 V nominal and 10% tolerance. At each of the 45
 PVT points, both 100 kΩ and 1 kΩ settings use the fine DC rising trip from
-the selected threshold record. Preparation and collection check the recorded
-detector SHA-256 and snapshot. For a changed detector, run the threshold bench
+the selected threshold record. Preparation and collection check the detector
+SHA-256 against the note, snapshot and detector entry in the threshold grid's
+netlist closure. For a changed detector, run the threshold bench
 first and pass the new ID with `--threshold-record` to all three commands.
 
 The photocurrent source from SENSE to ground uses simultaneous EXP rise and
@@ -101,7 +134,8 @@ fixture (8.303 pF lumped external capacitance, 1.697 pF estimated on chip).
 The response clock starts at the rising photocurrent crossing and stops at
 the first falling FLAG crossing of 0.3 VDD. A valid output starts above
 0.7 VDD, reaches ≤1 V, has a contiguous width of 7–13 µs between its two
-0.3 VDD crossings, and recovers to 0.7 VDD. The result records valid
+0.3 VDD crossings, and reaches at least 0.7 VDD before the next low
+excursion. The result records valid
 captures as on time at ≤200 ns or late above 200 ns. A missing assertion or
 an invalid pulse is a capture failure with its reason. A synthetic valid pulse
 arriving at 201 ns exercises the same late checker on every run.

@@ -103,8 +103,10 @@ PDK needed). Under the hood the CLI is the generic harness:
   statistical result; the latest statistical record's status is `error`.
 - [`tb_response/`](tb_response/README.md) measures row 3 pulse capture and delay using
   the rising trip recorded for each setting and corner on the same detector.
-  The [45-corner record](tb_response/records/20261230-035820-ec38a59/result.json)
-  **fails**: 72 of 360 pulses on time, 288 not captured. It predates the #105 trim.
+  The pre-trim archive verifies the worker PDK for 33 qualifying pulses and
+  their 33 half-step repeats. All 33 missed capture or exceeded the width
+  limit. Worker evidence for the other 656 units is pending.
+  [45-corner provenance correction](tb_response/records/20261230-043842-36e98b4-worker-provenance.json)
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
   commands are under *Replaying `tb_flag`* below.
