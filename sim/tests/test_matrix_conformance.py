@@ -185,11 +185,13 @@ class MatrixConformanceTests(unittest.TestCase):
 
     def test_cli_subset_gate_prints_the_gaps_and_needs_a_reason(self) -> None:
         points = self._without(self._tuple("ss", 27.0, 3.63))
+        subset = report.matrix_conformance(self.tb, points)
+        full = report.matrix_conformance(self.tb, self.full)
         err = io.StringIO()
         with redirect_stderr(err):
-            refused = cli._subset_reason_ok(self.tb, points, "")
-            justified = cli._subset_reason_ok(self.tb, points, "  bring-up  ")
-            complete = cli._subset_reason_ok(self.tb, self.full, "")
+            refused = cli._subset_reason_ok(subset, "")
+            justified = cli._subset_reason_ok(subset, "  bring-up  ")
+            complete = cli._subset_reason_ok(full, "")
         self.assertEqual((refused, justified, complete), (False, True, True))
         self.assertEqual(err.getvalue(), REFUSED_WITHOUT_REASON)
 

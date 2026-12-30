@@ -185,11 +185,11 @@ def _freeze_inputs(tb, destination: Path) -> bool:
     return True
 
 
-def _subset_reason_ok(tb, points, reason: str) -> bool:
+def _subset_reason_ok(matrix: dict, reason: str) -> bool:
     """May this *recorded* run proceed, given its matrix coverage?
 
-    A run covering the full mandated PVT matrix (report.matrix_conformance)
-    needs no justification. A subset is only recorded with a nonblank
+    ``matrix`` is the report.matrix_conformance result for the selected
+    points. A run covering the full mandated PVT matrix needs no justification. A subset is only recorded with a nonblank
     ``--subset-reason``; otherwise print the gaps and return False. Called
     after point selection and before any workspace is allocated, bundle
     reserved, or simulator worker launched. The reason documents an
@@ -197,7 +197,6 @@ def _subset_reason_ok(tb, points, reason: str) -> bool:
     PVT matrix" with its gaps; it is not upgraded to full-matrix evidence.
     Disposable runs (--no-write / --sabotage) never reach this check.
     """
-    matrix = matrix_conformance(tb, points)
     if matrix["full"] or reason.strip():
         return True
     print("error: this run is a subset of the mandated PVT matrix ("
@@ -384,8 +383,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     except DuplicateArtifactError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if not args.no_write and not _subset_reason_ok(tb, points, getattr(args, "subset_reason", "")):
-        return 2
+    # A recorded run judges its requested coverage once: admission reads this
+    # matrix and the saved record carries the same one.
+    matrix = None
+    if not args.no_write:
+        matrix = matrix_conformance(tb, points)
+        if not _subset_reason_ok(matrix, getattr(args, "subset_reason", "")):
+            return 2
     args.supersedes = (args.supersedes or "").strip()
     if not args.no_write and not _supersedes_ok(tb, args.supersedes):
         return 2
@@ -428,7 +432,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             return 1
         rc = _simulate_and_record(
             args, tb, pdk, points, workdir, bundle, started, git, ngspice, tc_summary,
-            record_id=record_id,
+            record_id=record_id, matrix=matrix,
         )
     except BaseException as exc:
         # Interrupted or crashed: keep the diagnostics, say plainly that this
@@ -442,11 +446,14 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def _simulate_and_record(
-    args, tb, pdk, points, workdir, log_dir, started, git, ngspice, tc_summary, record_id
+    args, tb, pdk, points, workdir, log_dir, started, git, ngspice, tc_summary, record_id,
+    matrix: dict | None = None,
 ) -> int | None:
     """Run the grid and, for a recorded run (``record_id`` set), write its
     snapshot and record. Returns the exit code, or ``None`` if a reserved
-    record could not be written."""
+    record could not be written. ``matrix`` is the preflight's
+    matrix_conformance result for these ``tb`` and ``points``, stored in the
+    record as is."""
     results, fleet = _execute(args, tb, pdk, points, workdir, log_dir=log_dir)
     if isinstance(fleet, FleetSubmission):
         return 0
@@ -488,7 +495,7 @@ def _simulate_and_record(
         started.isoformat(), wall_seconds, claim=args.claim or tb.claim,
         supersedes=args.supersedes or "", subset_reason=getattr(args, "subset_reason", ""),
         git=git, toolchain=tc_summary, evidence_dir=log_dir,
-        analysis=analysis,
+        analysis=analysis, matrix=matrix,
     )
     if fleet is not None:
         record["environment"]["fleet"] = dict(fleet.provenance)

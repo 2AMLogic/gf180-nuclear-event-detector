@@ -25,6 +25,7 @@ written into a throwaway experiment directory.
 import argparse
 import datetime as _dt
 import io
+import shutil
 import sys
 import tempfile
 import unittest
@@ -41,6 +42,8 @@ from sim.harness.corners import CORNERS, build_grid, supply_points  # noqa: E402
 from sim.harness.pdk import Pdk  # noqa: E402
 from sim.harness.runner import PointResult  # noqa: E402
 from sim.harness.testbench import Testbench  # noqa: E402
+
+SIM = REPO_ROOT / "sim"
 
 MODEL_LIB_REL = "libs.tech/ngspice/sm141064.ngspice"
 
@@ -212,6 +215,56 @@ class SingleEvaluationTests(unittest.TestCase):
                 self.tmp, RECORD_ID, "2099-01-01T00:00:00+00:00", 1.0,
                 git=self.git, allow_unswept_axes=True, analysis=analysis,
             )
+
+
+class PreflightMatrixTests(unittest.TestCase):
+    """``cli.main`` judges requested matrix coverage once (issue #122)."""
+
+    def _main(self, *argv: str):
+        """Returns (exit code, matrix results, record or None, grid launches)."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        exp = Path(tmp.name) / "bench"
+        shutil.copytree(SIM / "smoke-5v" / "testbench", exp / "testbench")
+        computed: list[dict] = []
+        real = report.matrix_conformance
+
+        def conformance(tb, points):
+            computed.append(real(tb, points))
+            return computed[-1]
+
+        def run_grid(tb, pdk, points, workdir, **kwargs):
+            return [PointResult(point=p, status="ok") for p in points]
+
+        written = mock.Mock(wraps=cli.write_record)
+        with mock.patch.object(report, "matrix_conformance", conformance), \
+                mock.patch.object(cli, "matrix_conformance", conformance), \
+                mock.patch.object(cli, "_resolve_pdk", return_value=_stub_pdk(exp)), \
+                mock.patch.object(cli, "_toolchain_preflight",
+                                  return_value=("ngspice-stub", {})), \
+                mock.patch.object(cli, "write_record", written), \
+                mock.patch.object(cli, "run_grid", side_effect=run_grid) as grid, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            rc = cli.main(["run", str(exp), *argv])
+        record = written.call_args[0][0] if written.call_count else None
+        return rc, computed, record, grid.call_count
+
+    def test_recorded_run_saves_the_preflight_matrix(self) -> None:
+        for argv, full in (((), True),
+                           (("--corners", "tt,ff", "--subset-reason", "bring-up"), False)):
+            with self.subTest(full=full):
+                _, computed, record, launches = self._main(*argv)
+                self.assertEqual((len(computed), launches), (1, 1))
+                self.assertIs(record["matrix"], computed[0])
+                self.assertEqual(record["matrix"]["full"], full)
+
+    def test_refused_subset_launches_nothing(self) -> None:
+        rc, computed, record, launches = self._main("--corners", "tt,ff")
+        self.assertEqual((rc, len(computed), record, launches), (2, 1, None, 0))
+
+    def test_no_write_never_judges_the_matrix(self) -> None:
+        _, computed, record, launches = self._main("--corners", "tt,ff", "--no-write")
+        self.assertEqual((computed, record, launches), ([], None, 1))
 
 
 if __name__ == "__main__":
