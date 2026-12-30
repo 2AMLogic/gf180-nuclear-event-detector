@@ -39,7 +39,7 @@ ALLOCATIONS = {"resistive": 24, "capacitive": 4, "residual": 2}
 # The poly rt2 element is oriented from its interior towards RINT.
 RINT_CURRENT = "-@r.xdut.xrpint.rt2[i]"
 RINT_MOHM = f"v(xdut.rint)/({RINT_CURRENT})/1e6"
-PULSE_MEASURES = ("initial", "qbefore", "qbbefore", "triggered", "asserted", "vol", "released", "wratio",
+PULSE_MEASURES = ("initial", "qbefore", "qbbefore", "triggered", "asserted", "vol", "released", "holdmargin", "wratio",
             "lasttime", "width", "cratio", *ALLOCATIONS)
 
 
@@ -141,6 +141,25 @@ def trigger_check(onset=ONSET, test_end=TEST_END, initial_start="0"):
     ]
 
 
+def sustained_release():
+    """Require FLAG to stay at V_IH from its first qualifying release to the end.
+
+    Follows ``receiver``, whose ``released`` says only that a high was reached.
+    ``holdmargin`` is the minimum of v(flag) - 0.7 v(vdd), in volts, over every
+    sample from the first such high through the observation end; -1 when FLAG
+    never released.
+    """
+    return [
+        "let holdmargin = -1",
+        "if released gt 0",
+        "  let firsthigh = vecmin(sample + sample_count*(outside or (sample le firstup) or (vih lt 0)))",
+        "  let held = (outside eq 0) and (sample ge firsthigh)",
+        "  let holdmargin = vecmin(vih*held + 1k*(1 - held))",
+        "  let released = holdmargin ge 0",
+        "end",
+    ]
+
+
 def analyses(runs=RUNS):
     lines = [
         "op",
@@ -179,6 +198,7 @@ def analyses(runs=RUNS):
             "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
             f"tran {step} {stop:g} 0 {step}",
             *receiver(stop),
+            *sustained_release(),
             "let qratio = v(xdut.q)/v(vdd)",
             "let qbratio = v(xdut.qb)/v(vdd)",
             f"meas tran qbefore max qratio from=0 to={ONSET}",

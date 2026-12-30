@@ -35,6 +35,7 @@ OFFSETS = (-1e-6, -200e-9, -50e-9, -10e-9, -2e-9, 0, 0.5e-9, 1e-9, 2e-9, 5e-9, 2
            50e-9, 100e-9, 150e-9, 200e-9, 300e-9, 500e-9, 1e-6, 5e-6)
 SIGNALS = (("rcmp", "v(xdut.rcmp)"), ("q", "v(xdut.q)"), ("qb", "v(xdut.qb)"),
            ("cset", "v(pin_c)"), ("flag", "v(flag)"))
+POST_MIN_NS = 1000  # shortest post-drive interval that is graded
 STABILITY = 0.2  # allowed relative change between the 2 ns and 0.5 ns runs
 
 
@@ -51,15 +52,90 @@ def fragment(detector=None):
     ]) + "\n"
 
 
+def index_vectors():
+    """``sample``/``count`` of the current transient, for first-index searches."""
+    return ["let count = length(time)", "let sample = vector(count)"]
+
+
 def dump(tag, anchor):
-    """Print the five signals at fixed offsets from ``anchor`` into the log."""
+    """Print the five signals at fixed offsets from ``anchor`` into the log.
+
+    Interpolated on the accepted time vector (``meas ... at=`` rounds the
+    instant to 7 digits). Each line keeps the instant and the two accepted
+    timestamps it was interpolated between. Needs ``index_vectors``.
+    """
     lines = []
-    for index, offset in enumerate(OFFSETS):
-        lines.append(f"let tp = {anchor} + ({offset:.10g})")
-        lines.append(f"echo WAVE {tag} offset_s={offset:g}")
+    for offset in OFFSETS:
+        head = f"WAVE {tag} offset_s={offset:g}"
+        lines += [
+            f"let tp = {anchor} + ({offset:.10g})",
+            "let hi = vecmin(sample + count*(time lt tp))",
+            "if (hi gt 0) and (hi lt count)",
+            "  let lo = hi - 1",
+            "  let t_lo = time[lo]",
+            "  let t_hi = time[hi]",
+            "  let frac = (tp - t_lo)/(t_hi - t_lo)",
+        ]
         for name, expr in SIGNALS:
-            lines.append(f"meas tran w_{name}_{index} find {expr} at=$&tp")
+            lines.append(f"  let w_{name} = {expr}[lo] + frac*({expr}[hi] - {expr}[lo])")
+        values = " ".join(f"{name}=$&w_{name}" for name, _ in SIGNALS)
+        lines += [f"  echo {head} t_s=$&tp lo_s=$&t_lo hi_s=$&t_hi {values}",
+                  "else", f"  echo {head} outside the simulated window", "end"]
     return lines
+
+
+def reset_measure(tag):
+    """Drive, settle and post-drive levels of the current transient.
+
+    Every index is tested before it is used. A missing crossover, end of drive
+    or settled state leaves a value that fails its check: ngspice clamps an
+    out-of-range index to the last sample and carries on.
+    """
+    return [
+        "let d = v(xdut.qb) - v(xdut.q)",
+        *index_vectors(),
+        # First sample at or past Q = QB after 1 ms; interpolated, not `meas`.
+        "let ix = vecmin(sample + count*((time lt 1m) or (d lt 0)))",
+        "let tx = -1",
+        "let vx = -1",
+        "let ioff = count",
+        "let iset = count",
+        "if (ix gt 0) and (ix lt count)",
+        "  let before = ix - 1",
+        "  if d[before] lt 0",
+        "    let tx = time[before] - d[before]*(time[ix] - time[before])/(d[ix] - d[before])",
+        "    let vx = v(xdut.rcmp)[ix]/v(vdd)[ix]",
+        # Drive ends when RCMP falls below half its level at the crossover.
+        "    let ioff = vecmin(sample + count*((time le tx) or (v(xdut.rcmp) gt 0.5*v(xdut.rcmp)[ix])))",
+        "    let iset = vecmin(sample + count*((time lt tx) or (v(xdut.q) gt 0.1*v(vdd))"
+        " or (v(xdut.qb) lt 0.9*v(vdd))))",
+        "  end",
+        "end",
+        "let drive_ns = -1",
+        "let settle_ns = -1",
+        "let post_ns = 0",
+        "let q_after = 1",
+        "let qb_after = 0",
+        "if ioff lt count",
+        "  let drive_ns = 1e9*(time[ioff] - tx)",
+        "  let post_ns = 1e9*(time[count-1] - time[ioff])",
+        "  let after = time ge time[ioff]",
+        "  let q_after = vecmax(after*v(xdut.q)/v(vdd))",
+        "  let qb_after = vecmin((1-after) + after*v(xdut.qb)/v(vdd))",
+        "end",
+        "if iset lt count",
+        "  let settle_ns = 1e9*(time[iset] - tx)",
+        "end",
+        "let flag_end = v(flag)[count-1]/v(vdd)[count-1]",
+        f"let const.tx_{tag} = tx",
+        f"let const.vx_{tag} = vx",
+        f"let const.drive_{tag} = drive_ns",
+        f"let const.settle_{tag} = settle_ns",
+        f"let const.post_{tag} = post_ns",
+        f"let const.q_after_{tag} = q_after",
+        f"let const.qb_after_{tag} = qb_after",
+        f"let const.flag_end_{tag} = flag_end",
+    ]
 
 
 def fine_run(tag, spacing, reltol):
@@ -70,31 +146,28 @@ def fine_run(tag, spacing, reltol):
         f"let t_stop = const.tx0 + {AFTER:g}",
         f"alter @vbp[pulse] = [ 0 1 $&bp_start {quarter} {quarter} {quarter} {spacing:.6g} ]",
         "tran 5u $&t_stop 0 5u",
-        "let d = v(xdut.qb) - v(xdut.q)",
-        "meas tran tx when d=0 rise=1 td=1m",
-        "let count = length(time)",
-        "let sample = vector(count)",
-        "let ix = vecmin(sample + count*((time lt tx) or (d lt 0)))",
-        "let vx = v(xdut.rcmp)[ix]",
-        # Drive ends when RCMP falls below half its level at the crossover.
-        "let ioff = vecmin(sample + count*((time le tx) or (v(xdut.rcmp) gt 0.5*vx)))",
-        "let drive_ns = 1e9*(time[ioff] - tx)",
-        "let iset = vecmin(sample + count*((time lt tx) or (v(xdut.q) gt 0.1*v(vdd))"
-        " or (v(xdut.qb) lt 0.9*v(vdd))))",
-        "let settle_ns = 1e9*(time[iset] - tx)",
-        "let after = time ge time[ioff]",
-        "let q_after = vecmax(after*v(xdut.q)/v(vdd))",
-        "let qb_after = vecmin((1-after) + after*v(xdut.qb)/v(vdd))",
-        "let last = count - 1",
-        "let flag_end = v(flag)[last]/v(vdd)[last]",
-        f"let const.tx_{tag} = tx",
-        f"let const.vx_{tag} = vx/v(vdd)[ix]",
-        f"let const.drive_{tag} = drive_ns",
-        f"let const.settle_{tag} = settle_ns",
-        f"let const.q_after_{tag} = q_after",
-        f"let const.qb_after_{tag} = qb_after",
-        f"let const.flag_end_{tag} = flag_end",
+        *reset_measure(tag),
         *dump(tag, f"const.tx_{tag}"),
+    ]
+
+
+def margins():
+    """Margins of the resolved runs; a run with no observed end of drive fails."""
+    return [
+        "let const.margin_ns = -1e9",
+        "let const.margin_fine_ns = -1e9",
+        "let const.slack_ns = -1e9",
+        "let const.drive_change = 1e9",
+        "if const.drive_f2 gt 0",
+        "  let const.margin_ns = const.drive_f2 - const.req_ns",
+        "  if const.settle_f2 ge 0",
+        "    let const.slack_ns = const.drive_f2 - const.settle_f2",
+        "  end",
+        "  if const.drive_f05 gt 0",
+        "    let const.margin_fine_ns = const.drive_f05 - const.req_ns",
+        "    let const.drive_change = abs(const.drive_f05 - const.drive_f2)/const.drive_f2",
+        "  end",
+        "end",
     ]
 
 
@@ -120,6 +193,7 @@ def analyses():
             f"let const.qb19_{tag} = qb19/vdd19",
             "meas tran trc when v(xdut.rcmp)=1 rise=1 td=1m",
             f"let const.trc_{tag} = trc",
+            *index_vectors(),
             *dump(tag, f"const.trc_{tag}"),
         ]
     lines += [
@@ -152,12 +226,7 @@ def analyses():
     for k, cut in reversed(list(enumerate(CUTS))):
         lines += [f"let const.all_after = const.all_after*const.rep{k}",
                   "if const.all_after gt 0", f"  let const.req_ns = {cut * 1e9:.10g}", "end"]
-    lines += [
-        "let const.margin_ns = const.drive_f2 - const.req_ns",
-        "let const.margin_fine_ns = const.drive_f05 - const.req_ns",
-        "let const.slack_ns = const.drive_f2 - const.settle_f2",
-        "let const.drive_change = abs(const.drive_f05 - const.drive_f2)/const.drive_f2",
-    ]
+    lines += margins()
     return lines
 
 
@@ -168,13 +237,16 @@ def manifest():
         names += [f"{n}_{tag}" for n in ("flag19", "q19", "qb19", "trc")]
     for tag, _, _ in FINE:
         names += [f"{n}_{tag}" for n in
-                  ("tx", "vx", "drive", "settle", "q_after", "qb_after", "flag_end")]
+                  ("tx", "vx", "drive", "settle", "post", "q_after", "qb_after", "flag_end")]
     checks = {
         "rep0": {"max": 0},  # cut 1 us early: the check must see a failed reset
         "margin_ns": {"min_exclusive": 0}, "margin_fine_ns": {"min_exclusive": 0},
         "slack_ns": {"min_exclusive": 0}, "drive_change": {"max": STABILITY},
     }
     for tag, _, _ in FINE:
+        checks[f"drive_{tag}"] = {"min_exclusive": 0}
+        checks[f"settle_{tag}"] = {"min": 0}
+        checks[f"post_{tag}"] = {"min": POST_MIN_NS}
         checks[f"q_after_{tag}"] = {"max": 0.1}
         checks[f"qb_after_{tag}"] = {"min": 0.9}
         checks[f"flag_end_{tag}"] = {"min": 0.7}
@@ -194,10 +266,11 @@ def manifest():
             "releasing. It is an upper bound on the listed cut ladder (rep0..rep5). A negative "
             "value means drive can be removed before the crossover. rep0 cuts 1 us early and "
             "must not release.",
+            f"A missing crossover, end of drive or settled state fails the point. The post-drive levels are graded over at least {POST_MIN_NS} ns.",
             "Runs g5u and g1u repeat the row 4 grid's reltol 1e-3 settings on this circuit. The "
             "cut switch and breakpoint source may change the solver's step sequence, so which points "
             "stick can differ from the row 4 grid; they are not graded here.",
-            "Waveforms of RCMP, Q, QB, CSET and FLAG through reset are the w_* lines of each log.",
+            "Waveforms of RCMP, Q, QB, CSET and FLAG through reset are the w_* lines of each log, interpolated on the accepted samples with both bracketing timestamps.",
         ]},
     }
 

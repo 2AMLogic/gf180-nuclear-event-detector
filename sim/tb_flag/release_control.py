@@ -9,10 +9,12 @@ manifest's own checks (receiver thresholds and width limits unchanged):
 - ``timer_clamped``: 500 kOhm from CSET to ground holds the 1 uA timing ramp
   below the 1 V reference, so FLAG asserts and can never release. Independent
   of any solver setting.
+- ``late_reassert``: a switch pulls FLAG low at 15 ms, after a good release,
+  and holds it there. Independent of any solver setting.
 - ``default_reltol``: the 10 nF run at ngspice's default reltol 1e-3, the
   retained failing condition at this point.
 
-The last two must assert and be rejected by ``released_long``.
+The last three must assert and be rejected by ``released_long``.
 """
 
 from __future__ import annotations
@@ -34,10 +36,14 @@ from sim.tb_flag import generate as g
 
 POINT = ("ff", -40, 4.5)
 CLAMP = "rclamp cset 0 500k"
+REASSERT = ("vlate late 0 PWL(0 0 15m 0 15.001m 1)\n"
+            "slate flag 0 late 0 swlate\n"
+            ".model swlate sw vt=0.5 vh=0 ron=10 roff=1e15")
 # The 10 pF run precedes the 10 nF one, as in the grid.
 RUNS = tuple(run for run in g.RUNS if run[0] in ("short", "long"))
 # name: (extra netlist line, reltol of the 10 nF run)
 CASES = {"bench": (None, g.LONG_RELTOL), "timer_clamped": (CLAMP, g.LONG_RELTOL),
+         "late_reassert": (REASSERT, g.LONG_RELTOL),
          "default_reltol": (None, "1e-3")}
 
 
@@ -53,7 +59,8 @@ def control_passes(cases):
     failed = {failure["measurement"] for failure in bench["failures"]}
     return (bench["simulator_status"] == "ok" and bench["measurements"]["asserted_long"] >= 0
             and "released_long" not in failed
-            and rejected(cases["timer_clamped"]) and rejected(cases["default_reltol"]))
+            and rejected(cases["timer_clamped"]) and rejected(cases["late_reassert"])
+            and rejected(cases["default_reltol"]))
 
 
 def main(argv=None):
