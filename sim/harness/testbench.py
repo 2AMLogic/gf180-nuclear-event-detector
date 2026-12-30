@@ -82,9 +82,7 @@ offending value:
 
 TOP-LEVEL KEYS are closed (:data:`MANIFEST_KEYS`): an unknown key such as
 ``temperaturs_c`` is rejected at load with the manifest path, the unknown
-fields and the supported keys. A block that deliberately extends the loader
-passes ``load(dir, extra_keys=("my_key",))``; otherwise put block data in
-``evidence``.
+fields and the supported keys. Block-specific data goes in ``evidence``.
 
 Booleans, strings, null, NaN and +/-Infinity are rejected; JSON ``NaN`` /
 ``Infinity`` constants are refused when the manifest is parsed. So is an
@@ -207,9 +205,7 @@ CHECK_KEYS = (
 #: typo (``temperaturs_c``, ``chekcs``, ``corner``) that would otherwise fall
 #: back to a default silently, so :func:`load` rejects it before freezing
 #: inputs, reserving evidence or launching a simulator. Block-specific
-#: metadata belongs in the ``evidence`` block (``evidence.from_manifest``); a
-#: block whose loader intentionally reads more top-level keys passes them as
-#: ``load(..., extra_keys=(...))`` (or wraps ``load`` with a fixed set).
+#: metadata belongs in the ``evidence`` block (``evidence.from_manifest``).
 MANIFEST_KEYS = (
     "name",
     "netlist",
@@ -667,9 +663,8 @@ def _manifest_corners(manifest: dict, path: Path) -> tuple[str, ...]:
     Absent means the generic :data:`corners.DEFAULT_CORNER_SET`. Present
     means a non-empty JSON array of non-blank corner / corner-set names --
     an empty array or a bare string is refused here rather than silently
-    running some other matrix. Whether each name is *registered* is checked
-    when the CLI resolves the selection (corners.resolve_corners), so a
-    block's own ``register_corner_set()`` calls are honoured.
+    running some other matrix. Whether each name is *known* is checked when
+    the CLI resolves the selection (corners.resolve_corners).
     """
     if "corners" not in manifest:
         return (DEFAULT_CORNER_SET,)
@@ -715,23 +710,21 @@ def _manifest_string_array(manifest: dict, path: Path, field: str,
     return tuple(value)
 
 
-def _check_manifest_keys(manifest: dict, path: Path, extra_keys: tuple[str, ...]) -> None:
-    allowed = MANIFEST_KEYS + tuple(k for k in extra_keys if k not in MANIFEST_KEYS)
-    unknown = sorted(set(manifest) - set(allowed), key=str)
+def _check_manifest_keys(manifest: dict, path: Path) -> None:
+    unknown = sorted(set(manifest) - set(MANIFEST_KEYS), key=str)
     if unknown:
         raise ValueError(
             f"{path}: unknown top-level manifest field(s) {', '.join(map(repr, unknown))} "
             f"(a misspelt field would silently fall back to its default); "
-            f"supported: {', '.join(allowed)}. Block-specific data belongs in the "
+            f"supported: {', '.join(MANIFEST_KEYS)}. Block-specific data belongs in the "
             "'evidence' block"
         )
 
 
-def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
+def load(directory: str | Path) -> Testbench:
     """Load a testbench manifest into a :class:`Testbench`.
 
-    Unknown top-level manifest keys are rejected; ``extra_keys`` lets a block
-    that intentionally extends the loader add to the allowed set.
+    Unknown top-level manifest keys are rejected.
 
     Accepts the experiment directory (``sim/<slug>/``), its ``testbench/``
     subdirectory, or the ``tb.json`` path itself.
@@ -759,7 +752,7 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
         raise ValueError(f"{manifest_path}: {exc}") from exc
     if not isinstance(manifest, dict):
         raise ValueError(f"{manifest_path}: manifest must be a JSON object")
-    _check_manifest_keys(manifest, manifest_path, tuple(extra_keys))
+    _check_manifest_keys(manifest, manifest_path)
     nominal_supply_v, supply_tolerance, temperatures_c = _pvt_axes(manifest, manifest_path)
     params = _manifest_params(manifest, manifest_path)
     analyses = _manifest_string_array(manifest, manifest_path, "analyses", ("op",), False)

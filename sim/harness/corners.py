@@ -22,22 +22,14 @@ GENERIC CORE:
   simulated, rather than silently simulating typical everywhere no matter
   what was asked for -- per family, not just for MOS.
 
-EXTENSION POINT -- corner sections don't generalize across PDKs (a PDK's
+ADDING A CORNER -- corner sections don't generalize across PDKs (a PDK's
 ``.lib`` section names for "fast", "slow", or a device family other than MOS
-are PDK-specific), and *which* additional corners matter is block-specific
-(a SAR ADC cares about CDAC capacitor corners; a bandgap cares about
-resistor and BJT corners; plenty of blocks need only the five classic
-corners as-is). Two ways to extend:
-
-1. Edit the ``sections`` tuples on the built-in :data:`CORNERS` entries if
-   this PDK's model library uses different section names than the ones
-   registered below (that is the one edit new to this PDK; the gf180mcu
-   spellings and the revision they were checked against are recorded in the
-   :data:`CORNERS` comment).
-2. Call :func:`register_corner` (and optionally :func:`register_corner_set`)
-   to add block-specific corners on top -- see
-   ``gf180-sar-adc/sim/harness/corners.py`` for a worked example that adds
-   MiM/MOS-cap-dominated corners for a CDAC-heavy block.
+are PDK-specific), and *which* corners matter is block-specific. Edit
+:data:`CORNERS` (and :data:`CORNER_SETS`, to group them) directly: add an
+entry with one section per :data:`FAMILIES` member, or change the
+``sections`` tuples if this PDK's model library uses different section names
+(the gf180mcu spellings and the revision they were checked against are
+recorded below and in the :data:`CORNERS` comment).
 
 gf180mcu family sections, checked against the pinned install's
 ``libs.tech/ngspice/sm141064.ngspice`` (open_pdks
@@ -166,34 +158,6 @@ CORNER_SETS: dict[str, tuple[str, ...]] = {
     "mos": ("tt", "ff", "ss", "fs", "sf"),
 }
 DEFAULT_CORNER_SET = "mos"
-
-
-def register_corner(
-    name: str, sections: tuple[str, ...], description: str = "", *, sets: tuple[str, ...] = ()
-) -> None:
-    """Extension point: add a block-specific corner (and optionally the
-    corner set(s) it belongs to) on top of the generic core.
-
-    ``sections`` must have one entry per :data:`FAMILIES` in order -- add to
-    ``FAMILIES`` first if this corner needs a device family the core does not
-    already sweep (e.g. a capacitor or resistor family).
-    """
-    if len(sections) != len(FAMILIES):
-        raise ValueError(
-            f"corner {name!r}: {len(sections)} section(s) given, "
-            f"expected one per family {FAMILIES!r}"
-        )
-    CORNERS[name] = Corner(name=name, sections=sections, description=description)
-    for set_name in sets:
-        CORNER_SETS[set_name] = CORNER_SETS.get(set_name, ()) + (name,)
-
-
-def register_corner_set(name: str, corner_names: tuple[str, ...]) -> None:
-    """Extension point: name a group of (already-registered) corners."""
-    unknown = [c for c in corner_names if c not in CORNERS]
-    if unknown:
-        raise KeyError(f"corner set {name!r} references unknown corner(s): {unknown}")
-    CORNER_SETS[name] = tuple(corner_names)
 
 
 class CornerSelectionError(KeyError, ValueError):
