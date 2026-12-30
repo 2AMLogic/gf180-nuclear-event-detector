@@ -205,8 +205,8 @@ def capture_inputs():
     return source, schematic, detector
 
 
-def resized(schematic, scales):
-    """Re-derive a bench copy so the symbol binds geometry to its new W and L."""
+def scaled_schematic(schematic, scales):
+    """Resize symbols before derivation so their diffusion geometry tracks W and L."""
     for key, scale in scales.items():
         instance, dim = key.split(":")
         name = re.escape(instance.removeprefix("X"))
@@ -216,7 +216,11 @@ def resized(schematic, scales):
         )
         if count != 1:
             raise ValueError(f"expected one {instance} {dim}, found {count}")
-    detector = derive_netlist.derive(schematic, g.bc.SUBCKT)
+    return schematic
+
+
+def resized(schematic, scales):
+    detector = derive_netlist.derive(scaled_schematic(schematic, scales), g.bc.SUBCKT)
     return ("* Bench-only resized schematic copy.\n" + g.fragment(detector)).encode("utf-8")
 
 
