@@ -19,18 +19,15 @@ runs the harness's own acceptance proof and exits 0 only if all steps hold:
    sim/tests`) — every corner's composed deck carries one `.lib` card per
    device family (MOS, resistor, BJT, diode, MOS cap, MIM cap); no
    simulator or PDK needed.
-2. **selftest per bench** (`python3 -m sim.harness.cli selftest sim/smoke`
-   and `sim/smoke-5v`) — the negative control: each bench runs normally,
-   then sabotaged (every family forced to typical), and must show real
-   process movement normally and a collapsed spread sabotaged — per
-   measurement floor, so the non-MOS families are covered too. Nothing is
-   written.
-3. **recorded smoke run per bench** (`python3 -m sim.harness.cli run …`) —
-   the neutral bench over the full default PVT matrix (5 corners × 3
-   temperatures × 3 supplies), checked against its manifest `checks`,
-   writing an append-only evidence record under
-   `<bench>/records/<record-id>.md` with raw decks and logs beside it in
-   `<bench>/corners/<record-id>/`.
+2. **5 V selftest** (`python3 -m sim.harness.cli selftest sim/smoke-5v`) —
+   the normal grid must meet the MOS, diode and resistor process-spread
+   floors. With every family forced to typical, all three spreads must
+   fall below their floors.
+3. **Recorded 5 V run** (`python3 -m sim.harness.cli run sim/smoke-5v`) —
+   checks the full default PVT matrix (5 corners × 3 temperatures × 3
+   supplies) against the manifest and writes an append-only record under
+   `sim/smoke-5v/records/<record-id>.md` with raw decks and logs in
+   `sim/smoke-5v/corners/<record-id>/`.
 
 CI runs exactly this script on every PR and every push to `main`
 (`.github/workflows/smoke.yml`). Its pin step reads the three provisioning
@@ -49,20 +46,17 @@ PDK needed). Under the hood the CLI is the generic harness:
 
 ## Experiments
 
-- `smoke/` — the neutral 3.3 V harness smoke bench: a diode-connected 3.3 V
-  NMOS (`nfet_03v3`) operating point, device-level and generic **on
-  purpose**. It is a harness check, not a block claim: a green run proves
-  PDK resolution, corner switching, PVT sweeping and evidence recording
-  work; it makes no statement about this repository's block.
+- `smoke/` holds the [records](smoke/records/), [corner decks and logs](smoke/corners/)
+  and [netlist snapshots](smoke/netlist-snapshots/) from the retired 3.3 V
+  bench. The 5 V bench covers the same harness checks in the block's
+  [ratified supply domain](../spec/decisions/0007-supply-domain.md).
 - `smoke-5v/` — the neutral 5 V harness smoke bench: a diode-connected 6 V
   NMOS (`nfet_06v0`) operating point plus a reverse-biased 6 V
-  junction-diode leakage measurement and an n-poly resistor, over the same
+  junction-diode leakage measurement and an n-poly resistor, over the default
   five corners. It proves the harness resolves 6 V-domain devices and
   switches the non-MOS model sections (diode, resistor) at every corner —
   each corner is a bundle of one `.lib` section per device family, so
-  `ss`/`ff` genuinely skew those families too. Same harness-check rules:
-  its diode/resistor process floors are what the selftest's sabotaged run
-  (all families forced typical) must break.
+  `ss`/`ff` skew those families too.
 - `probes/` — committed single-operating-point probes that back a figure
   quoted in a spec decision record (currently `headroom_vgs.sh`, cited by
   `spec/decisions/0002-threshold.md`, `rint_series.sh`, cited by
@@ -688,7 +682,7 @@ fleet accepted but did not launch (`batch_no_capacity`) leaves the record
 ## Records are append-only evidence
 
 A record is never edited or deleted; a correction is a later record whose
-`supersedes` names the one it replaces and says why. The committed
-`smoke/records/` + `smoke/corners/` and `smoke-5v/records/` +
-`smoke-5v/corners/` entries are the standing proof that this
-harness ran green at that commit; later runs mint new record ids.
+`supersedes` names the one it replaces and says why. Each archived 3.3 V
+run retains its manifest and SPICE fragment in
+`smoke/corners/<record-id>/frozen/`. New smoke runs write their evidence
+under `smoke-5v/`.

@@ -29,8 +29,8 @@
         "attest": "yaml",
         "hash_algorithm": "sha256-canonical-yaml-v1",
         "passed": true,
-        "content_hash": "sha256:1dd659c6d66359f64543ea88be3b92dd0f63b567497c229a69867dc27b2f650f",
-        "raw_content_hash": "sha256:8d512ff84b9bbdf7a48b0b377df87144c66b60e8aa82d06c514cb58dbbb872f0"
+        "content_hash": "sha256:0b022233695745dcb750933cf15886f86f15df600b83cb6461f0425eaf9a9bc9",
+        "raw_content_hash": "sha256:da451ac886465b37c7c13dc3620811874d806982c28b49d9493c4e5483473cdd"
       },
       {
         "check": "present",
@@ -44,7 +44,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:44388ce5df8aabcab862c24b9f543b85bf23460ed0fc68b48862696afe9cfd71"
+        "content_hash": "sha256:5bcb5c4901de36d426c2bf9b99d214b32d2df2647cb447e8a58c239812296225"
       },
       {
         "check": "present",

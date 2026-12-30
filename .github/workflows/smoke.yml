@@ -2,8 +2,8 @@ name: smoke
 
 # The harness smoke gate (issue #2): every PR and every push to main must
 # prove, from a clean checkout, that the sim harness works -- the corner-
-# bundle unit tests, the negative control and the recorded smoke run for
-# each bench (sim/smoke.sh steps 1-3; the recorded run
+# bundle unit tests, the negative control and the recorded 5 V smoke run
+# (sim/smoke.sh steps 1-3; the recorded run
 # writes an append-only evidence record; CI does not commit it, the same way
 # a local run's record stays a local artifact until a person commits it).
 #
@@ -210,8 +210,6 @@ jobs:
         with:
           name: smoke-scratch-logs
           path: |
-            sim/smoke/_build
-            sim/smoke/_selftest
             sim/smoke-5v/_build
             sim/smoke-5v/_selftest
           if-no-files-found: ignore
