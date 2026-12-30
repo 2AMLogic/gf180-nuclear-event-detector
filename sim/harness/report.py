@@ -629,6 +629,7 @@ def build_record(
     analysis: dict | None = None,
     toolchain: dict | None = None,
     evidence_dir: Path | None = None,
+    matrix: dict | None = None,
 ) -> dict:
     """Assemble the record dict.
 
@@ -642,6 +643,11 @@ def build_record(
     failures must have been evaluated with the same
     ``allow_unswept_axes`` this record's verdict uses. Omitted, the record
     evaluates the grid itself -- direct calls stay self-contained.
+
+    ``matrix`` is a :func:`matrix_conformance` result the caller already
+    computed (the CLI's subset preflight). It must belong to exactly this
+    ``tb`` and ``points``; it is stored unchecked. Omitted, it is computed
+    here.
     """
     if analysis is None:
         analysis = analyze_grid(tb, points, results, allow_unswept_axes)
@@ -652,6 +658,8 @@ def build_record(
             f"{allow_unswept_axes!r}; hand in an analysis computed under the "
             "verdict's rules"
         )
+    if matrix is None:
+        matrix = matrix_conformance(tb, points)
     summary = analysis["summary"]
     sensitivity = analysis["sensitivity"]
     failures = analysis["failures"]
@@ -689,7 +697,7 @@ def build_record(
         "supersedes": supersedes,
         "statistical_convention": statistical_convention,
         "subset_reason": subset_reason,
-        "matrix": matrix_conformance(tb, points),
+        "matrix": matrix,
         "testbench": tb.provenance(),
         "environment": environment(pdk, ngspice, repo_root, git, toolchain),
         "evidence": extensions.as_dict(),
