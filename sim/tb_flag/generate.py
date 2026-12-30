@@ -29,12 +29,17 @@ RUNS = (
 )
 ONSET = "2u"
 TEST_END = "3.002u"
+# Solver tolerance for the 10 nF transients. At ngspice's default 1e-3 one
+# accepted step can jump the latch's regenerative reset and leave it at its
+# unstable balance point; see sim/tb_flag_reset (issue #118). No ratified
+# threshold or width limit depends on this setting.
+LONG_RELTOL = "1e-4"
 WIDTH_LIMIT = {"min": 0.70, "max": 1.30}
 ALLOCATIONS = {"resistive": 24, "capacitive": 4, "residual": 2}
 # The poly rt2 element is oriented from its interior towards RINT.
 RINT_CURRENT = "-@r.xdut.xrpint.rt2[i]"
 RINT_MOHM = f"v(xdut.rint)/({RINT_CURRENT})/1e6"
-PULSE_MEASURES = ("initial", "qbefore", "qbbefore", "triggered", "asserted", "vol", "released", "wratio",
+PULSE_MEASURES = ("initial", "qbefore", "qbbefore", "triggered", "asserted", "vol", "released", "holdmargin", "wratio",
             "lasttime", "width", "cratio", *ALLOCATIONS)
 
 
@@ -107,7 +112,9 @@ def receiver(stop, onset=ONSET, initial_start="0"):
         "    let width = deasserted - asserted",
         "    meas tran vol min v(flag) from=$&asserted to=$&deasserted",
         "    let nextlow = vecmin(sample + sample_count*(outside or (sample le firstup) or (vil ge 0)))",
-        "    let released = vecmax((outside eq 0) and (sample ge firstup) and (sample lt nextlow) and (vih ge 0))",
+        # The sustained-release check starts from this same sample.
+        "    let firsthigh = vecmin(sample + sample_count*(outside or (sample lt firstup) or (vih lt 0)))",
+        "    let released = firsthigh lt nextlow",
         "  else",
         f"    meas tran vol min v(flag) from=$&asserted to={stop}",
         "  end",
@@ -132,6 +139,25 @@ def trigger_check(onset=ONSET, test_end=TEST_END, initial_start="0"):
         ("  let trigtime = time[triglow] - trigvil[triglow]*(time[leaving]-time[triglow])"
          "/(trigvil[leaving]-trigvil[triglow])"),
         f"  let triggered = (trigtime ge {onset}) and (trigtime le asserted)",
+        "end",
+    ]
+
+
+def sustained_release():
+    """Require FLAG to stay at V_IH from its first qualifying release to the end.
+
+    Follows ``receiver``, whose ``released`` says only that a high was reached.
+    ``holdmargin`` is the minimum of v(flag) - 0.7 v(vdd), in volts, over every
+    sample from ``firsthigh`` (the receiver's own qualifying high, inclusive)
+    through the observation end; -1 when FLAG never released, in which case
+    ``released`` stays zero and ``firsthigh`` may be absent.
+    """
+    return [
+        "let holdmargin = -1",
+        "if released gt 0",
+        "  let held = (outside eq 0) and (sample ge firsthigh)",
+        "  let holdmargin = vecmin(vih*held + 1k*(1 - held))",
+        "  let released = holdmargin ge 0",
         "end",
     ]
 
@@ -167,11 +193,14 @@ def analyses(runs=RUNS, *, pin_pf=CSET_PIN):
         "save v(flag) v(vdd) v(xdut.trig) v(xdut.q) v(xdut.qb)",
     ]
     for tag, total, step, stop in runs:
+        if total == 10000:
+            lines.append(f"option reltol={LONG_RELTOL}")
         lines += [
             f"alter cext = {external_pf(total, pin_pf):.10g}p",
             "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
             f"tran {step} {stop:g} 0 {step}",
             *receiver(stop),
+            *sustained_release(),
             "let qratio = v(xdut.q)/v(vdd)",
             "let qbratio = v(xdut.qb)/v(vdd)",
             f"meas tran qbefore max qratio from=0 to={ONSET}",
@@ -224,11 +253,13 @@ def manifest(runs=RUNS, *, pin_pf=CSET_PIN):
         "claim": "Decision 0004 deterministic levels, fixed-nominal widths and signed allocations under the estimated loads.",
         "netlist": "tb_flag.spice", "netlist_provenance": "schematic (embedded derived detector)",
         "nominal_supply_v": 5, "supply_tolerance": 0.1, "temperatures_c": [-40, 27, 125],
-        "corners": ["mos"], "options": ["method=gear"], "analyses": analyses(runs, pin_pf=pin_pf),
+        "corners": ["mos"], "options": ["method=gear"],
+        "analyses": bc.declare_constants(analyses(runs, pin_pf=pin_pf)),
         "measure": measures, "checks": checks,
         "evidence": {"notes": [
             "Receiver margins use instantaneous VDD. A missing V_IL crossing pair fails width. In that case width and the unavailable residual are encoded as zero; the allocation table marks the missing measurement.",
             "CSET totals include a fixed 2.966 pF pad, 0.50 pF fixture, the external part and the pin capacitance estimated from matched 200 us ramps over the timing swing. FLAG includes a 2.79 pF pad, 5 pF receiver, fixture and measured asserted-state pin capacitance.",
+            f"The 10 nF transients run at reltol {LONG_RELTOL}; the 10 pF run and the operating points keep ngspice's default (issue #118).",
             "Pre-layout estimates. Pad, package and part tolerances, frequency-dependent pin loading, R_int voltage coefficient, local resistor spread and physical junction leakage at the VDD-tied well (0007) remain unverified.",
         ]},
     }

@@ -103,6 +103,8 @@ PDK needed). Under the hood the CLI is the generic harness:
   trim (#105) changed the detector after that deterministic record, so the
   sample conditions cannot be derived until the grid is re-run. There is no
   statistical result; the latest statistical record's status is `error`.
+- [`tb_flag_reset/`](tb_flag_reset/README.md) measures the 10 nF latch reset
+  drive against the latch's switching requirement (#118).
 - [`tb_response/`](tb_response/README.md) measures row 3 pulse capture and delay using
   the rising trip recorded for each setting and corner on the same detector.
   The pre-trim archive verifies the worker PDK for 33 qualifying pulses and
@@ -409,9 +411,35 @@ balance point of the NOR latch. The baseline circuit does the same at other
 maximum steps, and both circuits release in every probed case at
 `reltol=1e-4`. [Probe](tb_flag/records/20261229-204919-a1bccec-latch.md);
 replay with `python3 -m sim.tb_flag.latch_probe`. So the trim did not
-introduce this. It does show that the self-timed reset can bring the simulated
-latch to its balance point. How the physical circuit resolves there is
-unverified, and no record here shows reliable release.
+introduce this. The follow-up below traces it to the solver tolerance. Silicon
+behaviour is unverified.
+
+### Release fix and reset margin (#118)
+
+The reset drive is adequate in simulation: it outlasts the latch's requirement
+by at least 150 ns over the 45 points
+([`tb_flag_reset`](tb_flag_reset/README.md)). The stuck state comes from the
+solver tolerance, so the circuit is unchanged and the row 4 10 nF runs now use
+`reltol=1e-4`.
+[`20261230-054929-6b992f9`](tb_flag/records/20261230-054929-6b992f9.md)
+is the current row 4 record. It supersedes `20261230-005836-ca44d63`, which
+superseded the trimmed grid above but checked only that FLAG reached the high
+level once. It is still `fail`:
+
+- All 90 10 nF transients (45 points at 5 µs and 1 µs) release, with no 10 nF
+  check missed. FLAG stays at or above 0.7 VDD from its first qualifying high
+  to the 20 ms observation end. The smallest hold margin is 0.9 mV at 5 µs and
+  5.0 mV at 1 µs; the minimum includes that first sample just past the
+  threshold, so it depends on the step sequence. The 5 µs minus 1 µs width is
+  -0.073 to +0.004 µs.
+- `V_OL` settled and pulse are at most 0.066 V at both endpoints.
+- At 10 pF the residual allocation misses at all 45 points and the width at the
+  nine `ss` points (#96, #114). All widths equal those of the superseded record.
+
+The [release-checker control](tb_flag/records/20261230-release-control-first-high.json)
+(`python3 -m sim.tb_flag.release_control`) shows `released_long` accepting the
+bench and rejecting a clamped timer, a late re-assertion and the retained
+`reltol=1e-3` condition.
 
 ### Timing resistor length
 

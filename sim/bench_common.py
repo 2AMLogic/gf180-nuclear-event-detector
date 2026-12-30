@@ -23,6 +23,7 @@ Standard library only.
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -114,6 +115,19 @@ def write_or_check(path: Path, text: str, check: bool) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return "written"
+
+
+def declare_constants(commands: list[str]) -> list[str]:
+    """Create persistent scalars before the first analysis switches plots.
+
+    In ngspice 46, assigning const.name from an analysis plot can update a
+    vector in the const plot only if that vector already exists there. Every
+    bench that writes ``const.`` vectors passes its control commands through
+    here. Indented assignments (inside ``if`` blocks) are declared too.
+    """
+    names = re.findall(r"^ *let const\.(\w+) *=", "\n".join(commands), re.MULTILINE)
+    declarations = [f"let {name} = 0" for name in dict.fromkeys(names)]
+    return ["setplot const", *declarations, *commands]
 
 
 def run_generator(name: str, files: dict[Path, str], argv: list[str] | None = None) -> int:

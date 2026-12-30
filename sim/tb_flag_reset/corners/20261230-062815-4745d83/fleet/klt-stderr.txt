@@ -1,0 +1,10 @@
+klt sim: notice: splitting 45 decks into 2 batch jobs of at most 23 decks each (shard map: /dev/shm/doctor-123/repo/sim/tb_flag_reset/corners/20261230-062815-4745d83/fleet/out/batch-shards.json)
+klt: batch job klt-sim-fcc7c2c72c6d submitting to s3://<bucket>/jobs/klt-sim-fcc7c2c72c6d
+klt: batch job klt-sim-f1a33da9ee15 submitting to s3://<bucket>/jobs/klt-sim-f1a33da9ee15
+klt sim: waiting for capacity: 2 of 2 shards pending, 1 waiting on a launch (last refusal: batch_no_capacity, limit shared_vcpu_budget); waiting: shard 1 (klt-sim-f1a33da9ee15) [batch_no_capacity, limit shared_vcpu_budget, capacity wait budget 600s]
+klt sim: waiting for capacity: 2 of 2 shards pending, 2 waiting on a launch (last refusal: batch_no_capacity, limit shared_vcpu_budget); waiting: shard 0 (klt-sim-fcc7c2c72c6d) [batch_no_capacity, limit shared_vcpu_budget, capacity wait budget 600s], shard 1 (klt-sim-f1a33da9ee15) [batch_no_capacity, limit shared_vcpu_budget, capacity wait budget 600s]
+klt: batch job klt-sim-fcc7c2c72c6d state=running elapsed=31s instance=i-0f0b93a726352cc8b
+klt: batch job klt-sim-f1a33da9ee15 state=running elapsed=32s instance=i-0534919ab6f728417
+klt: batch job klt-sim-fcc7c2c72c6d state=running elapsed=278s instance=i-0f0b93a726352cc8b
+klt: batch job klt-sim-f1a33da9ee15 state=running elapsed=278s instance=i-0534919ab6f728417
+klt: batch job klt-sim-fcc7c2c72c6d state=running elapsed=586s instance=i-0f0b93a726352cc8b
