@@ -1,12 +1,17 @@
 """Regressions for the reset bench's measurements (issue #118), on ideal waveforms."""
 
+import json
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+from sim import bench_common as bc
 from sim.harness import runner
+from sim.tb_flag import generate as flag
+from sim.tb_flag import residual_probe
 from sim.tb_flag_reset import generate
 
 # Latch crosses Q = QB at 1.5 ms + 5 ns (both rails move over 10 ns).
@@ -24,8 +29,10 @@ class ResetMeasurements(unittest.TestCase):
                 "* reset measurement regression", "vdd vdd 0 5", f"vq xdut.q 0 PWL({q})",
                 f"vqb xdut.qb 0 PWL({qb})", f"vr xdut.rcmp 0 PWL({rcmp})",
                 "vc pin_c 0 1", "vf flag 0 5",
-                ".control", "set numdgt=10", "set csnumprec=15", "tran 1u 1.51m 0 1u",
-                *control, ".endc", ".end",
+                ".control",
+                *bc.declare_constants(["set numdgt=10", "set csnumprec=15",
+                                       "tran 1u 1.51m 0 1u", *control]),
+                ".endc", ".end",
             ]) + "\n")
             run = subprocess.run(["ngspice", "-b", str(deck)], capture_output=True, text=True,
                                  check=False)
@@ -83,6 +90,42 @@ class ResetMeasurements(unittest.TestCase):
         for row in rows.values():
             self.assertLessEqual(float(row["lo_s"]), float(row["t_s"]))
             self.assertLessEqual(float(row["t_s"]), float(row["hi_s"]))
+
+
+class ConstantDeclarations(unittest.TestCase):
+    """ngspice 46 drops ``let const.x`` unless ``x`` exists; needs no engine to check."""
+
+    def assert_declared(self, commands):
+        declared, in_const = set(), False
+        for line in commands:
+            words = line.split()
+            if words[:1] == ["setplot"]:
+                in_const = words[1:] == ["const"]
+            elif words[:1] in (["op"], ["tran"], ["ac"], ["dc"]):
+                in_const = False
+            elif in_const and words[:1] == ["let"]:
+                declared.add(words[1])
+            found = re.match(r" *let const\.(\w+) *=", line)
+            if found:
+                self.assertIn(found[1], declared, line)
+
+    def test_every_const_write_is_declared_first(self):
+        for name, commands in (("reset", generate.analyses()),
+                               ("row4", flag.manifest()["analyses"]),
+                               ("residual", residual_probe.analyses())):
+            with self.subTest(name):
+                self.assertTrue(any("let const." in line for line in commands))
+                self.assert_declared(commands)
+
+    def test_committed_manifests_are_declared(self):
+        for bench in (generate.HERE, flag.HERE):
+            with self.subTest(bench.name):
+                manifest = json.loads((bench / "testbench" / "tb.json").read_text())
+                self.assert_declared(manifest["analyses"])
+
+    def test_checker_rejects_an_undeclared_write(self):
+        with self.assertRaises(AssertionError):
+            self.assert_declared(["tran 1u 1m", "let const.x = 1"])
 
 
 if __name__ == "__main__":

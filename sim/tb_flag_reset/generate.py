@@ -227,7 +227,7 @@ def analyses():
         lines += [f"let const.all_after = const.all_after*const.rep{k}",
                   "if const.all_after gt 0", f"  let const.req_ns = {cut * 1e9:.10g}", "end"]
     lines += margins()
-    return lines
+    return bc.declare_constants(lines)
 
 
 def manifest():

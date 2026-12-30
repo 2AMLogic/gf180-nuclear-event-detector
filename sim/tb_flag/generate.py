@@ -251,7 +251,7 @@ def manifest(runs=RUNS):
         "claim": "Decision 0004 deterministic levels, fixed-nominal widths and signed allocations under the estimated loads.",
         "netlist": "tb_flag.spice", "netlist_provenance": "schematic (embedded derived detector)",
         "nominal_supply_v": 5, "supply_tolerance": 0.1, "temperatures_c": [-40, 27, 125],
-        "corners": ["mos"], "options": ["method=gear"], "analyses": analyses(runs),
+        "corners": ["mos"], "options": ["method=gear"], "analyses": bc.declare_constants(analyses(runs)),
         "measure": measures, "checks": checks,
         "evidence": {"notes": [
             "Receiver margins use instantaneous VDD. A missing V_IL crossing pair fails width. In that case width and the unavailable residual are encoded as zero; the allocation table marks the missing measurement.",

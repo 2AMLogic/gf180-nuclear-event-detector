@@ -139,7 +139,7 @@ class RampEndpoints(unittest.TestCase):
                 "vc cset 0 PWL(0 0 2u 0 3u -0.25 6u 1.25)",
                 "vrc xdut.rcmp 0 PWL(0 0 6u 0 7u 5)", "vq xdut.q 0 PWL(0 5 7u 5 8u 0)",
                 "icharge 0 meter 1u", "vmeter meter 0 0", ".control",
-                *probe.declare_constants([
+                *probe.g.bc.declare_constants([
                     "tran 10n 10u", "let asserted=3u", "let width=5u", "let residual=0",
                     "let const.rint_mohm=1", "let const.rint_a=1u",
                     "let const.lumped_pf=10", "let const.cset_pin_pf=0", *probe.intervals("short", 10),
