@@ -29,6 +29,11 @@ RUNS = (
 )
 ONSET = "2u"
 TEST_END = "3.002u"
+# Solver tolerance for the 10 nF transients. At ngspice's default 1e-3 one
+# accepted step can jump the latch's regenerative reset and leave it at its
+# unstable balance point; see sim/tb_flag_reset (issue #118). No ratified
+# threshold or width limit depends on this setting.
+LONG_RELTOL = "1e-4"
 WIDTH_LIMIT = {"min": 0.70, "max": 1.30}
 ALLOCATIONS = {"resistive": 24, "capacitive": 4, "residual": 2}
 # The poly rt2 element is oriented from its interior towards RINT.
@@ -167,6 +172,8 @@ def analyses(runs=RUNS):
         "save v(flag) v(vdd) v(xdut.trig) v(xdut.q) v(xdut.qb)",
     ]
     for tag, total, step, stop in runs:
+        if total == 10000:
+            lines.append(f"option reltol={LONG_RELTOL}")
         lines += [
             f"alter cext = {external_pf(total):.10g}p",
             "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
@@ -229,6 +236,7 @@ def manifest(runs=RUNS):
         "evidence": {"notes": [
             "Receiver margins use instantaneous VDD. A missing V_IL crossing pair fails width. In that case width and the unavailable residual are encoded as zero; the allocation table marks the missing measurement.",
             "CSET totals include a fixed 2.966 pF pad, 0.50 pF fixture, the external part and the pin capacitance estimated from matched 200 us ramps over the timing swing. FLAG includes a 2.79 pF pad, 5 pF receiver, fixture and measured asserted-state pin capacitance.",
+            f"The 10 nF transients run at reltol {LONG_RELTOL}; the 10 pF run and the operating points keep ngspice's default (issue #118).",
             "Pre-layout estimates. Pad, package and part tolerances, frequency-dependent pin loading, R_int voltage coefficient, local resistor spread and physical junction leakage at the VDD-tied well (0007) remain unverified.",
         ]},
     }

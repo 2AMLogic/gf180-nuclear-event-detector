@@ -110,6 +110,7 @@
     "let const.resistive_short = resistive",
     "let const.capacitive_short = capacitive",
     "let const.residual_short = residual",
+    "option reltol=1e-4",
     "alter cext = 9994.837p",
     "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
     "tran 5u 0.02 0 5u",
@@ -178,6 +179,7 @@
     "let const.resistive_long = resistive",
     "let const.capacitive_long = capacitive",
     "let const.residual_long = residual",
+    "option reltol=1e-4",
     "alter cext = 9994.837p",
     "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
     "tran 1u 0.02 0 1u",
@@ -435,6 +437,7 @@
     "notes": [
       "Receiver margins use instantaneous VDD. A missing V_IL crossing pair fails width. In that case width and the unavailable residual are encoded as zero; the allocation table marks the missing measurement.",
       "CSET totals include a fixed 2.966 pF pad, 0.50 pF fixture, the external part and the pin capacitance estimated from matched 200 us ramps over the timing swing. FLAG includes a 2.79 pF pad, 5 pF receiver, fixture and measured asserted-state pin capacitance.",
+      "The 10 nF transients run at reltol 1e-4; the 10 pF run and the operating points keep ngspice's default (issue #118).",
       "Pre-layout estimates. Pad, package and part tolerances, frequency-dependent pin loading, R_int voltage coefficient, local resistor spread and physical junction leakage at the VDD-tied well (0007) remain unverified."
     ]
   }
