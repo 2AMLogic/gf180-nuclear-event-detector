@@ -8,6 +8,17 @@ from sim.tb_bit.run import NOMINAL
 
 
 class TestBit(unittest.TestCase):
+    def test_trial_pin_budget_reaches_both_timing_endpoints(self):
+        # At 0.108 pF on the pin, the pad and fixture leave 6.426 pF external.
+        source = g.bc.detector_text()
+        for stage in ("normal", "stress"):
+            with self.subTest(stage=stage):
+                self.assertIn("cext cset 0 6.426p", g.fragment(stage, source, pin_pf=0.108))
+                limits = dict.fromkeys(g.SETTINGS, 0.25)
+                lines = g.manifest(stage, limits, limits, pin_pf=0.108)["analyses"]
+                parts = [line for line in lines if line.startswith("alter cext=")]
+                self.assertEqual(parts, ["alter cext=6.426p", "alter cext=9996.426p"] * 2)
+
     def test_native_capture_and_open_branch(self):
         for path, content in g.files().items():
             self.assertEqual(path.read_text(), content)

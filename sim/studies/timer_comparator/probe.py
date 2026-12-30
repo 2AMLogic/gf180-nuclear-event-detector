@@ -1,4 +1,4 @@
-"""Replay the row 4 timer sizing and row 6 startup tradeoff on the trimmed detector.
+"""Replay the receiver, TEST, standby and startup checks for the timer sizing study.
 
 python3 -m sim.studies.timer_comparator.probe [--jobs N] [--record NEW.json]
 
@@ -20,6 +20,8 @@ from design import derive_netlist
 from sim.harness import report, runner, testbench, toolchain
 from sim.harness.corners import CORNERS, PvtPoint, build_grid, resolve_corners, supply_points
 from sim.harness.pdk import find_pdk
+from sim.tb_bit import generate as bit
+from sim.tb_bit.grade import case_rows, current_budgets, grade
 from sim.tb_flag import generate as flag, residual_probe as residual
 from sim.tb_immunity import powerup
 from sim.tb_standby import generate as standby, summarize as standby_report
@@ -46,6 +48,7 @@ SCREEN = [*residual.STAGE_POINTS.values(), PvtPoint(CORNERS["ff"], -40, 4.5),
 STARTUPS = {
     "1ms_10uA_tt_27c_5.00v", "1ms_10uA_ff_-40c_4.50v", "1ms_1mA_fs_-40c_5.00v",
     "1ms_10uA_ff_27c_5.50v", "1ms_1mA_ff_-40c_4.50v",
+    "1ms_10uA_ss_125c_5.50v",  # Existing hot power-up miss on the baseline.
 }
 
 
@@ -101,6 +104,32 @@ def startup(unit, work, pdk):
     return {**graded, "max_step_s": unit["step"]}, path
 
 
+def test_pulses(work, net, pin_pf, pdk, jobs, raw_logs):
+    """Compare row 5 native and low-overdrive TEST at both stage-probe points."""
+    points = list(residual.STAGE_POINTS.values())
+    spreads, accuracies = {}, {}
+    stages = {}
+    for stage in ("normal", "stress"):
+        tb, results = run_fixture(
+            work / stage, bit.manifest(stage, spreads, accuracies, pin_pf=pin_pf),
+            bit.fragment(stage, net, pin_pf=pin_pf), points, pdk, jobs,
+        )
+        rows = case_rows(stage, points, results)
+        if stage == "normal":
+            budgets = current_budgets(rows)
+            spreads = {setting: b["stress_s"] for setting, b in budgets.items()}
+            accuracies = {setting: b["stress_a"] for setting, b in budgets.items()}
+        for row in rows:
+            grade(row, budgets)
+            if row["errors"]:
+                raise ValueError(f"invalid row 5 fixture: {row}")
+        stages[stage] = {"manifest_sha256": tb.manifest_sha256,
+                         "fragment_sha256": tb.netlist_sha256, "cases": rows}
+        for result in results:
+            raw_logs[f"{work.name}-bit-{stage}-{result.point.corner_id}"] = result.log_path
+    return {"budgets": budgets, "stages": stages}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--record", type=Path, help="append JSON and compressed simulator logs")
@@ -132,6 +161,8 @@ def main(argv=None):
     grid = build_grid(resolve_corners(source.corners), source.temperatures_c,
                       supply_points(source.nominal_supply_v, source.supply_tolerance))
     units = [u for u in powerup.units() if u["kind"] in ("p", "f") and u["id"][2:] in STARTUPS]
+    if {u["id"] for u in units} != {f"{step}_{case}" for step in ("p", "f") for case in STARTUPS}:
+        raise ValueError("the power-up bench no longer contains the selected step pairs")
     raw_logs = {}
     for name, (pin_pf, _, _) in VARIANTS.items():
         dest = work / name
@@ -158,6 +189,7 @@ def main(argv=None):
         for r in results:
             raw_logs[f"{name}-{r.point.corner_id}"] = r.log_path
         if name in ("baseline", "feedback"):
+            data["bit"] = test_pulses(dest, net, pin_pf, pdk, args.jobs, raw_logs)
             tb, results = run_fixture(dest / "standby", standby.manifest(), standby.fragment(net),
                                       grid, pdk, args.jobs)
             analysis = report.analyze_grid(tb, grid, results)
@@ -172,6 +204,7 @@ def main(argv=None):
             grade, path = startup(unit, dest, pdk)
             data["startup"][unit["id"]] = grade
             raw_logs[f"{name}-{unit['id']}"] = path
+    evidence["completed_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
     if args.record:
         residual.publish_record(args.record, logs, evidence, raw_logs)
     return 0
