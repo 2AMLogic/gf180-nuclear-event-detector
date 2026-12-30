@@ -4,7 +4,7 @@
   "evidence": {
     "1": {
       "file": "signoff/item-1-design-sources.json",
-      "content_hash": "sha256:d195f8d37ff39018a0c1f4b10752033ecd6869bbf3abd1053d08ff8e233d6a8a"
+      "content_hash": "sha256:410ea6a21a3d91489bf8fbaa79e83043e6ad76742762aadbb38dd9a006769571"
     },
     "10": {
       "file": "signoff/item-10-repo-hygiene.json",
