@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -26,6 +27,19 @@ from sim.tb_immunity.supply import (
     worst_ripple,
 )
 from sim.tb_response.provenance import attributed_jobs, digest as sha, retained_origins, unit_passed
+
+
+# The first release whose batch collector copies each unit's completion digests
+# into report rows when the worker's report omits them.
+MIN_FLEET_KLT = (0, 10, 16)
+
+
+def check_fleet_klt(banner):
+    """Refuse to submit a grid that this klt could not collect with evidence."""
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", banner)
+    if not match or tuple(map(int, match.groups())) < MIN_FLEET_KLT:
+        need = ".".join(map(str, MIN_FLEET_KLT))
+        raise ValueError(f"fleet runs need klt >= {need}, found {banner.strip()!r}")
 
 
 def dump(path, value):
@@ -55,13 +69,26 @@ def prepare(work, cases, pdk):
     )
 
 
-def check_worker_hash(filename, expected, *manifests):
-    stamps = [m[filename] for m in manifests if m and filename in m]
-    if not stamps or any(stamp != expected for stamp in stamps):
+def check_worker_hash(filename, expected, evidence, others=()):
+    """Require a digest from ``evidence``; no digest anywhere may disagree."""
+    stamps = [m[filename] for m in evidence if m and filename in m]
+    every = stamps + [m[filename] for m in others if m and filename in m]
+    if not stamps or any(stamp != expected for stamp in every):
         raise ValueError(f"{filename}: missing or mismatched worker hash")
 
 
-def read_unit(work, case, pdk, row, detector_sha):
+def missing_row_hashes(row):
+    """Fleet evidence a report row lacks. Only the row is tied to the executing job."""
+    present = {
+        "detector.spice": (row.get("include_sha256") or {}).get("detector.spice"),
+        "wave.txt": (row.get("output_sha256") or {}).get("wave.txt"),
+        "stdout": row.get("stdout_sha256"),
+        "stderr": row.get("stderr_sha256"),
+    }
+    return [name for name, stamp in present.items() if not stamp]
+
+
+def read_unit(work, case, pdk, row, detector_sha, local):
     uid = case.uid
     expected = sha(deck(case, pdk).encode())
     if sha((work / "decks" / f"{uid}.spice").read_bytes()) != expected or row.get("deck_sha256") != expected:
@@ -80,12 +107,23 @@ def read_unit(work, case, pdk, row, detector_sha):
             raise ValueError("completion receipt belongs to a different unit or deck")
         stamps["receipt_sha256"] = sha(raw)
 
-    # Older KLT versions only stamp includes and outputs in the unit receipt.
-    check_worker_hash("detector.spice", detector_sha, row.get("include_sha256"), key.get("includes"))
     wave = fleet._unit_file(out, uid, "wave.txt").read_bytes()
     wave_sha = sha(wave)
-    check_worker_hash("wave.txt", wave_sha, row.get("output_sha256"),
-                      receipt.get("output_sha256"), completed.get("output_sha256"))
+    # Older local KLT versions stamp includes and outputs only in the receipt.
+    # It is evidence only for a successful run that produced these exact bytes.
+    # A fleet receipt on disk may be from any attempt, so it can only conflict.
+    attests = (local and unit_passed(completed)
+               and (receipt.get("output_sha256") or {}).get("wave.txt") == wave_sha)
+    includes = [row.get("include_sha256")]
+    outputs = [row.get("output_sha256")]
+    receipt_outputs = [receipt.get("output_sha256"), completed.get("output_sha256")]
+    if attests:
+        includes.append(key.get("includes"))
+        outputs += receipt_outputs
+    check_worker_hash("detector.spice", detector_sha, includes)
+    check_worker_hash("wave.txt", wave_sha, outputs, receipt_outputs)
+    # The logs carry diagnostics and the pulse control's measured trip current.
+    # read_stage requires both row digests on the fleet; this checks them.
     log, _ = fleet._unit_output(out, row, completed, collected_hashes=stamps)
     return dict(evaluate(case, row["status"], log, wave), **stamps, wave_sha256=wave_sha)
 
@@ -102,6 +140,12 @@ def read_stage(work, cases, pdk, local=False):
         provenance = {"local": payload["environment"], "pdk": pdk.version}
     else:
         eligible = {uid for uid, row in rows.items() if unit_passed(row)} - job_errors.keys()
+        for uid in sorted(eligible):
+            missing = missing_row_hashes(rows[uid])
+            if missing:
+                eligible.remove(uid)
+                job_errors[uid] = (f"report row has no worker SHA-256 for {', '.join(missing)}; "
+                                   "see README.md for the required klt versions")
         jobs = []
         if eligible:
             origins = (p.read_bytes() for p in sorted((work / "origin-reports").glob("*.json")))
@@ -129,7 +173,7 @@ def read_stage(work, cases, pdk, local=False):
             results[c.uid] = {"verdict": "error", "reason": status, "diagnostics": row.get("diagnostics")}
             continue
         try:
-            results[c.uid] = read_unit(work, c, pdk, row, detector_sha)
+            results[c.uid] = read_unit(work, c, pdk, row, detector_sha, local)
         except (OSError, ValueError, KeyError, fleet.FleetError) as exc:
             results[c.uid] = {"verdict": "error", "reason": str(exc)}
     return results, provenance
@@ -422,6 +466,8 @@ def main():
     drift = toolchain.check(pdk.version, engine, sys.version.split()[0], pins)
     if drift:
         raise ValueError(toolchain.format_drifts(drift))
+    if not local:
+        check_fleet_klt(subprocess.check_output(["klt", "--version"], text=True))
     if args.command == "submit":
         return powerup.submit(work, resume=args.resume)
     if local:

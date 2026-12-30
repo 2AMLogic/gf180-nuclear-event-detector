@@ -145,6 +145,8 @@ class Acquisition(unittest.TestCase):
                 "deck_sha256": run.sha(path.read_bytes()),
                 "include_sha256": {"detector.spice": "mismatch"},
             }
+            (work / "out" / cases[0].uid).mkdir(parents=True)
+            (work / "out" / cases[0].uid / "wave.txt").write_text("")
             (work / "report.json").write_text(json.dumps({"units": [row], "environment": {}}))
             rows, _ = run.read_stage(work, cases, PDK, local=True)
             self.assertIn("detector.spice: missing or mismatched worker hash", rows[cases[0].uid]["reason"])
@@ -206,6 +208,7 @@ class WorkerEvidence(unittest.TestCase):
                 "outputs": ["wave.txt"], "missing_outputs": [],
                 "output_sha256": {"wave.txt": run.sha(self.asserted)},
                 "stdout": f"{c.uid}/stdout.bin", "stderr": f"{c.uid}/stderr.bin",
+                "stdout_sha256": run.sha(b""), "stderr_sha256": run.sha(b""),
             })
 
     @staticmethod
@@ -269,29 +272,57 @@ class WorkerEvidence(unittest.TestCase):
         self.assertEqual(result["verdict"], "error")
         self.assertIn("wave.txt: missing or mismatched worker hash", result["reason"])
 
-    def test_receipt_digests_require_unit_and_deck_identity(self):
+    def receipt(self, **result):
         row = self.units[0]
+        done = {k: row[k] for k in ("id", "status", "exit_code", "timed_out", "outputs", "missing_outputs")}
+        return {"key": {"deck_sha256": row["deck_sha256"], "includes": row["include_sha256"]},
+                "result": dict(done, **result), "output_sha256": {"wave.txt": run.sha(self.asserted)}}
+
+    def grade(self, row, receipt=None, local=False):
         directory = self.work / "out" / self.case.uid
-        deck_hash = row["deck_sha256"]
-        receipt = {"key": {"deck_sha256": deck_hash}, "result": {"id": self.case.uid},
-                   "output_sha256": {"wave.txt": run.sha(self.asserted)}}
-        report = self.work / "report.json"
+        (directory / "unit.json").unlink(missing_ok=True)
+        if receipt:
+            run.dump(directory / "unit.json", receipt)
+        environment = {} if local else self.report("job", [])["environment"]
+        run.dump(self.work / "report.json",
+                 {"backend": "batch", "mode": "decks", "environment": environment, "units": [row]})
+        return run.read_stage(self.work, [self.case], self.pdk, local=local)[0][self.case.uid]
 
-        def grade():
-            # Local KLT can stamp outputs only in its completion receipt.
-            run.dump(report, {"environment": {}, "units": [row]})
-            return run.read_stage(self.work, [self.case], self.pdk, local=True)[0][self.case.uid]["verdict"]
-
-        row.pop("output_sha256")
-        self.assertEqual(grade(), "error")
-        run.dump(directory / "unit.json", receipt)
-        self.assertEqual(grade(), "fail")
-        for key, result in ((deck_hash, {"id": "other"}), ("wrong", {"id": self.case.uid})):
-            run.dump(directory / "unit.json", dict(receipt, key={"deck_sha256": key}, result=result))
-            self.assertEqual(grade(), "error")
-        run.dump(directory / "unit.json", receipt)
+    def test_local_receipt_must_attest_the_successful_run_of_these_bytes(self):
+        row = self.units[0]
+        good = self.receipt()
+        del row["include_sha256"], row["output_sha256"]  # older local KLT rows
+        self.assertEqual(self.grade(row, local=True)["verdict"], "error")
+        self.assertEqual(self.grade(row, good, local=True)["verdict"], "fail")
+        # A failed attempt at the same deck cannot vouch for another run's waveform.
+        failed = dict(good, output_sha256={}, result=dict(
+            good["result"], status="error", exit_code=1, outputs=[], missing_outputs=["wave.txt"]))
+        self.assertEqual(self.grade(row, failed, local=True)["verdict"], "error")
+        row["output_sha256"] = {"wave.txt": run.sha(self.asserted)}
+        self.assertIn("detector.spice", self.grade(row, failed, local=True)["reason"])
+        self.assertIn("detector.spice", self.grade(row, dict(good, output_sha256={}), local=True)["reason"])
+        for key, result in (({}, {"id": "other"}), ({"deck_sha256": "wrong"}, {})):
+            wrong = dict(good, key=dict(good["key"], **key), result=dict(good["result"], **result))
+            self.assertIn("different unit or deck", self.grade(row, wrong, local=True)["reason"])
         row["output_sha256"] = {"wave.txt": run.sha(self.quiet)}
-        self.assertEqual(grade(), "error")
+        self.assertEqual(self.grade(row, good, local=True)["verdict"], "error")
+
+    def test_fleet_row_without_worker_hashes_is_not_filled_from_disk(self):
+        row = self.units[0]
+        self.assertEqual(self.grade(row, self.receipt())["verdict"], "fail")
+        # Includes the KLT 0.10.9 batch shape and an unhashed control log.
+        for field in ("include_sha256", "output_sha256", "stdout_sha256", "stderr_sha256"):
+            partial = {k: v for k, v in row.items() if k != field}
+            self.assertIn("report row has no worker SHA-256", self.grade(partial, self.receipt())["reason"])
+        (self.work / "out" / self.case.uid / "stdout.bin").write_bytes(b"trip_a = 1e-3")
+        self.assertIn("stdout sha256", self.grade(row)["reason"])
+
+    def test_fleet_submission_requires_a_collecting_klt(self):
+        for banner in ("klt 0.10.9", "klt 0.10.15", "unknown"):
+            with self.assertRaisesRegex(ValueError, "0.10.16"):
+                run.check_fleet_klt(banner)
+        run.check_fleet_klt("klt 0.10.16")
+        run.check_fleet_klt("klt 0.10.17.dev283+g753a987db5f4")
 
 
 class ArchivedSupplyGrid(unittest.TestCase):

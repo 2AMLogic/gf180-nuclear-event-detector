@@ -69,9 +69,20 @@ The second request uses the first results to select:
 `record` checks the executing worker's PDK and engine for each graded unit.
 The staged deck must match the generated fixture and the worker deck hash,
 and the worker's included detector must match the checkout. A disk-resumed
-unit needs a source report matching its deck and waveform hashes. A unit with unknown origin grades as an error. The checker reads each
-waveform once and compares those bytes with the hash in the fleet report and
-any completion receipt for that unit and deck.
+unit needs a source report matching its deck and waveform hashes. A unit with
+unknown origin grades as an error. The checker reads each waveform once and
+grades the bytes it compared with the worker hash.
+
+A fleet report row must itself carry the SHA-256 of the included detector, the
+waveform, and both simulator logs (the pulse control reads its measured trip
+current from the log). A completion receipt on disk can reject a row but never
+fills in a missing hash, since it may come from another attempt. Submit with
+klt 0.10.16 or newer (`supply_run.py` refuses an older one); it completes rows
+from the collected job's receipts. The fleet worker must record log hashes
+(klt 0.10.11 or newer). That version is not checked before submission; a report
+without them grades as an error. The local `nominal` check also accepts a
+receipt from a successful run that produced the graded waveform, for older
+klt versions.
 
 The appended Markdown record links to a `corners/` bundle. In `results.json`,
 each stage lists the source report digest and the unit IDs for each job.
