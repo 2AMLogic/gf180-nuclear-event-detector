@@ -1,0 +1,12 @@
+* tb_threshold, joint population (global and local variation, statistical
+* sections). sw_stat_global has no klt sim request field, so it is set here,
+* after the model sections; sw_stat_mismatch is set by
+* monte_carlo.mismatch_scale. The global-only paired replay uses this same
+* file with mismatch_scale 0. The probes below read the drawn global
+* parameters that act on the reference and the transfer.
+.include tb_mc_body.spice
+.param sw_stat_global=1
+Bvth0n nvth0n 0 V={nfet_06v0_vth0}
+Bvth0p nvth0p 0 V={pfet_06v0_vth0}
+Brshp nrshp 0 V={mc_rsh_ppolyf_u_1k_6p0}
+Brshu nrshu 0 V={mc_rsh_pplus_u}

@@ -195,3 +195,30 @@ class Receiver(unittest.TestCase):
         m = self.measure("0 5 3u 5 4u 0 6u 0 7u 3", "PWL(0 5 4u 5 5u 4)")
         self.assertAlmostEqual(m["width"] * 1e6, 6.4 - 3.7, places=4)
         self.assertEqual(m["released"], 1)
+
+
+class RecordedResidualIntervals(unittest.TestCase):
+    def test_archived_intervals_match_raw_logs_and_sum_to_width(self):
+        records = sorted((generate.HERE / "records").glob("*-residual.json"))
+        self.assertTrue(records)
+        for path in records:
+            data = json.loads(path.read_text())
+            cases = {"design": data, **data["trials"]}
+            for label, case in cases.items():
+                log = generate.HERE / "corners" / path.stem / f"{label}.log.gz"
+                m = runner.parse_measurements(gzip.decompress(log.read_bytes()).decode())
+                self.assertEqual(m, case["measurements"], label)
+            m = data["measurements"]
+            for tag in data["runs"]:
+                with self.subTest(record=path.stem, tag=tag):
+                    parts = sum(m[f"{name}_{tag}"] for name in (
+                        "start_us", "comparator_us", "latch_us", "output_us",
+                        "swing_us", "current_us", "cap_us"))
+                    self.assertAlmostEqual(
+                        parts, m[f"width_us_{tag}"] - m[f"ideal_us_{tag}"], places=5)
+                    self.assertAlmostEqual(
+                        sum(m[f"{name}_{tag}"] for name in data["intervals"]),
+                        m[f"width_us_{tag}"], places=5)
+                    self.assertAlmostEqual(
+                        m[f"residual_us_{tag}"],
+                        m[f"width_us_{tag}"] - m[f"ideal_us_{tag}"], places=5)

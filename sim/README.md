@@ -96,6 +96,11 @@ PDK needed). Under the hood the CLI is the generic harness:
   cross-check, which are not grid evidence. For the original JSON labels on
   trip currents, see the
   [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
+  Its statistical extension is `tb_threshold/mc.py` (see *Statistical runs*
+  below). **No selection or Monte Carlo request is committed**: the timing-pair
+  trim (#105) changed the detector after that deterministic record, so the
+  sample conditions cannot be derived until the grid is re-run. There is no
+  statistical result; the latest statistical record's status is `error`.
 - [`tb_flag_reset/`](tb_flag_reset/README.md) measures the 10 nF latch reset
   drive against the latch's switching requirement (#118).
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
@@ -384,7 +389,8 @@ Each record's R column is the signed share at each point, so `R_int` in MΩ is
 
 - The trimmed resistance range is from `ff_27c_4.50v` to `ss_125c_5.50v`,
   leaving 2.31 points to the lower bound and 2.34 to the upper.
-- The nine 10 pF width misses are the nine `ss` points in both grids (#96).
+- The nine 10 pF width misses are the nine `ss` points in both grids. The
+  10 pF residual is examined under #96 below and tracked by #114.
 - In the trimmed grid, FLAG stayed low at 10 nF in the 5 µs run of
   `ff_-40c_4.50v` and in the 1 µs run of `ff_125c_5.00v`. The other step size
   at each of those points released. The affected width, residual and step
@@ -435,6 +441,88 @@ dependence of the pin loads. The midpoint pad alone has a ±0.121 pF spread in
 the cited Liberty data. Full row 4 verification also needs the statistical and
 physical evidence of decisions 0004 and 0007.
 
+### Where the 10 pF residual comes from (#96)
+
+The diagnostic measures the pulse at tt / 27 °C / 5 V on detector
+`3e4c34f2…2bbde4`, the baseline before the #105 resistor trim. Its numbers,
+including the sizing trials, have not been re-measured on the trimmed pair. Revision `d10145c` samples voltage and charge over the
+same ramp interval and re-derives each sizing trial from a schematic copy. [Corrected record](tb_flag/records/20261229-213235-d10145c-residual.json)
+and [raw logs](tb_flag/corners/20261229-213235-d10145c-residual/) supersede
+the [earlier diagnostic](tb_flag/records/20261229-194642-d771530-residual.json).
+
+The fixture, reset, TEST stimulus, 10 kΩ pull-up and 10 pF `FLAG` load are
+those of the row 4 bench. The residual is `W - R_int x C_total`, and the
+terms below add up to it at each endpoint.
+
+| Term (µs) | 10 pF | 10 nF |
+|---|---:|---:|
+| `FLAG` falls through 0.3 VDD to timing node release | -0.004 | -0.004 |
+| Ramp to `VREF`: swing differs from the `R_int` voltage | +0.032 | -1.021 |
+| Ramp to `VREF`: stretch current differs from the `R_int` current | -0.029 | -26.713 |
+| Ramp to `VREF`: effective capacitance differs from the estimate | -0.041 | -1.801 |
+| **`CSET` crosses `VREF` to `RCMP` reaching 0.2 VDD (timer comparator)** | **+1.395** | **+7.790** |
+| `RCMP` to `Q` falling (latch) | +0.036 | +2.950 |
+| `Q` falls to `FLAG` rising through 0.3 VDD | +0.036 | +0.068 |
+| Residual | +1.425 (+14.245 pp) | -18.73 (-0.187 pp) |
+
+- The timer comparator delay is 1.395 of the 1.425 µs at 10 pF. The
+  allocation of ±2 points is ±0.2 µs there. When `RCMP` reaches 0.2 VDD,
+  the instantaneous `CSET − VREF` is +144 mV at 10 pF and +0.749 mV at
+  10 nF. Both are transient overdrives. A static trip offset would require
+  a DC measurement.
+- The ramp begins when `QB` falls through 0.5 VDD and ends when `CSET`
+  crosses `VREF`. At 10 pF, `CSET` is +0.309 mV before TEST, −2.881 mV
+  at release and 1.011794 V at the crossing. Starting the voltage swing
+  at release accounts for +0.032 µs. After release, `CSET` dips to
+  −5.423 mV. The probe divides the integrated stretch current by the voltage
+  rise over that same interval to obtain an effective capacitance of
+  9.960 pF. Its −0.041 µs term includes any charge injection after the
+  release crossing. Separating that charge from physical capacitance
+  requires measuring the other branch currents.
+- Repeating 10 pF at maximum steps of 10 ns, 1 ns and 200 ps gave widths of
+  11.5591, 11.5602 and 11.5603 µs, and residuals of +14.245 to +14.257 points.
+  The numerical step accounts for about 0.001 µs.
+- At all three 10 pF steps the settled and pulse low levels stayed at or
+  below 0.039 V and `FLAG` released to 0.7 VDD. The 11.56 µs width is
+  inside the 7–13 µs window. Only the residual fails at this point.
+- The nominal result matches the
+  [first capture](tb_flag/records/20261229-025150-24d9f34-nominal.json)
+  (11.5592 µs, +14.246 points). Between that capture and the measured
+  detector, the input stage and detection comparator changed (#90, #94); no
+  timing or stretcher device did.
+
+Each 10 pF sizing trial starts from the same captured schematic. Changing
+a device width also updates its source and drain areas, perimeters and
+resistance squares in the bench copy.
+
+| Trial (bench copy only) | Tail current (µA) | Total `CSET` (pF) | Comparator delay (µs) | Width (µs) | Residual (µs) |
+|---|---:|---:|---:|---:|---:|
+| schematic | 0.41 | 10.00 | 1.395 | 11.559 | 1.425 |
+| tail width x4 | 1.64 | 10.07 | 0.928 | 11.179 | 0.978 |
+| tail width x16 | 6.54 | 10.15 | 0.606 | 10.961 | 0.676 |
+| second stage widths /4 | 0.41 | 10.00 | 1.055 | 11.223 | 1.088 |
+| second stage pull-up width x4 | 0.41 | 10.00 | 1.374 | 11.533 | 1.398 |
+| mirror length /4 | 0.41 | 10.00 | 1.318 | 11.486 | 1.355 |
+| input pair length /4 | 0.41 | 8.73 | 1.011 | 9.947 | 1.098 |
+| tail x16, mirror and input lengths /4 | 6.56 | 8.76 | 0.345 | 9.310 | 0.431 |
+
+The smallest trial residual is 0.431 µs, above the 0.2 µs allocation.
+The tail and input pair changes also move the `CSET` pin capacitance.
+These trials cover timing at the nominal point. Standby current, comparator
+mismatch and timing at other corners remain open for any redesign. The limiting
+observation is the timer comparator's delay on a 0.1 V/µs ramp. Still open:
+
+- Which internal node of the comparator sets the delay. The trials show it
+  responds to tail current, input capacitance and second-stage size, but the
+  record does not split the delay between the two stages.
+- Whether a redesigned timer comparator can hold the total delay terms within
+  0.2 µs over the 45-point grid (the recorded grid's 10 pF residual reaches
+  +19.25 points on the trimmed pair) inside the rows 7 and 8 current budgets and the `CSET`
+  capacitance budget.
+
+Both questions are tracked by #114. Replay at `d10145c` with
+`python3 -m sim.tb_flag.residual_probe`.
+
 ### Run commands
 
 Run these from the repository root.
@@ -479,6 +567,81 @@ the `klt sim` reports. A completed sweep with no trip or release is an
 electrical miss. A missing rising trip also leaves its two voltage probes
 unavailable. A failed probe at an observed trip, an incomplete sweep, or an
 omitted corner is recorded as an error.
+
+### Statistical runs (`tb_threshold/mc.py`, row 2's >= 300-sample part)
+
+`mc.py` extends `bench.py` without changing it. The deterministic record names
+the conditions; every statistical run is one `klt sim` Monte Carlo request at
+one condition, so no population is ever pooled with another:
+
+The commands below need a deterministic record of the current detector: re-run
+the grid (above), set `DETERMINISTIC_RECORD` in `mc.py` to it, and commit what
+`select` and `requests` write. Both `requests` and `grade` recompute the
+selection from that grid, the current detector and the saved tie tolerance.
+`grade` also checks the request files against the generator before reading
+the fleet reports.
+
+```bash
+python3 -m sim.tb_threshold.mc select            # testbench/mc/selection.json from the deterministic record
+python3 -m sim.tb_threshold.mc requests          # testbench/mc/<run>.request.json, seeds fixed beforehand
+python3 -m sim.tb_threshold.mc select --check && python3 -m sim.tb_threshold.mc requests --check
+```
+
+`select` takes, per setting, corner and active limit (accuracy low and high,
+hysteresis), the supply and temperature with the smallest margin in record
+`DETERMINISTIC_RECORD`, keeping every point tied within one graded sweep
+step (`0.0005 x I_set`). Each distinct supply/temperature pair chosen by a
+fixed corner at a setting gets one joint run there. On the pre-trim grid
+(`20261229-092817-21146d8`), the default tolerance gives 30 fixed-corner runs
+and 6 joint conditions. At `--tie-tol 1e-6` the counts are 23 and 6. Run *i*
+draws seeds `110000 + 1000 i + k`, k = 0..299 (`seed_mode: sequential`); the
+global-only replay of a joint run shares its seeds, and two one-seed repeats
+replay k = 17 of a fixed-corner and of a joint run. The bench is
+`testbench/tb_mc_body.spice` (the deterministic fixture plus a canary matched
+pair and switch probe nodes), included by `tb_mc_fixed.spice` (`sw_stat_global`
+0, the corner's normal sections, `mismatch_scale: 1`) and `tb_mc_joint.spice`
+(`sw_stat_global` 1, the statistical sections, probes of the drawn global
+parameters). `klt sim` has no request field for `sw_stat_global`, so the case
+netlists set it; the `up.sw_global` measurement reads the evaluated value back.
+
+Submit to the batch fleet and keep each request's output directory, then
+collect each finished job as a gzipped report under `corners/<id>/`:
+
+```bash
+cd sim/tb_threshold/testbench/mc
+klt sim <run>.request.json --backend batch --require-pdk-match --wait-for-capacity 600 \
+    --submit-only -o ../../_build/mc-fleet/<run> --format json
+klt sim --job-status <job id> --format json
+klt sim <run>.request.json --backend batch --require-pdk-match --attach <job id> \
+    -o ../../_build/mc-fleet/<run> --report-out ../../corners/<id>/<run>.report.json.gz --format json
+```
+
+Write the job ids and their states to `corners/<id>/jobs.json` (a
+`{run: {job_id, state}}` map, under a `jobs` key as in the first record) so
+the record can name a run that never launched, then grade:
+
+```bash
+python3 -m sim.tb_threshold.mc grade <id> --klt-yield "uvx --from klayout-tools[yield] klt yield"
+```
+
+`grade` refuses a report that is not a fleet run of its committed request
+(KLT simulation request identity, reported measurement limits, netlist
+digests, `monte_carlo` settings, worker PDK stamp, and each seed's process,
+ordered model sections, temperature and supply). Collection needs a KLT
+report with `environment.request_identity` and per-sample `process_sections`.
+The grader runs `klt yield` on each population report and each derived
+`M_local` sample set, and writes `records/<id>.md`. A completed trip that
+misses the rise or hysteresis limit counts as a failure and contributes to
+the worst case. The resistor voltage and paired transfer ratios are reported
+against the factor allocations in decision 0002. A sample
+with a missing value or a failed step is an error, never dropped. The record
+is also `error`, whatever the samples did, if a required run (the one-seed
+repeats included) has no report, the draw is not held between the sweeps, a
+switch reads back wrong, the witness does not vary in a run with mismatch on, a
+joint sample has no replay pair with equal globals, a repeated seed exceeds its
+tolerances, or `klt yield` exits non-zero or omits a graded measurement. A job the
+fleet accepted but did not launch (`batch_no_capacity`) leaves the record
+`error` with the job named: the grid is never run locally.
 
 ## Records are append-only evidence
 
