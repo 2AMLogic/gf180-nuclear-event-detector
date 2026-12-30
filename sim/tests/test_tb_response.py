@@ -13,7 +13,12 @@ from sim.tb_response import bench, decks, measure
 class ResponseTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.detector = decks.bc.DETECTOR.read_bytes().decode()
+        # The netlist the pinned threshold record ran, so that a later design
+        # change does not break these checks. The bench itself reads design/.
+        snapshot = (decks.threshold.HERE / "netlist-snapshots" /
+                    f"{decks.DEFAULT_THRESHOLD}.spice").read_bytes().decode()
+        end = f".ends {decks.bc.SUBCKT}\n"
+        cls.detector = snapshot[:snapshot.index(end) + len(end)]
         cls.trips = decks.threshold_trips(decks.DEFAULT_THRESHOLD, cls.detector)
         cls.case = next(decks.cases(cls.trips, nominal=True))
 
