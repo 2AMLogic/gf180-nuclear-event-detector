@@ -45,3 +45,37 @@ python3 -m sim.harness.cli run sim/tb_flag_reset --backend batch --max-workers 8
   --unit-timeout 1200 --max-units-per-job 23
 python3 -m sim.tb_flag.release_control   # release-checker negative control
 ```
+
+## Result: adequately driven in simulation
+
+[`20261230-012536-b543888`](records/20261230-012536-b543888.md) is `pass`,
+45 of 45 points. Detector netlist SHA-256
+`17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc` (unchanged
+since `697c28c`); PDK `open_pdks f6eeac7d…`; ngspice 47.
+
+| Quantity | Worst over 45 points |
+|---|---|
+| Margin, drive − requirement | 150 ns at `ff_-40c_5.50v` (2 ns and 0.5 ns) |
+| Slack, settled to end of drive | 149 ns at `ff_-40c_5.50v` |
+| Requirement, after crossover | at most 5 ns (±5 ns) |
+| Settle, after crossover | 5.1 ns at `sf_125c_5.50v` (±5 ns) |
+| Drive change, 2 ns to 0.5 ns | 1.2 % |
+
+The two failing corner/step pairs of the trimmed grid:
+
+| Pair | Margin, 2 ns / 0.5 ns | Stuck state reproduced in this bench |
+|---|---|---|
+| `ff_-40c_4.50v`, 5 µs | 153.5 / 153.4 ns | yes: FLAG/VDD 0.015, Q = QB at 19 ms |
+| `ff_125c_5.00v`, 1 µs | 240.7 / 240.9 ns | no: the added elements change the step sequence |
+
+The second pair's stuck state is reproduced on the unchanged row 4 fixture by
+the [latch probe](../tb_flag/records/20261229-204919-a1bccec-latch.md).
+
+**Cause.** The latch needs RCMP for only a few nanoseconds past crossover, and
+the loop supplies at least 149 ns. In the one stuck waveform inspected by hand
+(`ff_-40c_4.50v`, 5 µs, reltol 1e-3), a single accepted step of about 400 ns
+spanned the whole transition and landed on the balance point. A stiff
+integrator taking a step much longer than the latch time constant damps the
+unstable mode instead of following it. The correction is therefore in the
+bench: the row 4 10 nF runs use reltol 1e-4. It is a tolerance that gave
+correct results here, not a guarantee against such a step on another circuit.

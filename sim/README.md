@@ -96,6 +96,8 @@ PDK needed). Under the hood the CLI is the generic harness:
   cross-check, which are not grid evidence. For the original JSON labels on
   trip currents, see the
   [archived report unit correction](tb_threshold/corners/20261229-004958-243a650/README.md).
+- [`tb_flag_reset/`](tb_flag_reset/README.md) measures the 10 nF latch reset
+  drive against the latch's switching requirement (#118).
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
   commands are under *Replaying `tb_flag`* below.
@@ -395,9 +397,28 @@ balance point of the NOR latch. The baseline circuit does the same at other
 maximum steps, and both circuits release in every probed case at
 `reltol=1e-4`. [Probe](tb_flag/records/20261229-204919-a1bccec-latch.md);
 replay with `python3 -m sim.tb_flag.latch_probe`. So the trim did not
-introduce this. It does show that the self-timed reset can bring the simulated
-latch to its balance point. How the physical circuit resolves there is
-unverified, and no record here shows reliable release.
+introduce this. The follow-up below traces it to the solver tolerance. Silicon
+behaviour is unverified.
+
+### Release fix and reset margin (#118)
+
+The reset drive is adequate in simulation: it outlasts the latch's requirement
+by at least 150 ns over the 45 points
+([`tb_flag_reset`](tb_flag_reset/README.md)). The stuck state comes from the
+solver tolerance, so the circuit is unchanged and the row 4 10 nF runs now use
+`reltol=1e-4`.
+[`20261230-005836-ca44d63`](tb_flag/records/20261230-005836-ca44d63.md)
+supersedes the trimmed grid above and is still `fail`:
+
+- All 90 10 nF transients (45 points at 5 µs and 1 µs) release, with no 10 nF
+  check missed. The 5 µs minus 1 µs width is -0.073 to +0.004 µs.
+- `V_OL` settled and pulse are at most 0.066 V at both endpoints.
+- At 10 pF the residual allocation misses at all 45 points and the width at the
+  nine `ss` points (#96, #114). The 10 pF widths are unchanged.
+
+The [release-checker control](tb_flag/records/20261230-release-control.json)
+(`python3 -m sim.tb_flag.release_control`) shows `released_long` accepting the
+bench and rejecting two traces that assert and never release.
 
 ### Timing resistor length
 
