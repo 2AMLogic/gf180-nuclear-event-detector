@@ -100,6 +100,12 @@ PDK needed). Under the hood the CLI is the generic harness:
   trim (#105) changed the detector after that deterministic record, so the
   sample conditions cannot be derived until the grid is re-run. There is no
   statistical result; the latest statistical record's status is `error`.
+- [`tb_response/`](tb_response/README.md) measures row 3 pulse capture and delay using
+  the rising trip recorded for each setting and corner on the same detector.
+  The pre-trim archive verifies the worker PDK for 33 qualifying pulses and
+  their 33 half-step repeats. All 33 missed capture or exceeded the width
+  limit. Worker evidence for the other 656 units is pending.
+  [45-corner provenance correction](tb_response/records/20261230-043842-36e98b4-worker-provenance.json)
 - `tb_flag/` measures the row 4 open-drain low voltage, contiguous pulse
   width and release against decision 0004. The nominal and fleet replay
   commands are under *Replaying `tb_flag`* below.
@@ -124,7 +130,7 @@ on the current one. The December 16 record `20261216-014222-8d697b7` graded the
 archived versions of both benches. Earlier records stay as evidence.
 
 The timing-resistor trim (#105) changed the detector after the `tb_bit`, `tb_threshold`,
-`tb_sense_bias`, `tb_standby` and `tb_immunity` records named in this file.
+`tb_sense_bias`, `tb_standby`, `tb_immunity` and `tb_response` records named in this file.
 Where they say "current detector" they mean the one before the trim. Those
 benches have not been rerun on the trimmed circuit.
 
