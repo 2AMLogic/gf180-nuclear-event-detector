@@ -1,0 +1,7 @@
+klt sim: notice: splitting 45 decks into 2 batch jobs of at most 23 decks each (shard map: /home/ubuntu/GitHub/gf180-nuclear-event-detector/.loom/worktrees/pr-123/sim/tb_flag_reset/corners/20261230-054929-6b992f9/fleet/out/batch-shards.json)
+klt: batch job klt-sim-a11c2fb983a9 submitting to s3://<bucket>/jobs/klt-sim-a11c2fb983a9
+klt: batch job klt-sim-e43e4b9b8592 submitting to s3://<bucket>/jobs/klt-sim-e43e4b9b8592
+klt: batch job klt-sim-a11c2fb983a9 state=running elapsed=32s instance=i-074956386dca6e382
+klt: batch job klt-sim-e43e4b9b8592 state=running elapsed=32s instance=i-0ec0eeb347f9ee5bd
+klt: batch job klt-sim-a11c2fb983a9 state=running elapsed=278s instance=i-074956386dca6e382
+klt: batch job klt-sim-e43e4b9b8592 state=running elapsed=278s instance=i-0ec0eeb347f9ee5bd

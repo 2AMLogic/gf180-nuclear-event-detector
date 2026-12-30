@@ -37,16 +37,6 @@ The requirement is measured by removing the drive, so it is an upper bound on
 the ladder above, at the drive's own slow edge. It says nothing about noise,
 mismatch, layout parasitics or measured silicon.
 
-## Records predate the current bench
-
-The bench now interpolates the crossover and waveform samples on the accepted
-time vector, and fails a missing crossover, end of drive or settled state (at
-least 1000 ns of post-drive run is graded). The record below was collected
-before that change, so its waveform samples are labeled with rounded instants
-and its timing precision note applies to it only. Neither this bench nor the
-row 4 grid (which now requires FLAG to stay released to the end) has been
-rerun on all 45 points since.
-
 ## Replay
 
 ```bash
@@ -58,31 +48,36 @@ python3 -m sim.tb_flag.release_control   # release-checker negative control
 
 ## Result: adequately driven in simulation
 
-[`20261230-012536-b543888`](records/20261230-012536-b543888.md) is `pass`,
-45 of 45 points. Detector netlist SHA-256
+[`20261230-054929-6b992f9`](records/20261230-054929-6b992f9.md) is `pass`,
+45 of 45 points. It supersedes `20261230-012536-b543888`, collected before the
+bench interpolated samples and failed a missing end of drive. Detector netlist SHA-256
 `17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc` (unchanged
 since `697c28c`); PDK `open_pdks f6eeac7d…`; ngspice 47.
 
 | Quantity | Worst over 45 points |
 |---|---|
-| Margin, drive − requirement | 150 ns at `ff_-40c_5.50v` (2 ns and 0.5 ns) |
-| Slack, settled to end of drive | 149 ns at `ff_-40c_5.50v` |
-| Requirement, after crossover | at most 5 ns (±5 ns) |
-| Settle, after crossover | 5.1 ns at `sf_125c_5.50v` (±5 ns) |
-| Drive change, 2 ns to 0.5 ns | 1.2 % |
+| Margin, drive − requirement | 151 ns at `ff_-40c_5.50v` (2 ns and 0.5 ns) |
+| Slack, settled to end of drive | 150 ns at `ff_-40c_5.50v` |
+| Requirement, after crossover | at most 0 ns on the ladder (±5 ns) |
+| Settle, after crossover | 1.7 ns at `ss_125c_4.50v` (±5 ns) |
+| Drive change, 2 ns to 0.5 ns | 0.19 % |
+| Observed after drive ends | at least 5.6 µs |
+
+After the drive ends, all three resolved runs hold Q below 0.001 VDD and QB
+and FLAG above 0.999 VDD at every point.
 
 The two failing corner/step pairs of the trimmed grid:
 
 | Pair | Margin, 2 ns / 0.5 ns | Stuck state reproduced in this bench |
 |---|---|---|
-| `ff_-40c_4.50v`, 5 µs | 153.5 / 153.4 ns | yes: FLAG/VDD 0.015, Q = QB at 19 ms |
-| `ff_125c_5.00v`, 1 µs | 240.7 / 240.9 ns | no: the added elements change the step sequence |
+| `ff_-40c_4.50v`, 5 µs | 154.8 / 154.9 ns | yes: FLAG/VDD 0.015 at 19 ms |
+| `ff_125c_5.00v`, 1 µs | 240.5 / 240.7 ns | no: the added elements change the step sequence |
 
 The second pair's stuck state is reproduced on the unchanged row 4 fixture by
 the [latch probe](../tb_flag/records/20261229-204919-a1bccec-latch.md).
 
 **Cause.** The latch needs RCMP for only a few nanoseconds past crossover, and
-the loop supplies at least 149 ns. In the one stuck waveform inspected by hand
+the loop supplies at least 150 ns. In the one stuck waveform inspected by hand
 (`ff_-40c_4.50v`, 5 µs, reltol 1e-3), a single accepted step of about 400 ns
 spanned the whole transition and landed on the balance point. A stiff
 integrator taking a step much longer than the latch time constant damps the

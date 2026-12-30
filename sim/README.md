@@ -419,18 +419,25 @@ by at least 150 ns over the 45 points
 ([`tb_flag_reset`](tb_flag_reset/README.md)). The stuck state comes from the
 solver tolerance, so the circuit is unchanged and the row 4 10 nF runs now use
 `reltol=1e-4`.
-[`20261230-005836-ca44d63`](tb_flag/records/20261230-005836-ca44d63.md)
-supersedes the trimmed grid above and is still `fail`:
+[`20261230-054929-6b992f9`](tb_flag/records/20261230-054929-6b992f9.md)
+is the current row 4 record. It supersedes `20261230-005836-ca44d63`, which
+superseded the trimmed grid above but checked only that FLAG reached the high
+level once. It is still `fail`:
 
 - All 90 10 nF transients (45 points at 5 µs and 1 µs) release, with no 10 nF
-  check missed. The 5 µs minus 1 µs width is -0.073 to +0.004 µs.
+  check missed. FLAG stays at or above 0.7 VDD from its first qualifying high
+  to the 20 ms observation end. The smallest hold margin is 0.9 mV at 5 µs and
+  5.0 mV at 1 µs; the minimum includes that first sample just past the
+  threshold, so it depends on the step sequence. The 5 µs minus 1 µs width is
+  -0.073 to +0.004 µs.
 - `V_OL` settled and pulse are at most 0.066 V at both endpoints.
 - At 10 pF the residual allocation misses at all 45 points and the width at the
-  nine `ss` points (#96, #114). The 10 pF widths are unchanged.
+  nine `ss` points (#96, #114). All widths equal those of the superseded record.
 
-The [release-checker control](tb_flag/records/20261230-release-control.json)
+The [release-checker control](tb_flag/records/20261230-release-control-first-high.json)
 (`python3 -m sim.tb_flag.release_control`) shows `released_long` accepting the
-bench and rejecting two traces that assert and never release.
+bench and rejecting a clamped timer, a late re-assertion and the retained
+`reltol=1e-3` condition.
 
 ### Timing resistor length
 
