@@ -396,8 +396,9 @@ def _unit_file(outdir: Path, unit_id: str, filename: str) -> Path:
     return expected
 
 
-def _unit_output(outdir: Path, unit: dict, completion: dict) -> tuple[str, int]:
-    """Read and verify the worker streams, returning text and an unhashed-stream count."""
+def _unit_output(outdir: Path, unit: dict, completion: dict, *,
+                 collected_hashes: dict | None = None) -> tuple[str, int]:
+    """Read and verify the worker streams. A publisher can retain hashes of these exact bytes."""
     unit_id = unit["id"]
     streams = []
     unhashed = 0
@@ -420,11 +421,13 @@ def _unit_output(outdir: Path, unit: dict, completion: dict) -> tuple[str, int]:
             data = path.read_bytes()
         except OSError as exc:
             raise FleetError("units", f"unit {unit_id}: cannot read collected {filename}: {exc}") from exc
-        if digests:
+        if digests or collected_hashes is not None:
             digest = _sha256(data)
             if any(expected != digest for expected in digests):
                 raise FleetError("provenance", f"unit {unit_id}: collected {key} sha256 does not match the worker")
-        else:
+            if collected_hashes is not None:
+                collected_hashes[digest_key] = digest
+        if not digests:
             unhashed += 1
         streams.append(data.decode("utf-8", errors="replace"))
     return "\n".join(streams), unhashed

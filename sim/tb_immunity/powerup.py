@@ -40,6 +40,7 @@ if str(REPO) not in sys.path:
 from sim.harness import toolchain  # noqa: E402
 from sim.harness.corners import build_grid, resolve_corners, supply_points  # noqa: E402
 from sim.harness.pdk import find_pdk  # noqa: E402
+from sim.tb_response.provenance import save_origin_report  # noqa: E402
 
 DETECTOR = REPO / "design" / "gf180_nuclear_event_detector.spice"
 SUBCKT = "gf180_nuclear_event_detector"
@@ -211,6 +212,7 @@ def submit(work: Path, *, resume: bool = False) -> int:
         "--format", "json",
     ]
     if resume:
+        save_origin_report(work)
         command.append("--resume")
     with (work / "klt.stdout").open("w") as out:
         return subprocess.run(command, stdout=out, check=False).returncode

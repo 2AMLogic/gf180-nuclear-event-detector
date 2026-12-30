@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
@@ -26,10 +25,7 @@ from sim.tb_immunity.supply import (
     primary_cases,
     worst_ripple,
 )
-
-
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
+from sim.tb_response.provenance import attributed_jobs, digest as sha, unit_passed
 
 
 def dump(path, value):
@@ -59,57 +55,83 @@ def prepare(work, cases, pdk):
     )
 
 
+def check_worker_hash(filename, expected, *manifests):
+    stamps = [m[filename] for m in manifests if m and filename in m]
+    if not stamps or any(stamp != expected for stamp in stamps):
+        raise ValueError(f"{filename}: missing or mismatched worker hash")
+
+
+def read_unit(work, case, pdk, row, detector_sha):
+    uid = case.uid
+    expected = sha(deck(case, pdk).encode())
+    if sha((work / "decks" / f"{uid}.spice").read_bytes()) != expected or row.get("deck_sha256") != expected:
+        raise ValueError("staged or executed deck differs from the requested case")
+
+    out = work / "out"
+    path = fleet._unit_file(out, uid, "unit.json")
+    receipt, key, completed = {}, {}, {}
+    stamps = {"deck_sha256": expected}
+    if path.is_file():
+        raw = path.read_bytes()
+        receipt = json.loads(raw)
+        key, completed = receipt.get("key", {}), receipt.get("result", {})
+        if (key.get("deck_sha256") != expected or completed.get("id") != uid
+                or completed.get("deck_sha256", expected) != expected):
+            raise ValueError("completion receipt belongs to a different unit or deck")
+        stamps["receipt_sha256"] = sha(raw)
+
+    # Older KLT versions only stamp includes and outputs in the unit receipt.
+    check_worker_hash("detector.spice", detector_sha, row.get("include_sha256"), key.get("includes"))
+    wave = fleet._unit_file(out, uid, "wave.txt").read_bytes()
+    wave_sha = sha(wave)
+    check_worker_hash("wave.txt", wave_sha, row.get("output_sha256"),
+                      receipt.get("output_sha256"), completed.get("output_sha256"))
+    log, _ = fleet._unit_output(out, row, completed, collected_hashes=stamps)
+    return dict(evaluate(case, row["status"], log, wave), **stamps, wave_sha256=wave_sha)
+
+
 def read_stage(work, cases, pdk, local=False):
-    payload = json.loads((work / "report.json").read_text())
+    raw = (work / "report.json").read_bytes()
+    payload = json.loads(raw)
     rows = {r["id"]: r for r in payload["units"]}
     if len(rows) != len(payload["units"]) or rows.keys() - {c.uid for c in cases}:
         raise ValueError(f"{work}: duplicate or unexpected unit")
+    report_sha = sha(raw)
+    job_errors = fleet._job_failures(payload, rows)
     if local:
         provenance = {"local": payload["environment"], "pdk": pdk.version}
-    elif not any(r.get("status") == "pass" for r in rows.values()):
-        provenance = {"jobs": []}
     else:
-        provenance = powerup.provenance(payload, pdk)
-        if not provenance["jobs"] or not all(j["job_id"] for j in provenance["jobs"]):
-            raise ValueError(f"{work}: missing fleet job identity")
-        provenance["klt_version"] = payload["environment"].get("klt_version")
+        eligible = {uid for uid, row in rows.items() if unit_passed(row)} - job_errors.keys()
+        jobs = []
+        if eligible:
+            origins = (p.read_bytes() for p in sorted((work / "origin-reports").glob("*.json")))
+            jobs = attributed_jobs(payload, report_sha, origins, pdk, eligible)
+            covered = {uid for job in jobs for uid in job["unit_ids"]}
+            job_errors.update(dict.fromkeys(eligible - covered, "missing verified originating worker report"))
+        provenance = {
+            "pdk": pdk.version, "variant": pdk.variant,
+            "engines": sorted({job["engine_version"].split()[0] for job in jobs}),
+            "jobs": jobs, "report_sha256": report_sha,
+            "klt_version": payload.get("environment", {}).get("klt_version"),
+        }
+
     detector_sha = sha(powerup.DETECTOR.read_bytes())
     if sha((work / "decks/detector.spice").read_bytes()) != detector_sha:
         raise ValueError(f"{work}: detector differs from this checkout")
 
     results = {}
-    job_errors = fleet._job_failures(payload, rows)
-    out = work / "out"
     for c in cases:
-        uid = c.uid
-        row = rows.get(uid, {})
-        status = job_errors.get(uid) or row.get("status", "missing unit")
-        if status == "pass" and (row.get("timed_out") or row.get("exit_code") != 0):
-            status = f"simulator timeout or invalid exit code {row.get('exit_code')!r}"
+        row = rows.get(c.uid, {})
+        status = job_errors.get(c.uid) or row.get("status", "missing unit")
+        if status == "pass" and not unit_passed(row):
+            status = "incomplete simulator run or waveform output"
         if status != "pass":
-            results[uid] = {"verdict": "error", "reason": status, "diagnostics": row.get("diagnostics")}
+            results[c.uid] = {"verdict": "error", "reason": status, "diagnostics": row.get("diagnostics")}
             continue
-        path = work / "decks" / (uid + ".spice")
-        expected = sha(deck(c, pdk).encode())
-        if sha(path.read_bytes()) != expected or row.get("deck_sha256") != expected:
-            raise ValueError(f"{uid}: staged or executed deck differs from the requested case")
-        if powerup.include_hashes(work, uid, row).get("detector.spice") != detector_sha:
-            raise ValueError(f"{uid}: worker detector hash missing or mismatched")
         try:
-            wave = fleet._unit_file(out, uid, "wave.txt")
-            receipt_path = fleet._unit_file(out, uid, "unit.json")
-            receipt = json.loads(receipt_path.read_text()) if receipt_path.is_file() else {}
-            log, _ = fleet._unit_output(out, row, receipt.get("result", {}))
-            digest = sha(wave.read_bytes())
-            stamped = receipt.get("output_sha256", {}).get("wave.txt")
-            if stamped is not None and stamped != digest:
-                raise ValueError("collected waveform differs from the worker hash")
-            result = evaluate(c, status, log, wave)
-            result["wave_sha256"] = digest
-        except (OSError, ValueError, fleet.FleetError) as exc:
-            result = {"verdict": "error", "reason": str(exc)}
-        result["deck_sha256"] = expected
-        results[uid] = result
+            results[c.uid] = read_unit(work, c, pdk, row, detector_sha)
+        except (OSError, ValueError, KeyError, fleet.FleetError) as exc:
+            results[c.uid] = {"verdict": "error", "reason": str(exc)}
     return results, provenance
 
 
@@ -323,24 +345,41 @@ def render(cases, extra, results, detector_sha, scope):
     return verdict, "\n".join(lines) + "\n"
 
 
-def archive(bundle, stages, witnesses):
-    """Freeze every actual deck and log, and the full limiting and control traces."""
+def archive(bundle, stages, witnesses, results, detector_sha):
+    """Retain the source reports, decks, logs, receipts and selected graded traces."""
+    def write_checked(z, path, name, expected):
+        if expected is None:  # Keep available diagnostics for errored cases.
+            if path.is_file():
+                z.write(path, name)
+            return
+        raw = path.read_bytes()
+        if sha(raw) != expected:
+            raise ValueError(f"{path}: file changed since collection")
+        z.writestr(name, raw)
+
     with ZipFile(bundle / "evidence.zip", "x", compression=ZIP_DEFLATED) as z:
-        for work, cases in stages:
+        for stage, (work, cases, provenance) in stages.items():
+            prefix = f"reports/{stage}"
+            final_sha = provenance["report_sha256"]
+            write_checked(z, work / "report.json", f"{prefix}/report.json", final_sha)
+            for digest in sorted({j["report_sha256"] for j in provenance["jobs"]} - {final_sha}):
+                name = f"origin-reports/{digest}.json"
+                write_checked(z, work / name, f"{prefix}/{name}", digest)
             for c in cases:
                 uid = c.uid
+                result = results[uid]
                 path = work / "decks" / f"{uid}.spice"
-                if path.is_file():
-                    z.write(path, f"{uid}/{path.name}")
+                write_checked(z, path, f"{uid}/{path.name}", result.get("deck_sha256"))
+                if "receipt_sha256" in result:
+                    path = fleet._unit_file(work / "out", uid, "unit.json")
+                    write_checked(z, path, f"{uid}/unit.json", result["receipt_sha256"])
                 for stream in ("stdout", "stderr"):
                     log = fleet._unit_file(work / "out", uid, stream + ".bin")
-                    if log.is_file():
-                        z.write(log, f"{uid}/{stream}.log")
-                if uid in witnesses:
+                    write_checked(z, log, f"{uid}/{stream}.log", result.get(f"{stream}_sha256"))
+                if uid in witnesses and "wave_sha256" in result:
                     wave = fleet._unit_file(work / "out", uid, "wave.txt")
-                    if wave.is_file():
-                        z.write(wave, f"{uid}/wave.txt")
-        z.write(stages[0][0] / "decks/detector.spice", "detector.spice")
+                    write_checked(z, wave, f"{uid}/wave.txt", result["wave_sha256"])
+        write_checked(z, stages["primary"][0] / "decks/detector.spice", "detector.spice", detector_sha)
 
 
 def local_submit(work, pdk):
@@ -396,7 +435,7 @@ def main():
         local_submit(work, pdk)
     results, primary_jobs = read_stage(work, cases, pdk, local)
     if not local and not primary_jobs["jobs"]:
-        raise ValueError(f"{work}: no primary fleet unit completed; inspect the klt report")
+        raise ValueError(f"{work}: no primary unit has verified fleet evidence; inspect the KLT report")
     extra = checks(cases, results)
     second = work / "checks"
     if args.command == "checks" or local:
@@ -417,7 +456,7 @@ def main():
         rid, bundle = report.reserve_record_id(powerup.REPO, powerup.HERE, git=git)
         path = powerup.HERE / "records" / (rid + ".md")
         md += (
-            f"\n[Decks, simulator logs and selected full traces](../corners/{rid}/evidence.zip) · "
+            f"\n[KLT reports, decks, simulator logs and selected full traces](../corners/{rid}/evidence.zip) · "
             f"[All measured values, worker identities and hashes](../corners/{rid}/results.json)\n"
         )
         worst = worst_ripple(cases, results)
@@ -427,7 +466,8 @@ def main():
         witnesses.update(
             c.uid for c in cases if c.kind == "large" and results[c.uid]["verdict"] == "fail"
         )
-        archive(bundle, [(work, cases), (second, extra)], witnesses)
+        stages = {"primary": (work, cases, primary_jobs), "checks": (second, extra, check_jobs)}
+        archive(bundle, stages, witnesses, results, detector_sha)
     dump(
         bundle / "results.json",
         {

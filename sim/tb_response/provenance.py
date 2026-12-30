@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from pathlib import Path
 
 from sim.harness import fleet
 from sim.mc_model_check.generate import pdk_stamp
@@ -11,6 +12,17 @@ from sim.mc_model_check.generate import pdk_stamp
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def save_origin_report(work: Path):
+    """KLT replaces report.json on resume, even after a partial submission."""
+    previous = work / "report.json"
+    if previous.is_file():
+        raw = previous.read_bytes()
+        if json.loads(raw).get("units"):
+            origins = work / "origin-reports"
+            origins.mkdir(exist_ok=True)
+            (origins / f"{digest(raw)}.json").write_bytes(raw)
 
 
 def cached_ids(report):
@@ -23,8 +35,9 @@ def cached_ids(report):
 
 
 def unit_passed(unit):
-    return (unit["status"] == "pass" and unit["exit_code"] == 0 and not unit["timed_out"]
-            and not unit["missing_outputs"] and "wave.txt" in unit["outputs"])
+    return (unit.get("status") == "pass" and unit.get("exit_code") == 0
+            and unit.get("timed_out") is False and unit.get("missing_outputs") == []
+            and "wave.txt" in (unit.get("outputs") or []))
 
 
 def executed_jobs(report):
@@ -75,19 +88,8 @@ def unit_hashes(unit):
     return deck, wave
 
 
-def worker_coverage(report, report_sha, origins, pdk):
-    """Map every final unit to its source job, checked against the exact graded bytes.
-
-    An earlier report can supply evidence only for cached units. Its overall
-    run may have failed on other shards, but its *originating job* must have
-    succeeded. Disk-cached rows cannot vouch for a previous worker.
-    """
-    remote = report["environment"].get("remote") or {}
-    states = [remote.get("state")]
-    for shard in remote.get("shards", []):
-        states.extend((shard.get("state"), (shard.get("remote") or {}).get("state")))
-    if {"timeout", "cancelled", "failed"}.intersection(states):
-        raise ValueError("final KLT report contains a failed fleet job")
+def attributed_jobs(report, report_sha, origins, pdk, eligible_ids):
+    """Bind eligible units to their actual workers, including origins of disk resumes."""
     units = {u["id"]: u for u in report["units"]}
     cached = cached_ids(report)
     bindings = {}
@@ -107,21 +109,45 @@ def worker_coverage(report, report_sha, origins, pdk):
             for uid in matched:
                 if unit_hashes(rows[uid]) != unit_hashes(units[uid]):
                     raise ValueError(f"{uid}: deck or waveform differs from worker {facts['job_id']}")
+                for field in ("include_sha256", "stdout_sha256", "stderr_sha256"):
+                    if rows[uid].get(field) != units[uid].get(field):
+                        raise ValueError(f"{uid}: {field} differs from worker {facts['job_id']}")
                 if uid in bindings and bindings[uid] != facts["job_id"]:
                     raise ValueError(f"{uid}: conflicting originating worker jobs")
                 if uid not in bindings:
                     bindings[uid] = facts["job_id"]
                     owned.append(uid)
             if owned:
-                jobs.append(dict(facts, report_sha256=sha, unit_ids=owned))
+                jobs.append(dict(facts, pool_diagnostic=env["remote"].get("pool_diagnostic"),
+                                 report_sha256=sha, unit_ids=owned))
 
-    bind(report, report_sha, set(units))
+    bind(report, report_sha, eligible_ids)
     for raw in origins:
-        bind(json.loads(raw), digest(raw), cached)
-    missing = units.keys() - bindings.keys()
+        bind(json.loads(raw), digest(raw), cached & eligible_ids)
+    if len({job["engine_version"] for job in jobs}) > 1:
+        raise ValueError("worker jobs differ in engine version")
+    return jobs
+
+
+def worker_coverage(report, report_sha, origins, pdk):
+    """Map every final unit to its source job, checked against the exact graded bytes.
+
+    An earlier report can supply evidence only for cached units. Its overall
+    run may have failed on other shards, but its *originating job* must have
+    succeeded. Disk-cached rows cannot vouch for a previous worker.
+    """
+    remote = report["environment"].get("remote") or {}
+    states = [remote.get("state")]
+    for shard in remote.get("shards", []):
+        states.extend((shard.get("state"), (shard.get("remote") or {}).get("state")))
+    if {"timeout", "cancelled", "failed"}.intersection(states):
+        raise ValueError("final KLT report contains a failed fleet job")
+    units = {u["id"] for u in report["units"]}
+    jobs = attributed_jobs(report, report_sha, origins, pdk, units)
+    missing = units.difference(uid for job in jobs for uid in job["unit_ids"])
     if missing:
         raise ValueError(f"missing verified originating worker reports for {len(missing)} of "
                          f"{len(units)} units (first: {min(missing)})")
-    if len({job["engine_version"] for job in jobs}) != 1:
-        raise ValueError("worker jobs differ in engine version")
+    if not jobs:
+        raise ValueError("no verified worker jobs")
     return jobs

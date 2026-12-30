@@ -17,7 +17,7 @@ from sim.harness import runner, testbench, toolchain
 from sim.harness.report import format_record_id, git_provenance
 from sim.harness.pdk import find_pdk
 from sim.tb_response import decks, measure
-from sim.tb_response.provenance import digest, unit_passed, worker_coverage
+from sim.tb_response.provenance import digest, save_origin_report, unit_passed, worker_coverage
 
 OP_BENCH = testbench.Testbench(decks.HERE, "tb_response", decks.bc.DETECTOR,
                                measure={k: k for k in decks.OP_VALUES})
@@ -60,14 +60,7 @@ def simulate(work, pdk, nominal, resume=False):
     if not nominal:
         args += ["--wait-for-capacity", "600"]
     if resume:
-        # KLT replaces report.json on each attempt, including partial runs.
-        previous = work / "report.json"
-        if previous.is_file():
-            raw = previous.read_bytes()
-            if json.loads(raw).get("units"):
-                origins = work / "origin-reports"
-                origins.mkdir(exist_ok=True)
-                (origins / f"{digest(raw)}.json").write_bytes(raw)
+        save_origin_report(work)
         args.append("--resume")
     # On a local nominal run ngspice resolves the same $PDK_ROOT includes as a worker.
     env = os.environ.copy()

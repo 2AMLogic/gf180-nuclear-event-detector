@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from pathlib import Path
+from io import BytesIO
 from typing import NamedTuple
 
 from sim.harness.corners import PvtPoint, build_grid, resolve_corners, supply_points
@@ -249,15 +249,14 @@ def measure(case, rows):
     return dict(result, verdict="pass" if result["min_vih_margin_v"] >= 0 else "fail")
 
 
-def evaluate(case, status, log, wave: Path):
+def evaluate(case, status, log, wave: bytes):
     if status != "pass":
         return {"verdict": "error", "reason": f"simulator status {status}"}
     values, error = powerup.parse_log(log, ("trip_a",) if case.kind == "pulse" else ())
     if error:
         return {"verdict": "error", "reason": error}
     try:
-        with wave.open() as f:
-            rows = [Sample(*map(float, line.split())) for line in f if line.strip()]
+        rows = [Sample(*map(float, line.split())) for line in BytesIO(wave) if line.strip()]
         result = measure(case, rows)
         if case.kind == "pulse":
             if values["trip_a"] <= 0:

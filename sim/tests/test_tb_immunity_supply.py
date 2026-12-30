@@ -7,6 +7,11 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from sim.harness import toolchain
+from sim.mc_model_check.generate import pdk_stamp
 
 from sim.tb_immunity import supply as s
 from sim.tb_immunity import supply_run as run
@@ -79,7 +84,7 @@ class FullTraceChecker(unittest.TestCase):
 
     def test_partial_simulator_output(self):
         c, _ = quiet_step()
-        absent = Path("nonexistent/wave.txt")
+        absent = b""
         for status, log in (("timeout", ""), ("pass", "Error: transient failed"), ("pass", "")):
             self.assertEqual(s.evaluate(c, status, log, absent)["verdict"], "error")
         pulse = replace(c, kind="pulse", hz=100000)
@@ -134,17 +139,18 @@ class Acquisition(unittest.TestCase):
             path = work / "decks" / (cases[0].uid + ".spice")
             row = {
                 "id": cases[0].uid,
-                "status": "pass",
+                "status": "pass", "timed_out": False,
+                "outputs": ["wave.txt"], "missing_outputs": [],
                 "exit_code": 0,
                 "deck_sha256": run.sha(path.read_bytes()),
                 "include_sha256": {"detector.spice": "mismatch"},
             }
             (work / "report.json").write_text(json.dumps({"units": [row], "environment": {}}))
-            with self.assertRaisesRegex(ValueError, "detector hash"):
-                run.read_stage(work, cases, PDK, local=True)
+            rows, _ = run.read_stage(work, cases, PDK, local=True)
+            self.assertIn("detector.spice: missing or mismatched worker hash", rows[cases[0].uid]["reason"])
             path.write_text("* wrong case")
-            with self.assertRaisesRegex(ValueError, "executed deck"):
-                run.read_stage(work, cases, PDK, local=True)
+            rows, _ = run.read_stage(work, cases, PDK, local=True)
+            self.assertIn("executed deck", rows[cases[0].uid]["reason"])
 
     def test_cancelled_shard_and_corrupted_wave_cannot_pass(self):
         c = NOMINAL[0]
@@ -156,13 +162,14 @@ class Acquisition(unittest.TestCase):
             for stream in ("stdout.bin", "stderr.bin"):
                 (out / stream).write_text("")
             (out / "wave.txt").write_text("altered")
-            run.dump(out / "unit.json", {"output_sha256": {"wave.txt": "original"}})
             row = {
                 "id": c.uid,
-                "status": "pass",
+                "status": "pass", "timed_out": False,
+                "outputs": ["wave.txt"], "missing_outputs": [],
                 "exit_code": 0,
                 "deck_sha256": run.sha(s.deck(c, PDK).encode()),
                 "include_sha256": {"detector.spice": run.sha(s.powerup.DETECTOR.read_bytes())},
+                "output_sha256": {"wave.txt": run.sha(b"original")},
                 "stdout": f"{c.uid}/stdout.bin",
                 "stderr": f"{c.uid}/stderr.bin",
             }
@@ -171,3 +178,115 @@ class Acquisition(unittest.TestCase):
                 rows, _ = run.read_stage(work, [c], PDK, local=True)
                 self.assertEqual(rows[c.uid]["verdict"], "error")
                 self.assertIn(reason, rows[c.uid]["reason"])
+
+
+class WorkerEvidence(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.work = Path(scratch.name)
+        self.pdk = SimpleNamespace(**{**vars(PDK), "version": toolchain.load_pins()["pdk_version"]})
+        self.case, samples = quiet_step()
+        self.cases = [self.case, replace(self.case, setting="1mA")]
+        run.prepare(self.work, self.cases, self.pdk)
+        self.quiet = self.wave(samples)
+        samples[-1] = samples[-1]._replace(flag=0)
+        self.asserted = self.wave(samples)
+        self.units = []
+        for c in self.cases:
+            directory = self.work / "out" / c.uid
+            directory.mkdir(parents=True)
+            for stream in ("stdout.bin", "stderr.bin"):
+                (directory / stream).write_bytes(b"")
+            (directory / "wave.txt").write_bytes(self.asserted)
+            self.units.append({
+                "id": c.uid, "status": "pass", "exit_code": 0, "timed_out": False,
+                "deck_sha256": run.sha(s.deck(c, self.pdk).encode()),
+                "include_sha256": {"detector.spice": run.sha(s.powerup.DETECTOR.read_bytes())},
+                "outputs": ["wave.txt"], "missing_outputs": [],
+                "output_sha256": {"wave.txt": run.sha(self.asserted)},
+                "stdout": f"{c.uid}/stdout.bin", "stderr": f"{c.uid}/stderr.bin",
+            })
+
+    @staticmethod
+    def wave(samples):
+        return "".join(" ".join(map(str, row)) + "\n" for row in samples).encode()
+
+    def report(self, job_id, units):
+        stamp = {"variant": self.pdk.variant, "stamp_text": self.pdk.version,
+                 "stamp_sha256": pdk_stamp(self.pdk.version), "stamp_scope": "executed",
+                 "models_staged": False}
+        worker = {"pdk": stamp, "simulator": {"version_banner": "ngspice-47 : Circuit level simulation program"}}
+        return {"backend": "batch", "mode": "decks", "units": units,
+                "environment": {"remote": {"job_id": job_id, "state": "done", "worker_environment": worker}}}
+
+    def test_disk_resume_needs_original_job_even_with_matching_wave(self):
+        first, second = self.units
+        original = self.report("first", [first])
+        final = self.report("last", [dict(first, resumed=True, unverified_files=["PDK"]), second])
+        report = self.work / "report.json"
+        run.dump(report, final)
+        results, prov = run.read_stage(self.work, self.cases, self.pdk)
+        self.assertEqual(results[first["id"]]["verdict"], "error")
+        self.assertIn("originating worker", results[first["id"]]["reason"])
+        self.assertEqual(results[second["id"]]["verdict"], "fail")
+        self.assertEqual([(j["job_id"], j["unit_ids"]) for j in prov["jobs"]], [("last", [second["id"]])])
+
+        run.dump(report, original)
+        original_bytes = report.read_bytes()
+        with patch.object(s.powerup.subprocess, "run") as klt:
+            s.powerup.submit(self.work, resume=True)
+            self.assertIn("--resume", klt.call_args.args[0])
+        run.dump(report, final)
+        results, prov = run.read_stage(self.work, self.cases, self.pdk)
+        self.assertEqual([r["verdict"] for r in results.values()], ["fail", "fail"])
+        self.assertEqual([(j["job_id"], j["unit_ids"]) for j in prov["jobs"]],
+                         [("last", [second["id"]]), ("first", [first["id"]])])
+        stages = {"primary": (self.work, self.cases, prov)}
+        detector = first["include_sha256"]["detector.spice"]
+        run.archive(self.work, stages, {first["id"]}, results, detector)
+        with ZipFile(self.work / "evidence.zip") as archive:
+            self.assertEqual(archive.read("reports/primary/report.json"), report.read_bytes())
+            source = prov["jobs"][1]["report_sha256"]
+            self.assertEqual(archive.read(f"reports/primary/origin-reports/{source}.json"), original_bytes)
+            self.assertEqual(archive.read(f"{first['id']}/wave.txt"), self.asserted)
+
+        (self.work / "out" / first["id"] / "wave.txt").write_bytes(self.quiet)
+        bundle = self.work / "changed"
+        bundle.mkdir()
+        with self.assertRaisesRegex(ValueError, "changed since collection"):
+            run.archive(bundle, stages, {first["id"]}, results, detector)
+
+    def test_report_digest_rejects_replacement_that_would_change_the_grade(self):
+        uid = self.case.uid
+        run.dump(self.work / "report.json", self.report("job", self.units))
+        self.assertEqual(run.read_stage(self.work, self.cases, self.pdk)[0][uid]["verdict"], "fail")
+        self.assertEqual(s.evaluate(self.case, "pass", "", self.quiet)["verdict"], "pass")
+        (self.work / "out" / uid / "wave.txt").write_bytes(self.quiet)
+        result = run.read_stage(self.work, self.cases, self.pdk)[0][uid]
+        self.assertEqual(result["verdict"], "error")
+        self.assertIn("wave.txt: missing or mismatched worker hash", result["reason"])
+
+    def test_receipt_digests_require_unit_and_deck_identity(self):
+        row = self.units[0]
+        directory = self.work / "out" / self.case.uid
+        deck_hash = row["deck_sha256"]
+        receipt = {"key": {"deck_sha256": deck_hash}, "result": {"id": self.case.uid},
+                   "output_sha256": {"wave.txt": run.sha(self.asserted)}}
+        report = self.work / "report.json"
+
+        def grade():
+            # Local KLT can stamp outputs only in its completion receipt.
+            run.dump(report, {"environment": {}, "units": [row]})
+            return run.read_stage(self.work, [self.case], self.pdk, local=True)[0][self.case.uid]["verdict"]
+
+        row.pop("output_sha256")
+        self.assertEqual(grade(), "error")
+        run.dump(directory / "unit.json", receipt)
+        self.assertEqual(grade(), "fail")
+        for key, result in ((deck_hash, {"id": "other"}), ("wrong", {"id": self.case.uid})):
+            run.dump(directory / "unit.json", dict(receipt, key={"deck_sha256": key}, result=result))
+            self.assertEqual(grade(), "error")
+        run.dump(directory / "unit.json", receipt)
+        row["output_sha256"] = {"wave.txt": run.sha(self.quiet)}
+        self.assertEqual(grade(), "error")
