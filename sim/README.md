@@ -76,11 +76,13 @@ PDK needed). Under the hood the CLI is the generic harness:
   `records/20261225-222447-d23ae45/` passes: global and local variation each
   act, and the resistor has no local term. The tests grade that record,
   negative controls included.
-- `tb_immunity/` — power-up case of target-spec row 6 (record 0006): no flag
-  while VDD ramps from 0 V, over the 45-point grid, two ramp times and two
-  threshold settings. Record `20261229-034830-8d8bdad` **fails**: 173 of 180
-  points (168 at both step limits). The supply-step and ripple cases of row 6
-  are not benched; see its README.
+- [`tb_immunity/`](tb_immunity/README.md) grades the three supply disturbances
+  in row 6. Power-up record `20261229-034830-8d8bdad` **fails** at 173 of 180
+  points (168 at both step limits). The step and sine-ripple fixtures start
+  with the rail settled and TEST at 0 V. The trimmed detector's archive
+  reports 180 passing steps and 450 passing ripple points. **Grid verification
+  is incomplete** because the archive lacks per-unit fleet provenance.
+  [Evidence correction](tb_immunity/records/20261230-062222-d7255c4-worker-provenance.md)
 - `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
   grid, deterministic only. It is a `klt sim` request (DC sweeps per corner),
@@ -131,9 +133,9 @@ on the current one. The December 16 record `20261216-014222-8d697b7` graded the
 archived versions of both benches. Earlier records stay as evidence.
 
 The timing-resistor trim (#105) changed the detector after the `tb_bit`, `tb_threshold`,
-`tb_sense_bias`, `tb_standby`, `tb_immunity` and `tb_response` records named in this file.
+`tb_sense_bias`, `tb_standby`, power-up `tb_immunity` and `tb_response` records named in this file.
 Where they say "current detector" they mean the one before the trim. Those
-benches have not been rerun on the trimmed circuit.
+records have not been retaken on the trimmed circuit.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
