@@ -99,16 +99,14 @@ cards at every corner without a simulator.
 - `sim/toolchain.json` — pins: `pdk_version` (the exact `open_pdks` SOURCES
   line, CI installs the same revision), `ngspice_min_major` (46; CI builds
   exactly this major from source), `python_min` (3.9).
-- `sim/smoke/` — the neutral 3.3 V smoke bench: a diode-connected 3.3 V NMOS
-  operating point, deliberately device-level with no connection to this
-  block's function. Its `checks` are harness-plumbing bounds, not device
-  claims.
+- `sim/smoke/` archives the records, corner decks and logs, and netlist
+  snapshots of the retired 3.3 V NMOS bench. The 5 V bench exercises the
+  same harness checks in the supply domain selected by decision 0007.
 - `sim/smoke-5v/` — the neutral 5 V smoke bench: a diode-connected 6 V NMOS
   operating point plus a reverse-biased 6 V junction-diode leakage
   measurement and a poly resistor, proving the harness resolves 6 V-domain
-  devices and switches the non-MOS model sections at every corner. Same
-  harness-check rules; its diode/resistor process floors are the per-family
-  negative-control anchors.
+  devices and switches the non-MOS model sections at every corner. Its
+  negative control verifies corner switching for all three device families.
 - `sim/tests/` — stdlib `unittest` suite (run by `sim/smoke.sh` step 1):
   corner-bundle structure and deck composition checks that need no
   simulator, PDK, or install.

@@ -2,17 +2,10 @@
 * reverse-biased 6 V junction diode, and one poly resistor, DC operating
 * point.
 *
-* This circuit is deliberately device-level and generic: it carries no
-* statement about this repository's block, its spec, or its design. Where
-* the 3.3 V smoke bench (sim/smoke/) proves the harness over the MOS family
-* only, this bench exists to prove the harness over the NON-MOS families the
-* corner bundles now carry -- the junction diode and resistor sections a
-* nuclear-event detector's sensing element and 5 V domain need -- plus a
-* 6 V MOS device, at a 5 V nominal supply. A green run is evidence the
-* harness resolves 6 V-domain devices and switches the diode/resistor model
-* sections per corner; the selftest's sabotaged run (every family forced to
-* typical) fails the diode and resistor process-spread floors, proving that
-* switching is real for those families and not just for MOS.
+* This device-level circuit checks the harness at a 5 V nominal supply.
+* The normal run must resolve the 6 V devices and meet the MOS, diode and
+* resistor process-spread floors. Forcing every family to typical in the
+* selftest must collapse the spread below each floor.
 *
 * The harness owns .include/.lib/.temp/.control/.end and the definitions of
 * vdd_val/vdd_nom/temp_c (see sim/harness/testbench.py); this fragment
