@@ -8,6 +8,33 @@ _None yet._
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #117**: test(tb_threshold): statistical runs for row 2 - condition selection, 44 klt sim Monte Carlo requests, klt yield grader (fleet jobs pending)
+- **Issue #105** (closed): R_int exceeds its ±24-point allocation at ss / 125 °C (row 4 grid)
+- **Issue #110** (closed): Measure threshold spread from device mismatch with the statistical runs row 2 requires
+
+### 2026-12-29
+
+- **PR #115**: test(sim): attribute the 10 pF flag-width residual to the timer comparator delay
+- **PR #119**: design: trim the timing resistor pair to meet the row 4 resistance allocation
+- **PR #113**: test: measure built-in TEST injection and flag timing
+- **PR #111**: test: measure timing-resistor trims at the limiting flag corners
+- **PR #106**: test(sim): record the 45-point flag-output grid (row 4: fail)
+- **PR #104**: Fix the row 2 transfer factor and hysteresis misses with a cascoded comparator mirror
+- **PR #97**: feat(sim): grade flag output levels and programmed pulse widths
+- **PR #103**: Document which sensing input the power-up and threshold grids used
+- **PR #95**: sim: record the 45-corner detection-threshold grid (row 2 deterministic: fail)
+- **PR #98**: design: common-gate sensing input so SENSE stays reverse biased; row 1 passes 45/45 (#90)
+- **PR #101**: sim: run and record the power-up flag grid (row 6 power-up case: fail)
+- **Issue #96** (closed): Investigate the 10 pF flag-width residual above its two-point allocation
+- **Issue #91** (closed): Build the flag-output bench: low level, pulse width and release
+- **Issue #94** (closed): Fix the detection-threshold transfer factor and hysteresis misses found by the 45-point grid
+- **Issue #102** (closed): Mark the tb_immunity power-up record as taken on the old sensing circuit
+- **Issue #89** (closed): Run the 45-corner detection-threshold grid that #74 set up but never ran
+- **Issue #90** (closed): Change the sensing input so the junction stays reverse biased during large pulses
+- **Issue #92** (closed): Run the power-up flag test grid that #75 set up but never ran
+
 ### 2026-12-28
 
 - **PR #88**: Record corrected tb_standby and tb_sense_bias grids over the 45-point PVT matrix
