@@ -75,6 +75,26 @@ For a single-PVT fixture check with the pinned PDK and a local ngspice, run
 `python3 -m sim.tb_immunity.supply_run nominal --work sim/tb_immunity/_build/supply-nominal`.
 Its `summary.md`, deck-list reports and waveforms stay in scratch.
 
+### Recorded supply-step and ripple result
+
+**Both cases of row 6 pass in schematic simulation.** Record
+[`20261230-055422-dff3c44`](records/20261230-055422-dff3c44.md), detector
+SHA-256 `17ba477f…e5dacc`.
+
+- 180 of 180 step points and 450 of 450 ripple points pass, with no errors.
+- Lowest FLAG/VDD is 0.921 for a step (up, 10 µA, ff / 125 °C / 4.5 V) and
+  0.948 for ripple (10 MHz, 10 µA, ff / 125 °C / 4.5 V). The half-step repeat
+  of the ripple point reproduces it.
+- A pulse above the measured trip raises the flag during ripple at both
+  settings.
+- **Larger ripple does raise a false flag**, at tt / 27 °C / 5 V and 10 µA.
+  At 10 kHz, 0.5 V peak passes and 0.6 V peak fails. At 1 V peak, 3.7 kHz
+  passes and 4.6 kHz fails, while 100 kHz and above pass again. The junction
+  displacement current there is about 0.003 of the threshold current or less,
+  so the `f × V` cap of decision 0006 does not describe this failure. The
+  cause has not been investigated, and the amplitude margin has not been
+  measured at other PVT points or frequencies.
+
 ## Power-up
 
 `powerup.py` writes one self-contained deck per unit, so it has no
