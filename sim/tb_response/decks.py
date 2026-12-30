@@ -42,6 +42,12 @@ def threshold_trips(record_id, detector):
         raise ValueError("threshold detector snapshot differs")
     report_path = threshold.HERE / "corners" / record_id / "grid.report.json"
     report = json.loads(report_path.read_bytes())
+    detector_path = bc.DETECTOR.relative_to(bc.REPO_ROOT).as_posix()
+    closure = report["environment"].get("netlist_closure") or []
+    hashes = [entry.get("sha256") for entry in closure
+              if entry.get("scope") == "repo" and entry.get("path") == detector_path]
+    if hashes != [digest]:
+        raise ValueError(f"threshold grid netlist closure does not identify {detector_path} at {digest}")
     trips = {}
     for corner in report["corners"]:
         point = threshold.point_of(corner)

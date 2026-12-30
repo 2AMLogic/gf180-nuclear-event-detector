@@ -35,7 +35,7 @@ class ResponseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             decks.threshold_trips(decks.DEFAULT_THRESHOLD, self.detector + "\n")
 
-    def test_missing_corner_is_not_a_partial_grid(self):
+    def check_threshold_report(self, report, error):
         directory = decks.threshold.HERE
         with TemporaryDirectory() as temp:
             root = Path(temp)
@@ -45,11 +45,29 @@ class ResponseTest(unittest.TestCase):
                 (root / folder / f"{rid}.{ext}").symlink_to(directory / folder / f"{rid}.{ext}")
             report_dir = root / "corners" / rid
             report_dir.mkdir(parents=True)
-            report = json.loads((directory / "corners" / rid / "grid.report.json").read_bytes())
-            report["corners"].pop()
             (report_dir / "grid.report.json").write_text(json.dumps(report))
-            with patch.object(decks.threshold, "HERE", root), self.assertRaisesRegex(ValueError, "45"):
+            with patch.object(decks.threshold, "HERE", root), self.assertRaisesRegex(ValueError, error):
                 decks.threshold_trips(rid, self.detector)
+
+    def threshold_report(self):
+        path = decks.threshold.HERE / "corners" / decks.DEFAULT_THRESHOLD / "grid.report.json"
+        return json.loads(path.read_bytes())
+
+    def test_missing_corner_is_not_a_partial_grid(self):
+        report = self.threshold_report()
+        report["corners"].pop()
+        self.check_threshold_report(report, "45")
+
+    def test_threshold_grid_must_identify_the_executed_detector(self):
+        report = self.threshold_report()
+        closure = report["environment"]["netlist_closure"]
+        detector = next(e for e in closure if e["path"].startswith("design/"))
+        for entries in ([], [dict(detector, scope="external")],
+                        [dict(detector, sha256="0" * 64), dict(detector, path="other.spice")],
+                        [detector, dict(detector, sha256="0" * 64)]):
+            with self.subTest(entries=entries):
+                report["environment"]["netlist_closure"] = entries
+                self.check_threshold_report(report, "netlist closure")
 
     def test_integral_interpolates_both_trip_crossings(self):
         wave = [(0., 0.), (1., 2.), (3., 0.)]
@@ -67,6 +85,18 @@ class ResponseTest(unittest.TestCase):
         self.assertIsNone(flag["released_to_vih_s"])
         self.assertEqual(measure.verdict(flag, 1.6e-6, 5.)[0], "not captured")
         self.assertEqual(measure.edges([(0, 2), (1, 1), (2, 2)], 1, 1), [])
+
+    def test_release_at_exact_vih(self):
+        # A valid 10 us pulse. FLAG first attains VIH at 10.3 us, then
+        # stays there, falls away, or rises further. All three release.
+        for tail in (3.5, 2., 5.):
+            with self.subTest(tail=tail):
+                wave = [(t * 1e-6, 0, 0, 0, 0, 0, f) for t, f in
+                        [(0, 5), (0.1, 5), (0.2, 0), (10.1, 0), (10.2, 2),
+                         (10.3, 3.5), (10.4, 3.5), (11, tail)]]
+                flag = measure.receiver(wave, 5.)
+                self.assertEqual(flag["released_to_vih_s"], wave[5][0])
+                self.assertEqual(measure.verdict(flag, 0.12e-6, 5.)[0], "on time")
 
     def test_200ns_is_inclusive_and_invalid_output_is_not_late(self):
         flag = dict(idle_min_v=5., asserted_s=200e-9, released_to_vih_s=10.4e-6,

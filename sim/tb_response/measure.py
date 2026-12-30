@@ -10,6 +10,10 @@ from .decks import LIMIT, NOMINAL_WIDTH, ONSET, OP_VALUES, STOP
 TIME, IPH, SENSE, PG, TRIG, Q, FLAG = range(7)
 
 
+def crossing_time(a, b, column, level):
+    return a[TIME] + (b[TIME] - a[TIME]) * (level - a[column]) / (b[column] - a[column])
+
+
 def edges(rows, column, level):
     """Crossings as (direction, time, index after crossing), ignoring touches."""
     old_sign = 0
@@ -20,10 +24,7 @@ def edges(rows, column, level):
             continue
         sign = 1 if value > 0 else -1
         if old_sign and old_sign != sign:
-            prev = rows[i - 1]
-            t = prev[TIME] + (row[TIME] - prev[TIME]) * (level - prev[column]) / (
-                row[column] - prev[column])
-            events.append((sign, t, i))
+            events.append((sign, crossing_time(rows[i - 1], row, column, level), i))
         old_sign = sign
     return events
 
@@ -59,9 +60,11 @@ def receiver(rows, vdd):
         if fall + 1 < len(changes):
             _, release, hi = changes[fall + 1]
             width = release - assertion
-            next_fall = changes[fall + 2][1] if fall + 2 < len(changes) else math.inf
-            high = next((t for d, t, _ in edges(rows, FLAG, vih)
-                         if d > 0 and release <= t < next_fall), None)
+            next_low = changes[fall + 2][2] if fall + 2 < len(changes) else len(rows)
+            for i in range(hi, next_low):
+                if rows[i][FLAG] >= vih:
+                    high = crossing_time(rows[i - 1], rows[i], FLAG, vih)
+                    break
         vol = min(r[FLAG] for r in rows[lo:hi])
     return dict(idle_min_v=idle, asserted_s=assertion, deasserted_s=release,
                 released_to_vih_s=high, width_s=width, pulse_low_v=vol)

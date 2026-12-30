@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import gzip
-import hashlib
 import json
 import os
 import platform
@@ -14,17 +13,14 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-from sim.harness import fleet, runner, testbench, toolchain
+from sim.harness import runner, testbench, toolchain
 from sim.harness.report import format_record_id, git_provenance
 from sim.harness.pdk import find_pdk
 from sim.tb_response import decks, measure
+from sim.tb_response.provenance import digest, unit_passed, worker_coverage
 
 OP_BENCH = testbench.Testbench(decks.HERE, "tb_response", decks.bc.DETECTOR,
                                measure={k: k for k in decks.OP_VALUES})
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def request(cases, nominal):
@@ -58,11 +54,21 @@ def verify_inputs(work, cases, detector, pdk, nominal):
             raise ValueError(f"{case.id}: prepared deck differs from the current design or trip")
 
 
-def simulate(work, pdk, nominal):
+def simulate(work, pdk, nominal, resume=False):
     args = ["klt", "sim", "request.json", "--backend", "local" if nominal else "batch",
             "--format", "json", "--report-out", "report.json", "-o", "out"]
     if not nominal:
         args += ["--wait-for-capacity", "600"]
+    if resume:
+        # KLT replaces report.json on each attempt, including partial runs.
+        previous = work / "report.json"
+        if previous.is_file():
+            raw = previous.read_bytes()
+            if json.loads(raw).get("units"):
+                origins = work / "origin-reports"
+                origins.mkdir(exist_ok=True)
+                (origins / f"{digest(raw)}.json").write_bytes(raw)
+        args.append("--resume")
     # On a local nominal run ngspice resolves the same $PDK_ROOT includes as a worker.
     env = os.environ.copy()
     if nominal:
@@ -73,8 +79,7 @@ def simulate(work, pdk, nominal):
 
 def read_case(case, work, unit):
     uid = case.id
-    if (unit["status"] != "pass" or unit["exit_code"] != 0 or unit["timed_out"]
-            or unit["missing_outputs"] or "wave.txt" not in unit["outputs"]):
+    if not unit_passed(unit):
         raise ValueError(f"{uid}: incomplete klt unit")
     deck_sha = digest((work / "decks" / f"{uid}.spice").read_bytes())
     directory = work / "out" / uid
@@ -146,7 +151,8 @@ def summarize(cases, rows):
 
 def collect(work, cases, detector, pdk, threshold_id, nominal):
     verify_inputs(work, cases, detector, pdk, nominal)
-    report = json.loads((work / "report.json").read_bytes())
+    report_raw = (work / "report.json").read_bytes()
+    report = json.loads(report_raw)
     expected_backend = "local" if nominal else "batch"
     if report["backend"] != expected_backend or report["mode"] != "decks" or report["status"] != "pass":
         raise ValueError("incomplete run or wrong klt backend")
@@ -158,11 +164,9 @@ def collect(work, cases, detector, pdk, threshold_id, nominal):
         provenance = {"runner": "klt sim local, single PVT point",
                       "engine_version": environment["engine_version"], "pdk": pdk.version}
     else:
-        provenance = fleet.check_provenance(report, pdk)
-        remote = environment["remote"]
-        for job in [remote] + [s["remote"] for s in remote.get("shards", [])]:
-            if job.get("state") in ("timeout", "cancelled", "failed"):
-                raise ValueError(f"failed fleet job: {job.get('job_id')}")
+        paths = sorted((work / "origin-reports").glob("*.json"))
+        jobs = worker_coverage(report, digest(report_raw), (p.read_bytes() for p in paths), pdk)
+        provenance = {"runner": "klt sim deck list, backend batch", "jobs": jobs}
     rows = {case.id: read_case(case, work, units[case.id]) for case in cases}
     return {
         "scope": "nominal smoke" if nominal else "row 3 deterministic 45-corner grid",
@@ -171,7 +175,7 @@ def collect(work, cases, detector, pdk, threshold_id, nominal):
         "threshold_report_sha256": digest((decks.threshold.HERE / "corners" / threshold_id /
                                            "grid.report.json").read_bytes()),
         "request_sha256": digest((work / "request.json").read_bytes()),
-        "klt_report_sha256": digest((work / "report.json").read_bytes()),
+        "klt_report_sha256": digest(report_raw),
         "nominal_supply_v": decks.NOMINAL_SUPPLY_V, "supply_tolerance": decks.SUPPLY_TOLERANCE,
         "sense_diagnostics": {
             "routing_estimate_f": decks.ROUTING_F,
@@ -219,6 +223,16 @@ def publish(work, parent, record_id, record):
         if digest(report) != record["klt_report_sha256"]:
             raise ValueError("klt report changed since collection")
         (stage / "klt.report.json.gz").write_bytes(gzip.compress(report, mtime=0))
+        required = {job["report_sha256"] for job in record["toolchain"]["jobs"]}
+        required.discard(record["klt_report_sha256"])
+        for path in (work / "origin-reports").glob("*.json"):
+            raw = path.read_bytes()
+            sha = digest(raw)
+            if sha in required:
+                (stage / f"klt.{sha}.json.gz").write_bytes(gzip.compress(raw, mtime=0))
+                required.remove(sha)
+        if required:
+            raise ValueError("originating worker reports changed since collection")
         (stage / "result.json").write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
         stage.rename(target)
     return target
@@ -226,14 +240,16 @@ def publish(work, parent, record_id, record):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare", "submit", "record", "nominal"))
+    parser.add_argument("command", choices=("prepare", "submit", "resume", "record", "nominal"))
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--threshold-record", default=decks.DEFAULT_THRESHOLD)
+    parser.add_argument("--detector", type=Path, default=decks.bc.DETECTOR,
+                        help="detector netlist to exercise (defaults to the current design)")
     args = parser.parse_args(argv)
     nominal = args.command == "nominal"
     try:
         work = args.work.resolve()
-        detector = decks.bc.DETECTOR.read_bytes().decode("utf-8")
+        detector = args.detector.read_bytes().decode("utf-8")
         pdk = find_pdk()
         drifts = toolchain.check(pdk.version, runner.ngspice_version(), platform.python_version())
         if drifts:
@@ -242,9 +258,9 @@ def main(argv=None):
         if args.command in ("prepare", "nominal"):
             prepare(work, cases, detector, pdk, nominal)
             print(f"Prepared {len(cases)} units in {work}", flush=True)
-        if args.command in ("submit", "nominal"):
+        if args.command in ("submit", "resume", "nominal"):
             verify_inputs(work, cases, detector, pdk, nominal)
-            simulate(work, pdk, nominal)
+            simulate(work, pdk, nominal, resume=args.command == "resume")
         if args.command in ("record", "nominal"):
             record = collect(work, cases, detector, pdk, args.threshold_record, nominal)
             now = dt.datetime.now(dt.timezone.utc)
