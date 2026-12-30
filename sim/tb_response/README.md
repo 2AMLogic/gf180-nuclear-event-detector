@@ -30,6 +30,39 @@ This writes `nominal.json` in the work directory. Both record commands return
 0 for a pass, 3 for a completed electrical failure or inconclusive result,
 and 1 for a simulation, provenance or input error.
 
+## 45-corner result
+
+[Record `20261230-035820-ec38a59`](records/20261230-035820-ec38a59/result.json)
+**fails row 3**. It ran detector `3e4c34f2…bbde4` against threshold record
+`20261229-092817-21146d8`. Of 360 qualifying pulses, 72 were on time
+(7.67–12.26 ns), 288 were not captured and none were late. All 360 half-step
+repeats agreed, both below-trip controls stayed quiet and the 201 ns fixture
+graded late. Neither current setting passes.
+
+| Setting | Rise | Decay | On time | Never asserted | Invalid width |
+|---|---|---|---|---|---|
+| 10 µA | 0.1, 1 ns | 5 ns, 1 µs | 0 / 180 | 180 | 0 |
+| 1 mA | 0.1, 1 ns | 5 ns | 0 / 90 | 90 | 0 |
+| 1 mA | 0.1, 1 ns | 1 µs | 72 / 90 | 0 | 18 |
+
+- No uncaptured pulse brought TRIG to half supply. The signal stopped at or
+  before PG in all 270 of them.
+- The 18 invalid pulses are the nine `ss` points at both rise times. FLAG
+  asserted, but stayed low for 13.7–14.3 µs against the 13 µs limit.
+- At the slowest valid capture (`sf`, 125 °C, 4.5 V, 1 mA, 0.1 ns rise, 1 µs
+  decay, 12.26 ns) the longest stage was Q to FLAG, 4.71 ns. PG to TRIG took
+  4.57 ns.
+
+**This record predates the timing-pair trim (#105).** The detector in `design/`
+has since changed and no threshold grid exists for it, so the bench refuses the
+default record there. The trim changed the two timing resistors. Its effect on
+these verdicts has not been measured. To rerun, record a threshold grid on the
+new netlist and pass its ID with `--threshold-record`.
+
+A shard refused for fleet capacity can be resubmitted from the work directory
+with `klt sim request.json --backend batch --format json --report-out
+report.json -o out --wait-for-capacity 600 --resume`.
+
 ## Nominal measurement
 
 At tt, 27 °C and 5 V, all four 10 µA cases and both 1 mA cases with 5 ns
@@ -41,7 +74,7 @@ agreed, and both below-trip controls remained quiet.
 At the slower valid capture, PG crossing its DC trip voltage to TRIG rising
 through half supply took 4.49 ns, the longest measured stage interval.
 At 10 µA and 1 µs decay, PG reached its reference for both rises and TRIG
-stayed below half supply. The full PVT result requires the batch grid.
+stayed below half supply.
 
 ## Stimulus and receiver
 
