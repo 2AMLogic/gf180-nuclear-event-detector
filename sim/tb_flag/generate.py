@@ -43,11 +43,11 @@ PULSE_MEASURES = ("initial", "qbefore", "qbbefore", "triggered", "asserted", "vo
             "lasttime", "width", "cratio", *ALLOCATIONS)
 
 
-def external_pf(total):
-    return total - CSET_PIN - CSET_PAD - CSET_FIXTURE
+def external_pf(total, pin_pf=CSET_PIN):
+    return total - pin_pf - CSET_PAD - CSET_FIXTURE
 
 
-def fragment(detector=None):
+def fragment(detector=None, *, pin_pf=CSET_PIN):
     if detector is None:
         detector = bc.detector_text()
     header = bc.header(BENCH, "Row 4 TEST-edge fixture, loads in pF.", detector)
@@ -67,7 +67,7 @@ cfrx flag 0 {FLAG_RECEIVER:g}p
 cffix flag 0 {FLAG_FIXTURE:g}p
 ccpad cset 0 {CSET_PAD:g}p
 ccfix cset 0 {CSET_FIXTURE:g}p
-cext cset 0 {external_pf(10):.10g}p
+cext cset 0 {external_pf(10, pin_pf):.10g}p
 
 * Hold the actual output driver on for DC V_OL and the pin loading measurements.
 * Open the probe and latch holds before each reset-initialized transient.
@@ -162,7 +162,7 @@ def sustained_release():
     ]
 
 
-def analyses(runs=RUNS):
+def analyses(runs=RUNS, *, pin_pf=CSET_PIN):
     lines = [
         "op",
         "let const.dc_vol_v = v(flag)",
@@ -196,7 +196,7 @@ def analyses(runs=RUNS):
         if total == 10000:
             lines.append(f"option reltol={LONG_RELTOL}")
         lines += [
-            f"alter cext = {external_pf(total):.10g}p",
+            f"alter cext = {external_pf(total, pin_pf):.10g}p",
             "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
             f"tran {step} {stop:g} 0 {step}",
             *receiver(stop),
@@ -220,7 +220,7 @@ def analyses(runs=RUNS):
     return lines
 
 
-def manifest(runs=RUNS):
+def manifest(runs=RUNS, *, pin_pf=CSET_PIN):
     measures = {name: f"const.{name}" for name in (
         "dc_vol_v", "dc_gate_ratio", "rint_mohm", "cset_pin_pf", "flag_pin_pf", "flag_total_pf", "fixture_pf",
     )}
@@ -253,7 +253,8 @@ def manifest(runs=RUNS):
         "claim": "Decision 0004 deterministic levels, fixed-nominal widths and signed allocations under the estimated loads.",
         "netlist": "tb_flag.spice", "netlist_provenance": "schematic (embedded derived detector)",
         "nominal_supply_v": 5, "supply_tolerance": 0.1, "temperatures_c": [-40, 27, 125],
-        "corners": ["mos"], "options": ["method=gear"], "analyses": bc.declare_constants(analyses(runs)),
+        "corners": ["mos"], "options": ["method=gear"],
+        "analyses": bc.declare_constants(analyses(runs, pin_pf=pin_pf)),
         "measure": measures, "checks": checks,
         "evidence": {"notes": [
             "Receiver margins use instantaneous VDD. A missing V_IL crossing pair fails width. In that case width and the unavailable residual are encoded as zero; the allocation table marks the missing measurement.",

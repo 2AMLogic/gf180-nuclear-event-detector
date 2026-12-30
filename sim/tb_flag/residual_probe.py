@@ -3,7 +3,10 @@
 Also sizes, in bench-only copies at 10 pF, how the delay responds to the timer
 comparator's device dimensions.
 
-python3 -m sim.tb_flag.residual_probe [--record NEW.json]
+python3 -m sim.tb_flag.residual_probe [--stage-point tt|ss] [--record NEW.json]
+
+With --stage-point, split the 10 pF comparator delay at OT1 on the original
+fixture, at tt / 27 C / 5 V or ss / 125 C / 5.5 V, with three step limits.
 
 Same fixture, reset, TEST stimulus and FLAG load as ``generate``; only saved
 vectors, measurements and (for the repeats) the maximum transient step differ.
@@ -73,10 +76,18 @@ VALUES = (
 )
 
 
-def intervals(tag, total):
+STAGE_POINTS = {"tt": PvtPoint(CORNERS["tt"], 27, 5.0), "ss": PvtPoint(CORNERS["ss"], 125, 5.5)}
+STAGE_INTERVALS = {
+    "first_stage_us": "CSET crosses VREF rising -> OT1 falls through 1.0 V",
+    "second_stage_us": "OT1 falls through 1.0 V -> RCMP rises through 0.2 VDD",
+}
+STAGE_VALUES = (*STAGE_INTERVALS, "ot1_at_crossing_v", "rcmp_at_boundary_v")
+
+
+def intervals(tag, total, stages=False):
     """Control lines run after the receiver measurement of one transient."""
     half = "$&half"
-    return [
+    lines = [
         "let const.half = v(vdd)[0]/2",
         "let const.rtrip = 0.4*const.half",
         "let ramp = v(cset) - v(xdut.vref)",
@@ -131,9 +142,22 @@ def intervals(tag, total):
         f"let const.i_tail_ua_{tag} = 1e6*abs(itail)",
         f"let const.i_out_ua_{tag} = 1e6*abs(iout)",
     ]
+    if stages:
+        # OT1 drives the second-stage NMOS gate. Keep the same absolute gate
+        # level at both points, and measure how far RCMP has risen there.
+        lines += [
+            f"meas tran tgate when v(xdut.ot1)=1 td={g.ONSET} fall=1",
+            "meas tran gate_at_ramp find v(xdut.ot1) at=$&tramp",
+            "meas tran output_at_gate find v(xdut.rcmp) at=$&tgate",
+            f"let const.first_stage_us_{tag} = 1e6*(tgate-tramp)",
+            f"let const.second_stage_us_{tag} = 1e6*(trcmp-tgate)",
+            f"let const.ot1_at_crossing_v_{tag} = gate_at_ramp",
+            f"let const.rcmp_at_boundary_v_{tag} = output_at_gate",
+        ]
+    return lines
 
 
-def analyses(runs=RUNS):
+def analyses(runs=RUNS, stages=False):
     """The generated analyses, with interval measurements added to each run."""
     lines = []
     pending = iter(runs)
@@ -141,14 +165,16 @@ def analyses(runs=RUNS):
     for line in g.analyses(runs):
         if line.startswith("save v(flag)"):
             line += " " + EXTRA_SAVE
+            if stages:
+                line += " v(xdut.ot1)"
         if line.startswith("alter cext = ") and run is not None:
-            lines += intervals(run[0], run[1])
+            lines += intervals(run[0], run[1], stages)
         if line.startswith("alter cext = "):
             run = next(pending)
         lines.append(line)
         if line.startswith("let const.rint_mohm"):
             lines.append(f"let const.rint_a = {g.RINT_CURRENT}")
-    return g.bc.declare_constants(lines + intervals(run[0], run[1]))
+    return g.bc.declare_constants(lines + intervals(run[0], run[1], stages))
 
 
 def capture_inputs():
@@ -168,8 +194,8 @@ def capture_inputs():
     return source, schematic, detector
 
 
-def resized(schematic, scales):
-    """Re-derive a bench copy so the symbol binds geometry to its new W and L."""
+def scaled_schematic(schematic, scales):
+    """Resize symbols before derivation so their diffusion geometry tracks W and L."""
     for key, scale in scales.items():
         instance, dim = key.split(":")
         name = re.escape(instance.removeprefix("X"))
@@ -179,19 +205,24 @@ def resized(schematic, scales):
         )
         if count != 1:
             raise ValueError(f"expected one {instance} {dim}, found {count}")
-    detector = derive_netlist.derive(schematic, g.bc.SUBCKT)
+    return schematic
+
+
+def resized(schematic, scales):
+    detector = derive_netlist.derive(scaled_schematic(schematic, scales), g.bc.SUBCKT)
     return ("* Bench-only resized schematic copy.\n" + g.fragment(detector)).encode("utf-8")
 
 
-def bench(source, runs):
+def bench(source, runs, stages=False):
     """Specialize the validated bench, keeping its fixture and simulator options."""
     manifest = json.loads(source.captured_manifest())
     run_manifest = g.manifest(runs)
     measures = run_manifest["measure"]
     measures.pop("step_delta_us", None)
+    values = (*VALUES, *STAGE_VALUES) if stages else VALUES
     for tag, *_ in runs:
-        measures.update({f"{n}_{tag}": f"const.{n}_{tag}" for n in VALUES})
-    manifest.update(analyses=analyses(runs), measure=measures, checks=run_manifest["checks"])
+        measures.update({f"{n}_{tag}": f"const.{n}_{tag}" for n in values})
+    manifest.update(analyses=analyses(runs, stages), measure=measures, checks=run_manifest["checks"])
     return replace(
         source,
         manifest_bytes=(json.dumps(manifest, indent=2) + "\n").encode("utf-8"),
@@ -231,6 +262,8 @@ def publish_record(record, logs, evidence, raw_logs):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage-point", choices=STAGE_POINTS,
+                        help="measure both comparator stages at 10 pF on the named baseline point")
     parser.add_argument("--record", type=Path, help="create a new JSON evidence file")
     parser.add_argument("--supersedes", nargs=2, metavar=("RECORD_ID", "REASON"),
                         help="identify the earlier record and why this run supersedes it")
@@ -245,21 +278,24 @@ def main(argv=None):
         if not args.record or Path(prior).name != prior or not reason.strip() or not (
                 g.HERE / "records" / f"{prior}.json").is_file():
             parser.error("--supersedes requires --record, an existing record ID and a reason")
-    tb = bench(source, RUNS)
+    stages = args.stage_point is not None
+    runs = tuple(run for run in RUNS if run[1] == 10) if stages else RUNS
+    tb = bench(source, runs, stages)
     pdk = find_pdk()
     engine = runner.ngspice_version()
     drifts = toolchain.check(pdk.version, engine, platform.python_version())
     if drifts:
         parser.error(toolchain.format_drifts(drifts))
 
-    point = PvtPoint(CORNERS["tt"], 27, 5.0)
+    point = STAGE_POINTS[args.stage_point or "tt"]
     git = report.git_provenance(g.HERE.parents[1])
     (g.HERE / "_build").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="residual-", dir=g.HERE / "_build"))
     testbench.freeze(tb, work / "frozen")
     result = runner.run_point(tb, pdk, point, work, num_threads=1, timeout_s=1800)
     evidence = {
-        "scope": "Diagnostic of the row 4 width residual at one nominal point.",
+        "scope": ("10 pF timer comparator stage delays on the captured detector." if stages
+                  else "Diagnostic of the row 4 width residual at one nominal point."),
         "git": git,
         "recorded_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "point": point.as_dict(),
@@ -270,19 +306,21 @@ def main(argv=None):
         "fragment_sha256": tb.netlist_sha256,
         "manifest_sha256": tb.manifest_sha256,
         "runs": {tag: {"nominal_pf": pf, "max_step": step, "stop_s": stop}
-                 for tag, pf, step, stop in RUNS},
+                 for tag, pf, step, stop in runs},
         "intervals": INTERVALS,
         "simulator_status": result.status,
         "diagnostic": result.message,
         "measurements": result.measurements,
         "failures": report.evaluate_checks(tb.checks, [result], {}),
     }
+    if stages:
+        evidence.update(stage_intervals=STAGE_INTERVALS, options=tb.options, num_threads=1)
     if args.supersedes:
         evidence.update(supersedes=prior, supersession_reason=reason)
     raw_logs = {"design": work / f"{point.corner_id}.log"}
     trials = evidence["trials"] = {}
     trial_template = bench(source, RUNS[:1])
-    for label, scales in TRIALS.items():
+    for label, scales in ({} if stages else TRIALS).items():
         trial = replace(trial_template, netlist_bytes=resized(schematic, scales))
         testbench.freeze(trial, work / label / "frozen")
         outcome = runner.run_point(trial, pdk, point, work / label, num_threads=1, timeout_s=1800)
@@ -299,9 +337,9 @@ def main(argv=None):
     if args.record:
         publish_record(args.record, logs, evidence, raw_logs)
     print(f"Decks and raw logs: {work}")
-    for name in VALUES:
+    for name in (*VALUES, *(STAGE_VALUES if stages else ())):
         row = "".join(f"{result.measurements.get(f'{name}_{t}', float('nan')):14.6g}"
-                      for t, *_ in RUNS)
+                      for t, *_ in runs)
         print(f"{name:16s}{row}")
     print(result.status, result.message, [f["measurement"] for f in evidence["failures"]])
     for label, trial in trials.items():

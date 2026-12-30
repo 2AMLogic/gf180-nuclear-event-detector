@@ -137,21 +137,24 @@ class RampEndpoints(unittest.TestCase):
                 "vdd vdd 0 5", "vref xdut.vref 0 1",
                 "vqb xdut.qb 0 PWL(0 5 2u 5 4u 0)",
                 "vc cset 0 PWL(0 0 2u 0 3u -0.25 6u 1.25)",
+                "vg xdut.ot1 0 PWL(0 2 5u 2 7u 0)",
                 "vrc xdut.rcmp 0 PWL(0 0 6u 0 7u 5)", "vq xdut.q 0 PWL(0 5 7u 5 8u 0)",
                 "icharge 0 meter 1u", "vmeter meter 0 0", ".control",
                 *probe.g.bc.declare_constants([
                     "tran 10n 10u", "let asserted=3u", "let width=5u", "let residual=0",
                     "let const.rint_mohm=1", "let const.rint_a=1u",
-                    "let const.lumped_pf=10", "let const.cset_pin_pf=0", *probe.intervals("short", 10),
+                    "let const.lumped_pf=10", "let const.cset_pin_pf=0", *probe.intervals("short", 10, stages=True),
                 ]),
-                *(f"let m_{key} = const.{key}_short" for key in probe.VALUES),
-                "print " + " ".join(f"m_{key}" for key in probe.VALUES), ".endc", ".end", "",
+                *(f"let m_{key} = const.{key}_short" for key in (*probe.VALUES, *probe.STAGE_VALUES)),
+                "print " + " ".join(f"m_{key}" for key in (*probe.VALUES, *probe.STAGE_VALUES)), ".endc", ".end", "",
             ]))
             run = subprocess.run(["ngspice", "-b", str(deck)], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertNotIn("Error:", run.stderr)
         m = runner.parse_measurements(run.stdout)
         for name, expected in (("v_before_test", 0), ("v_start", -0.25), ("v_end", 1),
+                               ("first_stage_us", 0.5), ("second_stage_us", 0.2), ("comparator_us", 0.7),
+                               ("ot1_at_crossing_v", 1.5), ("rcmp_at_boundary_v", 0),
                                ("ramp_us", 2.5), ("c_eff_pf", 2), ("swing_us", 2.5),
                                ("overdrive_at_rcmp_v", 0.25)):
             self.assertAlmostEqual(m[name], expected, places=5, msg=name)

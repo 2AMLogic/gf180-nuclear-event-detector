@@ -40,6 +40,7 @@ if str(REPO) not in sys.path:
 from sim.harness import toolchain  # noqa: E402
 from sim.harness.corners import build_grid, resolve_corners, supply_points  # noqa: E402
 from sim.harness.pdk import find_pdk  # noqa: E402
+from sim.tb_response.provenance import save_origin_report  # noqa: E402
 
 DETECTOR = REPO / "design" / "gf180_nuclear_event_detector.spice"
 SUBCKT = "gf180_nuclear_event_detector"
@@ -201,7 +202,7 @@ def write_decks(work: Path, pdk, kinds: str = "pfc") -> Path:
     return path
 
 
-def submit(work: Path) -> int:
+def submit(work: Path, *, resume: bool = False) -> int:
     command = [
         "klt", "sim", str(work / "request.json"), "--backend", "batch",
         "--wait-for-capacity", "600",
@@ -210,22 +211,25 @@ def submit(work: Path) -> int:
         "-o", str(work / "out"), "--report-out", str(work / "report.json"),
         "--format", "json",
     ]
+    if resume:
+        save_origin_report(work)
+        command.append("--resume")
     with (work / "klt.stdout").open("w") as out:
         return subprocess.run(command, stdout=out, check=False).returncode
 
 
-def parse_log(text: str) -> tuple[dict[str, float], str]:
+def parse_log(text: str, measures: tuple[str, ...] = MEASURES) -> tuple[dict[str, float], str]:
     """Measurements and, when the run cannot be trusted, the reason."""
     values = {}
     for line in text.splitlines():
         match = _MEAS_RE.match(line)
-        if match and match.group(1) in MEASURES:
+        if match and match.group(1) in measures:
             values[match.group(1)] = float(match.group(2))
     error = _ERROR_RE.search(text)
     if error:
         line = text[text.rfind("\n", 0, error.start()) + 1:].split("\n", 1)[0]
         return values, f"simulator diagnostic: {line.strip()}"
-    missing = [m for m in MEASURES if m not in values]
+    missing = [m for m in measures if m not in values]
     if missing:
         return values, "missing measurement(s): " + ", ".join(missing)
     bad = [m for m, v in values.items() if not math.isfinite(v)]

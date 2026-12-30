@@ -17,7 +17,7 @@ from sim.harness import runner, testbench, toolchain
 from sim.harness.report import format_record_id, git_provenance
 from sim.harness.pdk import find_pdk
 from sim.tb_response import decks, measure
-from sim.tb_response.provenance import digest, unit_passed, worker_coverage
+from sim.tb_response.provenance import digest, retained_origins, save_origin_report, unit_passed, worker_coverage
 
 OP_BENCH = testbench.Testbench(decks.HERE, "tb_response", decks.bc.DETECTOR,
                                measure={k: k for k in decks.OP_VALUES})
@@ -60,14 +60,7 @@ def simulate(work, pdk, nominal, resume=False):
     if not nominal:
         args += ["--wait-for-capacity", "600"]
     if resume:
-        # KLT replaces report.json on each attempt, including partial runs.
-        previous = work / "report.json"
-        if previous.is_file():
-            raw = previous.read_bytes()
-            if json.loads(raw).get("units"):
-                origins = work / "origin-reports"
-                origins.mkdir(exist_ok=True)
-                (origins / f"{digest(raw)}.json").write_bytes(raw)
+        save_origin_report(work)
         args.append("--resume")
     # On a local nominal run ngspice resolves the same $PDK_ROOT includes as a worker.
     env = os.environ.copy()
@@ -223,16 +216,8 @@ def publish(work, parent, record_id, record):
         if digest(report) != record["klt_report_sha256"]:
             raise ValueError("klt report changed since collection")
         (stage / "klt.report.json.gz").write_bytes(gzip.compress(report, mtime=0))
-        required = {job["report_sha256"] for job in record["toolchain"]["jobs"]}
-        required.discard(record["klt_report_sha256"])
-        for path in (work / "origin-reports").glob("*.json"):
-            raw = path.read_bytes()
-            sha = digest(raw)
-            if sha in required:
-                (stage / f"klt.{sha}.json.gz").write_bytes(gzip.compress(raw, mtime=0))
-                required.remove(sha)
-        if required:
-            raise ValueError("originating worker reports changed since collection")
+        for sha, raw in retained_origins(work, record["toolchain"]["jobs"], record["klt_report_sha256"]):
+            (stage / f"klt.{sha}.json.gz").write_bytes(gzip.compress(raw, mtime=0))
         (stage / "result.json").write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
         stage.rename(target)
     return target
