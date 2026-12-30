@@ -55,9 +55,9 @@ python3 -m sim.tb_flag.release_control   # release-checker negative control
 
 ## Result: adequately driven in simulation
 
-[`20261230-054929-6b992f9`](records/20261230-054929-6b992f9.md) is `pass`,
-45 of 45 points. It supersedes `20261230-012536-b543888`, collected before the
-bench interpolated samples and failed a missing end of drive. Detector netlist SHA-256
+[`20261230-062815-4745d83`](records/20261230-062815-4745d83.md) is `pass`,
+45 of 45 points. It supersedes `20261230-054929-6b992f9`, whose post-drive
+check did not require the drive to stay off. Detector netlist SHA-256
 `17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc` (unchanged
 since `697c28c`); PDK `open_pdks f6eeac7d…`; ngspice 47.
 
@@ -70,8 +70,10 @@ since `697c28c`); PDK `open_pdks f6eeac7d…`; ngspice 47.
 | Drive change, 2 ns to 0.5 ns | 0.19 % |
 | Observed after drive ends | at least 5.6 µs |
 
-After the drive ends, all three resolved runs hold Q below 0.001 VDD and QB
-and FLAG above 0.999 VDD at every point.
+In all three resolved runs, at every point, drive stays off from its end to the
+last sample, with Q below 0.001 VDD and QB above 0.999 VDD throughout. FLAG is
+above 0.999 VDD at the last sample; it can be lower when drive ends.
+At all 45 points the -5 ns cut failed to release and the 0 ns cut released.
 
 The two failing corner/step pairs of the trimmed grid:
 
