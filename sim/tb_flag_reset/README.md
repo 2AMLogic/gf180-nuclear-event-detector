@@ -18,7 +18,12 @@ removes RCMP. The drive is adequate at a PVT point when all of these hold:
 | margin | drive − requirement | > 0 at 2 ns and 0.5 ns resolution |
 | settle | `tx` until Q ≤ 0.1 VDD and QB ≥ 0.9 VDD | less than drive |
 | stability | change in drive from 2 ns to 0.5 ns resolution | ≤ 20 % |
-| released | after the drive ends: Q ≤ 0.1 VDD, QB ≥ 0.9 VDD, FLAG ≥ 0.7 VDD | all three resolved runs |
+| drive stays off | from the end of drive to the last sample, RCMP never rises above half its crossover level again | ≥ 1 µs, all three resolved runs |
+| latch released | Q ≤ 0.1 VDD and QB ≥ 0.9 VDD on every sample of that interval | all three resolved runs |
+| FLAG at end | FLAG ≥ 0.7 VDD at the last sample only | all three resolved runs |
+
+FLAG can still be rising when drive ends, so this bench grades only its final
+value. The sustained FLAG check (0.7 VDD through 20 ms) is the row 4 record's.
 
 `rep0` (cut 1 µs early) must **not** release: it shows the requirement
 measurement can see a failed reset.
@@ -29,9 +34,11 @@ reltol 1e-3 (2 ns). Each log holds RCMP, Q, QB, CSET and FLAG at fixed offsets
 from the crossover (`WAVE` headers, `w_*` lines). The `g5u` / `g1u` runs repeat
 the grid's own settings and print the same signals around the RCMP rise.
 
-`meas` returns the crossover instant to 7 significant digits (10 ns steps at
-8-12 ms). Drive, requirement and settle each carry about +/-5 ns. Margin and
-slack are differences within a run, so the rounding cancels in them.
+A `meas` crossover (7 significant digits, 10 ns steps at 8-12 ms) only places
+the resolved window. Each resolved run's own crossover is interpolated between
+its accepted samples, and drive, settle and the cut ladder (from the 2 ns run's
+crossover) are referred to that. The requirement is resolved only to the ladder
+spacing.
 
 The requirement is measured by removing the drive, so it is an upper bound on
 the ladder above, at the drive's own slow edge. It says nothing about noise,

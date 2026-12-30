@@ -55,6 +55,18 @@ class ResetMeasurements(unittest.TestCase):
         self.assertLess(m["q_after"], 0.1)
         self.assertGreater(m["qb_after"], 0.9)
 
+    def test_drive_that_returns_fails(self):
+        dip = "0 0 1.5m 2 1.5002m 2 1.500201m 0 1.500210m 0 1.500211m 2"
+        for name, rcmp in (("stays on", f"{dip} 1.51m 2"),
+                           ("late pulse", "0 0 1.5m 2 1.5002m 2 1.500201m 0 "
+                                          "1.505m 0 1.505001m 2 1.505010m 2 1.505011m 0")):
+            with self.subTest(name):
+                m = self.measure(rcmp)
+                # The margin still uses the first falling crossing.
+                self.assertGreater(m["drive"], 190)
+                self.assertLess(m["drive"], 200)
+                self.assertEqual(m["post"], 0)
+
     def test_drive_that_never_ends_fails(self):
         m = self.measure("0 0 1.5m 2")
         self.assertEqual((m["drive"], m["post"], m["q_after"], m["qb_after"]), (-1, 0, 1, 0))

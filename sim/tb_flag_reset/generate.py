@@ -118,7 +118,13 @@ def reset_measure(tag):
         "let qb_after = 0",
         "if ioff lt count",
         "  let drive_ns = 1e9*(time[ioff] - tx)",
-        "  let post_ns = 1e9*(time[count-1] - time[ioff])",
+        # The post-drive interval must be continuous to the last sample: any
+        # return of drive above the same level leaves nothing to grade.
+        "  let iret = vecmin(sample + count*((time le time[ioff])"
+        " or (v(xdut.rcmp) le 0.5*v(xdut.rcmp)[ix])))",
+        "  if iret ge count",
+        "    let post_ns = 1e9*(time[count-1] - time[ioff])",
+        "  end",
         "  let after = time ge time[ioff]",
         "  let q_after = vecmax(after*v(xdut.q)/v(vdd))",
         "  let qb_after = vecmin((1-after) + after*v(xdut.qb)/v(vdd))",
@@ -266,7 +272,7 @@ def manifest():
             "releasing. It is an upper bound on the listed cut ladder (rep0..rep5). A negative "
             "value means drive can be removed before the crossover. rep0 cuts 1 us early and "
             "must not release.",
-            f"A missing crossover, end of drive or settled state fails the point. The post-drive levels are graded over at least {POST_MIN_NS} ns.",
+            f"A missing crossover, end of drive or settled state fails the point. Q and QB are graded on every sample from the end of drive, and drive must stay off from there to the last sample, at least {POST_MIN_NS} ns later; if RCMP rises above half its crossover level again, the interval reads 0 and fails. FLAG is graded at the last sample only: it can still be rising when drive ends.",
             "Runs g5u and g1u repeat the row 4 grid's reltol 1e-3 settings on this circuit. The "
             "cut switch and breakpoint source may change the solver's step sequence, so which points "
             "stick can differ from the row 4 grid; they are not graded here.",
