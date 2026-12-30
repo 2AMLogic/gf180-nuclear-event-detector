@@ -38,7 +38,7 @@ def summarize(record, results, tb):
                     f"{m[f'vol_{tag}']:.5f}" if m[f"asserted_{tag}"] >= 0 else "no assertion",
                     f"{width * 1e6:.4f}" if width else "missing crossing",
                     "yes" if m[f"released_{tag}"] else "no",
-                    f"{m[f'holdmargin_{tag}']:+.4f}",
+                    f"{m[f'holdmargin_{tag}']:+.4f}" if f"holdmargin_{tag}" in m else "—",  # older runs
                     f"{terms[0]:+.4f}", f"{terms[1]:+.4f}", f"{terms[2]:+.4f}" if width else "—",
                     f"{m['step_delta_us']:+.4f}" if tag == "long" and width and m["width_fine"] else "—",
                     ", ".join(misses) or "none",

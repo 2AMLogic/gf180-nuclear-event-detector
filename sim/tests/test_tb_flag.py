@@ -122,13 +122,15 @@ class RecordedNominal(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ngspice"), "requires ngspice")
 class Receiver(unittest.TestCase):
-    def measure(self, flag, vdd="5", step="5n", stop="12u", trig="0"):
+    def measure(self, flag, vdd="5", step="5n", stop="12u", trig="0", sustained=False):
         with tempfile.TemporaryDirectory() as tmp:
             deck = Path(tmp) / "receiver.spice"
             deck.write_text("\n".join([
                 "* Row 4 receiver regression", f"vdd vdd 0 {vdd}", f"vf flag 0 PWL({flag})",
                 f"vt xdut.trig 0 {trig}",
                 ".control", "set numdgt=10", f"tran {step} {stop} 0 {step}", *generate.receiver(stop),
+                *(generate.sustained_release() if sustained else []),
+                *(["let m_holdmargin = holdmargin", "print m_holdmargin"] if sustained else []),
                 *generate.trigger_check(), "let m_triggered = triggered", "let m_asserted = asserted",
                 "let m_width = width", "let m_vol = vol", "let m_released = released",
                 "print m_width m_vol m_released m_asserted m_triggered", ".endc", ".end",
@@ -195,6 +197,22 @@ class Receiver(unittest.TestCase):
         m = self.measure("0 5 3u 5 4u 0 6u 0 7u 3", "PWL(0 5 4u 5 5u 4)")
         self.assertAlmostEqual(m["width"] * 1e6, 6.4 - 3.7, places=4)
         self.assertEqual(m["released"], 1)
+
+
+    def test_release_must_hold_to_the_observation_end(self):
+        # Asserts near 2.37 us, returns high at 10 ms, then stays low from 15 ms.
+        head = "0 5 2.36u 5 2.38u 0 9.999m 0 10m 5"
+        for tail, released, margin in (("", 1, 1.5), (" 14.999m 5 15m 0", 0, -3.5),
+                                       (" 12m 5 12.001m 3 12.002m 5", 0, -0.5)):
+            with self.subTest(tail=tail):
+                m = self.measure(head + tail, step="5u", stop="20m", sustained=True)
+                self.assertEqual(m["released"], released)
+                self.assertAlmostEqual(m["holdmargin"], margin, places=3)
+                self.assertAlmostEqual(m["width"] * 1e3, 9.997, places=2)
+
+    def test_never_released_has_no_hold_margin(self):
+        m = self.measure("0 5 3u 5 4u 0", sustained=True)
+        self.assertEqual((m["released"], m["holdmargin"]), (0, -1))
 
 
 class RecordedResidualIntervals(unittest.TestCase):
