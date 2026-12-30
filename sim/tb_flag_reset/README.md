@@ -37,6 +37,16 @@ The requirement is measured by removing the drive, so it is an upper bound on
 the ladder above, at the drive's own slow edge. It says nothing about noise,
 mismatch, layout parasitics or measured silicon.
 
+## Records predate the current bench
+
+The bench now interpolates the crossover and waveform samples on the accepted
+time vector, and fails a missing crossover, end of drive or settled state (at
+least 1000 ns of post-drive run is graded). The record below was collected
+before that change, so its waveform samples are labeled with rounded instants
+and its timing precision note applies to it only. Neither this bench nor the
+row 4 grid (which now requires FLAG to stay released to the end) has been
+rerun on all 45 points since.
+
 ## Replay
 
 ```bash
