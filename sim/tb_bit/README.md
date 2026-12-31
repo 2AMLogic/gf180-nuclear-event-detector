@@ -45,4 +45,8 @@ Delay runs from the measured TEST 50% crossing to the first falling FLAG crossin
 
 At tt / 27 °C / 5 V, each setting also sees 100 ns, 1 µs and 32 µs TEST pulses starting at 2, 32 and 62 µs in one 10 pF transient. The observation windows count extra pulses and report FLAG at TEST release. These durations characterize early release, reassertion and a held input. The matched negative control opens the XMTSW drain connection at SENSE, applies the native 5 µs stimulus, and checks peak absolute branch current, FLAG and TRIG throughout the observation interval.
 
-The joint-population TEST exercise at both endpoints awaits the conditions and population from #110. Each draw needs the same TEST bounds. Inactive TEST during the row 6 immunity stimuli also remains outstanding.
+The joint-population TEST exercise at both endpoints is tracked in #120. Each draw needs the same TEST bounds. Inactive TEST during the row 6 immunity stimuli is tracked in #108 (supply step and ripple) and #100 (power-up).
+
+## Recorded result
+
+The [45-point fleet record](records/20261231-004840-ee9ed41.md) on detector `17ba477f…5dacc` is **fail**: 332 cases pass, 36 fail and none is an error. The misses are all 10 pF widths above 13 µs at the nine `ss` points (#141). The [summary in the simulation README](../README.md) gives the limiting cases. The [two-point probe](records/20261229-185956-b9d520d.md) used the detector from before the timing-resistor trim.

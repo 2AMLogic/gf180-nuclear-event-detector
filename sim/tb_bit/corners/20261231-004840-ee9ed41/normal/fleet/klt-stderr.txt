@@ -1,0 +1,12 @@
+klt sim: notice: splitting 45 decks into 6 batch jobs of at most 8 decks each (shard map: /home/ubuntu/GitHub/gf180-nuclear-event-detector/.loom/worktrees/issue-109/sim/tb_bit/corners/20261231-004840-ee9ed41/normal/fleet/out/batch-shards.json)
+klt: batch job klt-sim-4087e03c4699 submitting to s3://<bucket>/jobs/klt-sim-4087e03c4699
+klt: batch job klt-sim-48aa38d40b81 submitting to s3://<bucket>/jobs/klt-sim-48aa38d40b81
+klt: batch job klt-sim-dae1abf89467 submitting to s3://<bucket>/jobs/klt-sim-dae1abf89467
+klt: batch job klt-sim-6085bb87efd5 submitting to s3://<bucket>/jobs/klt-sim-6085bb87efd5
+klt: batch job klt-sim-7e2dd3b83c6e submitting to s3://<bucket>/jobs/klt-sim-7e2dd3b83c6e
+klt: batch job klt-sim-2465c6913fdd submitting to s3://<bucket>/jobs/klt-sim-2465c6913fdd
+klt: batch job klt-sim-2465c6913fdd state=running elapsed=4s instance=i-0c2fb34fb85b32507
+klt: batch job klt-sim-dae1abf89467 state=running elapsed=5s instance=i-01fed1690958a35fa
+klt: batch job klt-sim-48aa38d40b81 state=running elapsed=5s instance=i-00a3fa1bd7b53b5f8
+klt: batch job klt-sim-7e2dd3b83c6e state=running elapsed=5s instance=i-01c30577858583e2a
+klt: batch job klt-sim-4087e03c4699 state=running elapsed=32s instance=i-0d175524ef922e6d4

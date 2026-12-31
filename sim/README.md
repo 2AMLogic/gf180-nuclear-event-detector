@@ -110,14 +110,18 @@ PDK needed). Under the hood the CLI is the generic harness:
   commands are under *Replaying `tb_flag`* below.
 - [`tb_bit/`](tb_bit/README.md) exercises the internal TEST injection at both
   threshold and timing endpoints. The
-  [two-point probe](tb_bit/records/20261229-185956-b9d520d.md) on detector
-  `3e4c34f2…bbde4` **failed** at ss / 125 °C / 5.5 V. All four 10 pF cases
-  (both settings, native and stressed TEST) measured 14.301–14.306 µs
-  against the 13 µs upper limit. All eight nominal receiver cases and both
-  disconnected controls passed. The slow-point 10 nF cases passed. The
-  longest measured delay was 129.5 ns under low-current stress. The four
-  native rising trips reproduced the row 2 fleet values at the two points.
-  The 45-point fleet record is outstanding on #109.
+  [45-point fleet record](tb_bit/records/20261231-004840-ee9ed41.md) on the
+  trimmed detector `17ba477f…5dacc` is **fail**: 332 cases pass, 36 fail and
+  none is an error. All 36 misses are 10 pF widths above the 13 µs limit, at
+  the nine `ss` points, both settings, native and stressed TEST (up to
+  13.96 µs; #141, following #96 and #114). All 10 nF cases pass (7.81 to
+  12.15 ms), as do the characterization and disconnected controls. The limiting
+  delay is 129.5 ns (`ss` / 125 °C / 5.5 V, 10 µA, 10 nF, stressed TEST)
+  against 200 ns. The smallest delivered/trip ratio is 1.68 under stress,
+  against 1.25. The worst current spread is 0.200 at 10 µA and 0.128 at 1 mA,
+  against 0.25. It supersedes, as the current TEST result, the
+  [two-point probe](tb_bit/records/20261229-185956-b9d520d.md) taken on the
+  pre-trim detector.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 Record `20261229-024233-d866546` (`tb_sense_bias`, pass) grades the current
@@ -128,7 +132,7 @@ detector over the full grid, with a `-selftest.md` companion. It supersedes
 on the current one. The December 16 record `20261216-014222-8d697b7` graded the
 archived versions of both benches. Earlier records stay as evidence.
 
-The timing-resistor trim (#105) changed the detector after the `tb_bit`, `tb_threshold`,
+The timing-resistor trim (#105) changed the detector after the `tb_threshold`,
 `tb_sense_bias`, `tb_standby`, power-up `tb_immunity` and `tb_response` records named in this file.
 Where they say "current detector" they mean the one before the trim. Those
 records have not been retaken on the trimmed circuit.
