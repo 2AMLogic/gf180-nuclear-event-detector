@@ -5,9 +5,9 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 2,
+  "t1_met_count": 3,
   "unmet_reason_counts": {
-    "no_evidence": 9
+    "no_evidence": 8
   },
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7",
@@ -189,10 +189,36 @@
       "partition": null,
       "text": "every claimed measurement's testbench committed, with a documented cold-start invocation a third party can run; pinned PDK revision.",
       "notes": [],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "signoff/item-9-testbenches.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:0e488cdfd765857ac292ca51c92340d41c5d77d1d38b794dbfddb5c782596cd7",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 9,
+          "path": {
+            "path": "signoff/item-9-inventory.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:0e488cdfd765857ac292ca51c92340d41c5d77d1d38b794dbfddb5c782596cd7",
+          "input_verified": true,
+          "summary": "T1 item 9 (Testbenches shipped): 123/123 attestation checks passed (klt signoff --attest)",
+          "source": "signoff/item-9-inventory.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 123,
+            "passed_count": 123,
+            "description": "Eight schematic-level design bench families. CI validates their fixtures, generated requests and recorded response-trip inputs without a PDK. The documented commands acquire the measurements on a provisioned host. The bench guides cover controls, historical detector revisions and collection. Electrical verdicts and worker provenance are recorded per run."
+          }
+        }
+      }
     },
     {
       "tier": "T1",

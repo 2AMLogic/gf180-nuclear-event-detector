@@ -1,39 +1,27 @@
 # signoff — T1 evidence baseline
 
-This directory holds the machine-graded T1 evidence manifest and report for
-`gf180-nuclear-event-detector` (`kind: "analog"`), graded against the
-klayout-tools `docs/design-evidence-tiers.md` T1 checklist, together with the
-repository-owned checks, the item 1 design-source attestation and the item 10
-attestation that keep the evidence honest between gradings.
-
-The committed report grades **T1 item 1 (Design sources) `met`** and **T1
-item 10 (Repo hygiene) `met`**, and the other nine T1 items `unmet`
-(`no_evidence`), so `tier` stays `null`. Item 1 attests that the detector
-SPICE subcircuit is what its derivation produces from the committed
-schematic; it is not a statement that the design meets any target-spec row.
-This advances the evidence tracking work under issue #3. **Issue #3 remains open** for the
-separate tier award once real design, layout, simulation, and statistical
-evidence exist; tier awards are separate from this report.
-
-Existing specification files (`spec/`), simulation pin files
-(`sim/toolchain.json`, `sim/pdk.json`), the placeholder layout pin file
-(`layout/toolchain.json`), and harness checks (`sim/smoke.sh`, `sim/tests/`,
-`.github/workflows/smoke.yml`) are left intact.
+The committed report grades three T1 items **met** for the analog detector.
+Item 1 verifies the schematic-to-netlist derivation, item 9 verifies the
+shipped testbenches, and item 10 verifies repository hygiene. The other
+eight items grade `unmet / no_evidence`, so `tier` is `null`. Issue #3 tracks
+the tier award. Each bench's append-only records give its electrical verdict.
 
 ## Files
 
 | Path | Purpose |
 | --- | --- |
-| `signoff/block-manifest.json` | Analog block manifest declaring `block: "gf180-nuclear-event-detector"`, `kind: "analog"`, and `evidence` for items 1 and 10. Item 10 pins its attestation envelope by the `content_hash` of the inventory it attests; item 1 pins its envelope by the combined digest of the attested set (the two design sources, the derived netlist and the inventory). |
+| `signoff/block-manifest.json` | Analog block manifest with the emitted evidence entries for items 1, 9 and 10. Item 1 pins the combined design-source digest. Items 9 and 10 pin their respective inventory digests. |
 | `signoff/signoff-report.json` | Committed JSON tier report emitted by `klt signoff --manifest`. |
 | `signoff/item-1-inventory.json` | `t1-attestation-inventory` for T1 item 1: the detector schematic, its derivation script, and the derived SPICE subcircuit with the freshness check that re-derives it. |
 | `signoff/item-1-design-sources.json` | Item 1 attestation envelope minted by `klt signoff --attest 1` over the inventory: `status: "pass"`, 4/4 checks (three present members, one freshness command). |
+| `signoff/item-9-inventory.json` | Design bench sources, fixtures, replay commands and toolchain pins. |
+| `signoff/item-9-testbenches.json` | Passing envelope emitted by `klt signoff --attest 9`. |
 | `signoff/item-10-inventory.json` | `t1-attestation-inventory` for T1 item 10: the repo-owned hygiene files and the audit commands that keep the harness and evidence formats valid. |
 | `signoff/item-10-repo-hygiene.json` | Item 10 attestation envelope minted by `klt signoff --attest 10` over the inventory: `status: "pass"`, 11/11 checks. |
 | `signoff/check.py` | Repository-owned checks: `records` (append-only evidence) and `claims` (the automated text check decision record 0010 requires). Standard library only. |
-| `signoff/tests/test_signoff_baseline.py` | Unit tests verifying the manifest pins, the report's item 1 and item 10 grades and anchored citations, both inventories' scope, the netlist's reproducibility from the schematic and its ratified device domain, `--check` freshness for the report and both attestations, tamper, stale-member and stale-report drift detection, and non-crediting of harness checks. |
+| `signoff/tests/test_signoff_baseline.py` | Tests the manifest pins, attested grades, inventory scope, design derivation and device domain, report and envelope freshness, drift detection and harness-only grading. |
 | `signoff/tests/test_checks.py` | Unit tests for both checks: clean and seeded-failure cases in scratch Git repositories for tracked text outside the documentation directories, a commit message, PR metadata, and appended, modified, deleted and renamed records; plus the committed tree's own clean pass. |
-| `signoff/README.md` | This file: grader revision, recorded verdict, harness-vs-design classification, the item 1 and item 10 attestation contracts, the item 10 mapping, the checks, and regeneration/freshness instructions. |
+| `signoff/README.md` | Grader revision, item status, evidence scope, attestation contracts and rerun instructions. |
 
 ## Grader revision and recorded grading run
 
@@ -60,8 +48,8 @@ writes the file atomically on exit `0` or `3`.)
 
 - **Exit status**: **`3`** (`tier: null` — valid report rendered with unmet T1
   items; exit `1` is a real error and exit `2` is a usage error).
-- **Summary counts**: `t1_item_count: 11`, `t1_met_count: 2`,
-  `unmet_reason_counts: {"no_evidence": 9}`.
+- **Summary counts**: `t1_item_count: 11`, `t1_met_count: 3`,
+  `unmet_reason_counts: {"no_evidence": 8}`.
 
 ### Current item status
 
@@ -71,11 +59,11 @@ writes the file atomically on exit `0` or `3`.)
 | T1 | 2 | Layout | `unmet` | `no_evidence` | `layout/` contains only `layout/README.md` and placeholder `layout/toolchain.json`; no GDS/OASIS stream exists. |
 | T1 | 3 | DRC clean | `unmet` | `no_evidence` | No layout or `klt drc` report exists. |
 | T1 | 4 | LVS clean | `unmet` | `no_evidence` | No schematic/layout pair or `klt lvs` report exists. |
-| T1 | 5 | Full corner verification vs a ratified spec | `unmet` | `no_evidence` | `spec/target-spec.md` is ratified, but no design testbench or `klt sim` design-corner sweep exists. |
+| T1 | 5 | Full corner verification vs a ratified spec | `unmet` | `no_evidence` | The design benches have recorded grid results. The manifest has no item 5 citation. |
 | T1 | 6 | Statistical claims carry Monte Carlo evidence | `unmet` | `no_evidence` | No design Monte Carlo (`klt sim` + `klt yield`) campaign exists; analog blocks cannot claim `not_applicable`. |
 | T1 | 7 | Post-layout verification | `unmet` | `no_evidence` | No layout or `klt pex` report exists. |
 | T1 | 8 | Characterization report | `unmet` | `no_evidence` | No per-spec-row characterization report or envelope exists. |
-| T1 | 9 | Testbenches shipped | `unmet` | `no_evidence` | No design testbenches or `--attest 9` inventory/envelope exist; `sim/smoke*` are harness checks and `sim/probes/` are spec-decision inputs. |
+| T1 | 9 | Testbenches shipped | **`met`** | — | The grader verifies the item 9 inventory and its passing testbench envelope (`input_verified: true`). [Bench coverage and replay](#item-9-testbenches-shipped) |
 | T1 | 10 | Repo hygiene | **`met`** | — | Cites `signoff/item-10-repo-hygiene.json`, a passing artifact-anchored attestation over `signoff/item-10-inventory.json` (`input_verified: true`). |
 | T1 | 11 | Power delivery (structural) | `unmet` | `no_evidence` | No layout, `klt erc` report, or `klt lvs` report exists. |
 | T2 | — | T2 — signoff-validated | `unmet` | `tier_not_supported` | Out of scope for open-source T1 grading. |
@@ -84,15 +72,15 @@ writes the file atomically on exit `0` or `3`.)
 
 ## Classification of existing checks and repository artifacts
 
-One real design source exists: the detector schematic under `design/` and the
-SPICE subcircuit derived from it (item 1). No layout, no design testbench and
-no design-corner record exists yet. Existing simulation and CI assets are
-classified explicitly below so harness plumbing is never mistaken for design
-verification:
+The detector schematic and derived subcircuit supply item 1. The eight design
+bench families supply item 9. The table identifies the evidence each check
+provides.
 
 | Path(s) | Classification | Real design source? | Scope and signoff effect |
 | --- | --- | --- | --- |
-| `sim/tests/` (`test_ci_pdk_check.py`, `test_ci_pin_check.py`, `test_corner_bundles.py`, `test_matrix_conformance.py`, `test_selftest_evaluation.py`, `test_single_evaluation.py`) | **Harness coverage** | No | PDK-free Python unit tests pinning harness corner bundles, matrix conformance, pin/PDK checks, and evaluation paths. Grants no T1 design credit. |
+| `sim/tests/` | **Harness and bench regressions** | No | PDK-free tests cover corner composition, toolchain pins, fixture generation and grading. Selected fixture tests validate the Python-built item 9 benches. |
+| `sim/tb_*/` | **Design measurement benches** | Yes | Shipped bench inputs and reproduction commands back item 9. Each record identifies the circuit and conditions measured. |
+| `sim/mc_model_check/` | **Model qualification** | No | Checks the variation switches on model devices. The design runners import its PDK stamp helper. |
 | `sim/smoke/` (`records/`, `corners/`, `netlist-snapshots/`) | **Archived harness coverage** | No | Evidence from the retired 3.3 V `nfet_03v3` bench. The live 5 V bench exercises these harness checks in the supply domain selected by decision 0007. |
 | `sim/smoke-5v/` (`testbench/`, `records/`, `corners/`, `netlist-snapshots/`) | **Harness coverage** | No | Neutral 5 V `nfet_06v0` + `diode_nd2ps_06v0` + `npolyf_u` bench (`HARNESS CHECK, NOT A BLOCK CLAIM`). Proves 6 V-domain resolution and non-MOS corner switching only. |
 | `sim/smoke.sh` | **Harness coverage** | No | Runs unit tests, then the sabotaged-corner selftest and recorded run for `sim/smoke-5v`. |
@@ -100,27 +88,24 @@ verification:
 | `.github/workflows/signoff.yml`, `signoff/check.py`, `signoff/tests/` | **Hygiene coverage** | No | Signoff CI workflow and the repository-owned checks: report and attestation freshness, append-only records, the decision record 0010 text check, and their tests. Backs T1 item 10 only; grants no circuit, layout or verification credit. |
 | `sim/probes/` (`gm_cj.sh`, `headroom_vgs.sh`, `rint_series.sh`) | **Spec-decision inputs** | No | Single-operating-point `ngspice -b` probes backing quantitative arguments in `spec/decisions/0001`, `0002`, `0003`, `0004`, and `0006`. Neither design testbenches nor PVT grid runs. |
 | `spec/target-spec.md`, `spec/decisions/0001`–`0011` | **Ratified specification** | No | Binding electrical targets and verification methods (ratified via issue #1 / PR #6 and updated by PR #50). Defines what future design evidence must pass. |
-| `design/gf180_nuclear_event_detector.sch`, `design/gf180_nuclear_event_detector.spice`, `design/derive_netlist.py`, `design/README.md`, `design/tests/` | **Design source** (item 1 only) | Yes | Schematic-level only: the detector subcircuit, its derivation and the derivation's regressions. Backs T1 item 1 and nothing else; it is not a testbench, a corner sweep or a measured result, and the design it captures is unverified against every target-spec row until the design benches run. |
+| `design/gf180_nuclear_event_detector.sch`, `design/gf180_nuclear_event_detector.spice`, `design/derive_netlist.py`, `design/README.md`, `design/tests/` | **Design source** | Yes | Item 1 attests the schematic and derived netlist. The design benches exercise that netlist. |
 | `layout/README.md`, `layout/toolchain.json`, `measurements/README.md` | **Empty placeholders** | No | No GDS/OASIS streams or layout/silicon measurements exist yet; `layout/toolchain.json` still has `<!-- FILL: ... -->` placeholders. |
 
-A passing harness check alone earns no design credit: circuit (items 5, 6, 8,
-9), layout (items 2, 3, 4, 7, 11), and design-corner verification (item 5)
-stay `unmet`. `signoff/tests/test_signoff_baseline.py` keeps the negative
-cases that show it: citing committed smoke records, smoke bench manifests,
-passing bare `generic` envelopes, or command-backed `sim/tests` invocations
-for item 1 and the rest still yields `tier: null` and `t1_met_count: 0`,
-with the smoke record graded `unreadable_evidence` as design source.
+The harness-only negative control in `test_signoff_baseline.py` substitutes
+smoke records, bare envelopes and test commands for design evidence. Its
+manifest grades zero T1 items met.
 
 ### Unexpected failures and reproducers
 
 No unexpected failures occurred during verification on the clean checkout:
 
-- `python3 -m unittest discover -s sim/tests -v` — exit `0` (47/47 tests passed).
+- `python3 -m unittest discover -s sim/tests -v` — exit `0`.
 - `python3 -m sim.ci_pin_check` — exit `0`.
 - `python3 signoff/check.py records` and `python3 signoff/check.py claims` — exit `0`.
+- `klt signoff --attest 9 --inventory signoff/item-9-inventory.json --check signoff/item-9-testbenches.json` — exit `0` (`match`, `pass`).
 - `klt signoff --attest 10 --inventory signoff/item-10-inventory.json --check signoff/item-10-repo-hygiene.json` — exit `0` (`status: "match"`, `fresh_status: "pass"`).
 - `klt signoff --attest 1 --inventory signoff/item-1-inventory.json --check signoff/item-1-design-sources.json` — exit `0` (`status: "match"`, `fresh_status: "pass"`); it runs the netlist freshness check again.
-- `klt signoff --manifest signoff/block-manifest.json --format json` — exit `3` (expected: 2/11 T1 items met, the rest `no_evidence`).
+- `klt signoff --manifest signoff/block-manifest.json --format json` — exit `3` (expected: 3/11 T1 items met, the rest `no_evidence`).
 - `klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-report.json --format json` — exit `0` (`status: "match"`).
 - `python3 -m unittest discover -s signoff/tests -v` — exit `0` (checker and signoff baseline tests).
 - `python3 design/derive_netlist.py --check` — exit `0` (the committed netlist is what the derivation produces from the committed schematic).
@@ -259,6 +244,47 @@ and `klt signoff --manifest signoff/block-manifest.json --check signoff/signoff-
 both exit `0`. The envelope has no actor or timestamp: who attested is the
 commit that changed it.
 
+## Item 9 (Testbenches shipped)
+
+The [inventory](item-9-inventory.json) binds the shipped measurement code and its
+inputs. Each entry names a SPICE fixture or a Python driver. Its `sources`
+include generators, measurement and grading modules, and the shared harness.
+Its `depends_on` lists the detector, configuration and bench-specific data.
+
+| Family | Measurement | Clean-checkout replay |
+| --- | --- | --- |
+| `tb_sense_bias` | Junction bias, capacitance and photocurrent | [Grid and selftest](../sim/README.md#replay-the-design-benches) |
+| `tb_threshold` | Rising and falling trips, control and transient cross-check | [Requests and grading](../sim/README.md#replaying-tb_threshold) |
+| `tb_response` | Capture and delay at each recorded rising trip | [Pre-trim detector and matching threshold grid](../sim/tb_response/README.md#recovering-or-rerunning-the-pre-trim-grid) |
+| `tb_flag` | Output voltage, pulse width and release | [Nominal run, control and grid](../sim/README.md#run-commands) |
+| `tb_flag_reset` | Timer reset drive and latch release margin | [Grid and release control](../sim/tb_flag_reset/README.md#replay) |
+| `tb_bit` | TEST injection, latency and pulse width | [Probe and fleet grid](../sim/tb_bit/README.md#replay) |
+| `tb_immunity` | Power-up, supply steps and ripple | [Power-up](../sim/tb_immunity/README.md#power-up) and [settled-rail runs](../sim/tb_immunity/README.md#supply-steps-and-ripple) |
+| `tb_standby` | Inactive supply current | [Grid and selftest](../sim/README.md#replay-the-design-benches) |
+
+The nine cold starts cover eight families because immunity has two drivers.
+The PDK-free signoff job executes each entry's `argv`. Five generators compare
+their products byte for byte with the committed fixtures. Threshold rebuilds
+the three deterministic requests in memory. Response builds a deck with a
+recorded trip and its matching detector. The immunity checks build the ramp,
+step and ripple fixtures. The envelope labels each command
+`reproduces: "validates"` and carries its full simulation command in
+`documented_argv`.
+
+For a measurement run, use the [PDK configuration](../sim/pdk.json) and
+[toolchain pins](../sim/toolchain.json). They specify gf180mcuD at open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, ngspice 46 or newer and a
+harness Python floor of 3.9. The grids also require a configured KLT batch
+submit host and provisioner. The supply-step and ripple grid requires KLT
+0.10.16 or newer on the submit host and 0.10.11 or newer on the worker.
+Use a fresh work directory for staged runs. To measure the current detector's
+response, first record a threshold grid on that detector.
+
+Item 9 covers the ability to replay the measurements. The linked records
+retain the electrical misses and the worker-provenance gaps in the response
+and supply-disturbance grids. The statistical threshold extension awaits a
+new deterministic record on the trimmed detector.
+
 ## Repository-owned checks (`signoff/check.py`)
 
 Two PDK-free checks, standard library only. `npm run lint` runs both;
@@ -383,6 +409,28 @@ Expected exit status: `0` with `"status": "match"` and `"fresh_status": "pass"`.
 A stale or tampered envelope, an edited source or netlist, or a freshness
 check that no longer passes exits `3`.
 
+### Checking and renewing the item 9 attestation
+
+Run the same PDK-free check that the signoff baseline test runs in CI, from
+the repository root with the pinned grader:
+
+```bash
+klt signoff --attest 9 --inventory signoff/item-9-inventory.json \
+  --check signoff/item-9-testbenches.json --format json
+```
+
+Exit `0` means the envelope matches and the validation commands pass. Exit
+`3` reports drift or a failed validation. After an intentional bench change,
+update the inventory and replay guide as needed, then mint the new envelope:
+
+```bash
+klt signoff --attest 9 --inventory signoff/item-9-inventory.json \
+  -o signoff/item-9-testbenches.json --format json
+```
+
+Use the emitted `manifest_entry` under `evidence["9"]` in the block manifest,
+regenerate the signoff report and check both files for freshness.
+
 ### Minting the item 10 attestation
 
 Only for a deliberate hygiene-evidence edit, under the owner's review (see
@@ -420,7 +468,7 @@ klt signoff --manifest signoff/block-manifest.json \
 ```
 
 Expected exit status: `3` while any T1 item is unmet (`tier: null`), `0` only
-when all 11 T1 items are met (2 of 11 are met today).
+when all 11 T1 items are met.
 
 ### Checking report freshness
 

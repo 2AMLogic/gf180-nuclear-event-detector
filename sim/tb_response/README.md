@@ -70,12 +70,18 @@ new netlist and pass its ID with `--threshold-record`.
 
 ### Recovering or rerunning the pre-trim grid
 
-For the historical run, extract its detector and pass `--detector "$detector"`
-to each bench command. The default checks the detector in `design/`.
+For the historical grid, extract the detector subcircuit from the committed
+threshold snapshot. Run from the repository root on the submit host, using
+a fresh work directory.
 
 ```sh
 detector=$(mktemp)
-git show ec38a5967fb34f61cb8395b3a82cf7586b829822:design/gf180_nuclear_event_detector.spice > "$detector"
+sed -n '1,/^[.]ends gf180_nuclear_event_detector$/p' \
+  sim/tb_threshold/netlist-snapshots/20261229-092817-21146d8.spice > "$detector"
+work=sim/tb_response/_build/response-grid
+python3 -m sim.tb_response.bench prepare --work "$work" --detector "$detector"
+python3 -m sim.tb_response.bench submit --work "$work" --detector "$detector"
+python3 -m sim.tb_response.bench record --work "$work" --detector "$detector"
 ```
 
 If the original work directory survives, place the earlier KLT batch reports

@@ -587,18 +587,21 @@ and retains the decks, toolchain provenance and worker logs.
 
 ## Replaying `tb_threshold`
 
-From the repository root, with `<id>` = `<UTC YYYYMMDD-HHMMSS>-<short commit>`:
+From the repository root on a configured batch submit host with the pinned
+PDK and ngspice, create a fresh output directory for the three reports.
 
 ```bash
 python3 sim/tb_threshold/bench.py requests --check     # requests match bench.py
 cd sim/tb_threshold
+id=$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD)
+mkdir "corners/$id"
 klt sim testbench/grid.request.json --backend batch --require-pdk-match \
-  --wait-for-capacity 600 --report-out "$PWD/corners/<id>/grid.report.json"
+  --wait-for-capacity 600 --report-out "$PWD/corners/$id/grid.report.json"
 klt sim testbench/control.request.json --backend local \
-  --report-out "$PWD/corners/<id>/control.report.json"
+  --report-out "$PWD/corners/$id/control.report.json"
 klt sim testbench/crosscheck.request.json --backend local \
-  --report-out "$PWD/corners/<id>/crosscheck.report.json"
-python3 bench.py record <id>                           # grades and writes records/<id>.md
+  --report-out "$PWD/corners/$id/crosscheck.report.json"
+python3 bench.py record "$id"
 ```
 
 The grid goes to the batch fleet. The control (an ideal fixture, no PDK) and
