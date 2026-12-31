@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 9,
+  "description": "Eight schematic-level design bench families. CI validates their fixtures, generated requests and recorded response-trip inputs without a PDK. The documented commands acquire the measurements on a provisioned host. The bench guides cover controls, historical detector revisions and collection. Electrical verdicts and worker provenance are recorded per run.",
+  "testbenches": [
+    {
+      "path": "sim/tb_bit/testbench/tb_bit.spice",
+      "sources": [
+        "sim/bench_common.py",
+        "sim/harness/__init__.py",
+        "sim/harness/corners.py",
+        "sim/harness/evidence.py",
+        "sim/harness/fleet.py",
+        "sim/harness/pdk.py",
+        "sim/harness/report.py",
+        "sim/harness/runner.py",
+        "sim/harness/strict_json.py",
+        "sim/harness/testbench.py",
+        "sim/harness/toolchain.py",
+        "sim/tb_bit/generate.py",
+        "sim/tb_bit/grade.py",
+        "sim/tb_bit/run.py",
+        "sim/tb_flag/generate.py",
+        "sim/tb_threshold/bench.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "sim/tb_bit/generate.py", "--check"],
+        "documented_argv": ["python3", "-m", "sim.tb_bit.run", "grid", "--record"]
+      }
+    },
+    {
+      "path": "sim/tb_flag/testbench/tb_flag.spice",
+      "sources": [
+        "design/derive_netlist.py",
+        "sim/bench_common.py",
+        "sim/harness/__init__.py",
+        "sim/harness/cli.py",
+        "sim/harness/corners.py",
+        "sim/harness/evidence.py",
+        "sim/harness/fleet.py",
+        "sim/harness/pdk.py",
+        "sim/harness/report.py",
+        "sim/harness/runner.py",
+        "sim/harness/selftest_summary.py",
+        "sim/harness/strict_json.py",
+        "sim/harness/testbench.py",
+        "sim/harness/toolchain.py",
+        "sim/tb_flag/generate.py",
+        "sim/tb_flag/latch_probe.py",
+        "sim/tb_flag/nominal.py",
+        "sim/tb_flag/release_control.py",
+        "sim/tb_flag/residual_probe.py",
+        "sim/tb_flag/summarize.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.sch",
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/tb_flag/corners/20261229-195907-9794d00/ff_-40c_4.50v.spice",
+        "sim/tb_flag/corners/20261229-195907-9794d00/ff_125c_5.00v.spice",
+        "sim/tb_flag/corners/20261229-195907-9794d00/frozen/tb.json",
+        "sim/tb_flag/corners/20261229-195907-9794d00/frozen/tb_flag.spice",
+        "sim/tb_flag/corners/20261229-195907-f11758b/ff_-40c_4.50v.spice",
+        "sim/tb_flag/corners/20261229-195907-f11758b/ff_125c_5.00v.spice",
+        "sim/tb_flag/corners/20261229-195907-f11758b/frozen/tb.json",
+        "sim/tb_flag/corners/20261229-195907-f11758b/frozen/tb_flag.spice",
+        "sim/tb_flag/testbench/tb.json",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "sim/tb_flag/generate.py", "--check"],
+        "documented_argv": ["python3", "-m", "sim.harness.cli", "run", "sim/tb_flag", "--backend", "batch", "--max-workers", "16", "--unit-timeout", "300", "--capacity-wait", "2400"]
+      }
+    },
+    {
+      "path": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+      "sources": [
+        "sim/bench_common.py",
+        "sim/harness/__init__.py",
+        "sim/harness/cli.py",
+        "sim/harness/corners.py",
+        "sim/harness/evidence.py",
+        "sim/harness/fleet.py",
+        "sim/harness/pdk.py",
+        "sim/harness/report.py",
+        "sim/harness/runner.py",
+        "sim/harness/selftest_summary.py",
+        "sim/harness/strict_json.py",
+        "sim/harness/testbench.py",
+        "sim/harness/toolchain.py",
+        "sim/tb_flag/generate.py",
+        "sim/tb_flag/release_control.py",
+        "sim/tb_flag_reset/generate.py",
+        "sim/tb_flag_reset/summarize.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/tb_flag/testbench/tb.json",
+        "sim/tb_flag/testbench/tb_flag.spice",
+        "sim/tb_flag_reset/testbench/tb.json",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "sim/tb_flag_reset/generate.py", "--check"],
+        "documented_argv": ["python3", "-m", "sim.harness.cli", "run", "sim/tb_flag_reset", "--backend", "batch", "--max-workers", "8", "--unit-timeout", "1200", "--max-units-per-job", "23"]
+      }
+    },
+    {
+      "path": "sim/tb_immunity/powerup.py",
+      "sources": [
+        "sim/harness/__init__.py",
+        "sim/harness/corners.py",
+        "sim/harness/evidence.py",
+        "sim/harness/fleet.py",
+        "sim/harness/pdk.py",
+        "sim/harness/report.py",
+        "sim/harness/runner.py",
+        "sim/harness/strict_json.py",
+        "sim/harness/testbench.py",
+        "sim/harness/toolchain.py",
+        "sim/mc_model_check/generate.py",
+        "sim/tb_response/provenance.py",
+        "sim/tests/test_tb_immunity.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "-m", "unittest", "sim.tests.test_tb_immunity.DeckTest"],
+        "documented_argv": ["sh", "-ec", "for phase in decks submit record; do python3 sim/tb_immunity/powerup.py \"$phase\" --work sim/tb_immunity/_build/powerup-grid; done"]
+      }
+    },
+    {
+      "path": "sim/tb_immunity/supply_run.py",
+      "sources": [
+        "sim/harness/__init__.py",
+        "sim/harness/corners.py",
+        "sim/harness/evidence.py",
+        "sim/harness/fleet.py",
+        "sim/harness/pdk.py",
+        "sim/harness/report.py",
+        "sim/harness/runner.py",
+        "sim/harness/strict_json.py",
+        "sim/harness/testbench.py",
+        "sim/harness/toolchain.py",
+        "sim/mc_model_check/generate.py",
+        "sim/tb_immunity/supply.py",
+        "sim/tb_response/provenance.py",
+        "sim/tests/test_tb_immunity_supply.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/tb_immunity/powerup.py",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "-m", "unittest", "sim.tests.test_tb_immunity_supply.SupplyFixture"],
+        "documented_argv": ["sh", "-ec", "run() { python3 -m sim.tb_immunity.supply_run \"$@\"; }\nwork=sim/tb_immunity/_build/supply-grid\nrun prepare --work \"$work\"\nrun submit --work \"$work\"\nrun checks --work \"$work\"\nrun submit --work \"$work/checks\"\nrun record --work \"$work\""]
+      }
+    },
+    {
+      "path": "sim/tb_response/bench.py",
+      "sources": [
+        "sim/bench_common.py",
+        "sim/harness/__init__.py",
+        "sim/harness/corners.py",
+        "sim/harness/evidence.py",
+        "sim/harness/fleet.py",
+        "sim/harness/pdk.py",
+        "sim/harness/report.py",
+        "sim/harness/runner.py",
+        "sim/harness/strict_json.py",
+        "sim/harness/testbench.py",
+        "sim/harness/toolchain.py",
+        "sim/mc_model_check/generate.py",
+        "sim/tb_flag/generate.py",
+        "sim/tb_response/decks.py",
+        "sim/tb_response/measure.py",
+        "sim/tb_response/provenance.py",
+        "sim/tb_threshold/bench.py",
+        "sim/tests/test_tb_response.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/tb_response/manifest.json",
+        "sim/tb_threshold/corners/20261229-092817-21146d8/grid.report.json",
+        "sim/tb_threshold/netlist-snapshots/20261229-092817-21146d8.spice",
+        "sim/tb_threshold/records/20261229-092817-21146d8.md",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "-m", "unittest", "sim.tests.test_tb_response.ResponseTest"],
+        "documented_argv": ["sh", "-ec", "detector=$(mktemp)\nsed -n '1,/^[.]ends gf180_nuclear_event_detector$/p' sim/tb_threshold/netlist-snapshots/20261229-092817-21146d8.spice > \"$detector\"\nfor phase in prepare submit record; do python3 -m sim.tb_response.bench \"$phase\" --work sim/tb_response/_build/response-grid --detector \"$detector\"; done"]
+      }
+    },
+    {
+      "path": "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+      "sources": [
+        "sim/bench_common.py",
+        "sim/harness/__init__.py",
+        "sim/harness/cli.py",
+        "sim/harness/corners.py",
+        "sim/harness/evidence.py",
+        "sim/harness/fleet.py",
+        "sim/harness/pdk.py",
+        "sim/harness/report.py",
+        "sim/harness/runner.py",
+        "sim/harness/selftest_summary.py",
+        "sim/harness/strict_json.py",
+        "sim/harness/testbench.py",
+        "sim/harness/toolchain.py",
+        "sim/tb_sense_bias/generate.py",
+        "sim/tb_sense_bias/summarize.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/tb_sense_bias/testbench/tb.json",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "sim/tb_sense_bias/generate.py", "--check"],
+        "documented_argv": ["python3", "-m", "sim.harness.cli", "run", "sim/tb_sense_bias", "--backend", "batch", "--max-workers", "8", "--unit-timeout", "1200", "--max-units-per-job", "8"]
+      }
+    },
+    {
+      "path": "sim/tb_standby/testbench/tb_standby.spice",
+      "sources": [
+        "sim/bench_common.py",
+        "sim/harness/__init__.py",
+        "sim/harness/cli.py",
+        "sim/harness/corners.py",
+        "sim/harness/evidence.py",
+        "sim/harness/fleet.py",
+        "sim/harness/pdk.py",
+        "sim/harness/report.py",
+        "sim/harness/runner.py",
+        "sim/harness/selftest_summary.py",
+        "sim/harness/strict_json.py",
+        "sim/harness/testbench.py",
+        "sim/harness/toolchain.py",
+        "sim/tb_standby/generate.py",
+        "sim/tb_standby/summarize.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/tb_standby/testbench/tb.json",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "sim/tb_standby/generate.py", "--check"],
+        "documented_argv": ["python3", "-m", "sim.harness.cli", "run", "sim/tb_standby", "--backend", "batch", "--max-workers", "8", "--unit-timeout", "3400", "--max-units-per-job", "8"]
+      }
+    },
+    {
+      "path": "sim/tb_threshold/testbench/tb_threshold.spice",
+      "sources": [
+        "sim/harness/corners.py",
+        "sim/mc_model_check/generate.py",
+        "sim/tb_threshold/bench.py",
+        "sim/tb_threshold/mc.py"
+      ],
+      "depends_on": [
+        "design/gf180_nuclear_event_detector.spice",
+        "sim/pdk.json",
+        "sim/tb_threshold/testbench/control.request.json",
+        "sim/tb_threshold/testbench/control_fixture.spice",
+        "sim/tb_threshold/testbench/crosscheck.request.json",
+        "sim/tb_threshold/testbench/grid.request.json",
+        "sim/tb_threshold/testbench/tb_crosscheck.spice",
+        "sim/tb_threshold/testbench/tb_mc_body.spice",
+        "sim/tb_threshold/testbench/tb_mc_fixed.spice",
+        "sim/tb_threshold/testbench/tb_mc_joint.spice",
+        "sim/toolchain.json"
+      ],
+      "cold_start": {
+        "argv": ["python3", "bench.py", "requests", "--check"],
+        "documented_argv": ["sh", "-ec", "id=$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD)\nmkdir \"corners/$id\"\nklt sim testbench/grid.request.json --backend batch --require-pdk-match --wait-for-capacity 600 --report-out \"$PWD/corners/$id/grid.report.json\"\nfor run in control crosscheck; do klt sim \"testbench/$run.request.json\" --backend local --report-out \"$PWD/corners/$id/$run.report.json\"; done\npython3 bench.py record \"$id\""],
+        "cwd": "sim/tb_threshold"
+      }
+    }
+  ],
+  "pins": {
+    "pdk": {
+      "name": {
+        "from": "sim/pdk.json",
+        "key": "default_variant"
+      },
+      "revision": {
+        "from": "sim/toolchain.json",
+        "key": "pdk_version"
+      }
+    },
+    "tools": {
+      "ngspice": ">=46",
+      "python_min": {
+        "from": "sim/toolchain.json",
+        "key": "python_min"
+      },
+      "supply_grid_klt_submit": ">=0.10.16",
+      "supply_grid_klt_worker": ">=0.10.11"
+    }
+  }
+}

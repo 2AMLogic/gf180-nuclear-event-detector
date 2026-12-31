@@ -6,6 +6,10 @@
       "file": "signoff/item-1-design-sources.json",
       "content_hash": "sha256:410ea6a21a3d91489bf8fbaa79e83043e6ad76742762aadbb38dd9a006769571"
     },
+    "9": {
+      "file": "signoff/item-9-testbenches.json",
+      "content_hash": "sha256:0e488cdfd765857ac292ca51c92340d41c5d77d1d38b794dbfddb5c782596cd7"
+    },
     "10": {
       "file": "signoff/item-10-repo-hygiene.json",
       "content_hash": "sha256:f7c1d91de09d251e25faf3a7b08e31cc2ff4cecc1dc1cd0e0f6995f6ffff5528"

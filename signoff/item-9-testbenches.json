@@ -1,0 +1,1335 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 9,
+  "summary": "T1 item 9 (Testbenches shipped): 123/123 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/item-9-inventory.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 123,
+    "passed_count": 123,
+    "checks": [
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_bit/testbench/tb_bit.spice",
+        "passed": true,
+        "content_hash": "sha256:3ad342b1e4c8e546cc33a83f5b6906c6c0e60714ef75c67875347a5f37ac0a9f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_flag/testbench/tb_flag.spice",
+        "passed": true,
+        "content_hash": "sha256:76ecdf3559140433c93502c87daa3dadb2db99c2b95098fa495137fc3b6cb45b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "passed": true,
+        "content_hash": "sha256:8153bffbe4ea6baecb751c52c9c4e87914ac9b84925b021e6009e2ba66a1658e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_immunity/powerup.py",
+        "passed": true,
+        "content_hash": "sha256:f9348de829d6d51f151b0f6354f7d4475900567e57ae5564e686e81df9b51df3"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_immunity/supply_run.py",
+        "passed": true,
+        "content_hash": "sha256:0aa9a9c0ea7ea17c89b6f206fb1c6f7bff1a07783cda73ca9af5bae42e9b30eb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_response/bench.py",
+        "passed": true,
+        "content_hash": "sha256:7af8f9ee2d538857c688e788c5cb74fb1c623162cf4eb49deb2d5edc939d3e6b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+        "passed": true,
+        "content_hash": "sha256:6c3a0b7e548658dbaa6f46b0586294e276ed2c52cfc7abb5de0b85dec8addf76"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_standby/testbench/tb_standby.spice",
+        "passed": true,
+        "content_hash": "sha256:8ab45b89a93acb0e45d85281c14d4bb7dd5451e16579d3134132a4485c5361bc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "passed": true,
+        "content_hash": "sha256:5126f77c7be993f603b869354a5cf8aa6763d1393284c24d4c6c887fa9885dbf"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_bit/testbench/tb_bit.spice",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_bit/testbench/tb_bit.spice",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_bit/testbench/tb_bit.spice",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "design/gf180_nuclear_event_detector.sch",
+        "passed": true,
+        "content_hash": "sha256:10e40f39bef4c7d7b85bec5861cd8fd5e11f636a6b11f88b7caeccf8773c6d79"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/corners/20261229-195907-9794d00/ff_-40c_4.50v.spice",
+        "passed": true,
+        "content_hash": "sha256:d6fe82eb73104294a88eef0830667e95e557ad98318010edb49a719e56bdfe98"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/corners/20261229-195907-9794d00/ff_125c_5.00v.spice",
+        "passed": true,
+        "content_hash": "sha256:79e2795033a7b9c5cb25bb1314928bdf897aba813fec7903d166273ed24de99a"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/corners/20261229-195907-9794d00/frozen/tb.json",
+        "passed": true,
+        "content_hash": "sha256:0ccbccd3dde25f03c5a68cc1f2056b60298696d8fba4f2821601770c92f36ddb"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/corners/20261229-195907-9794d00/frozen/tb_flag.spice",
+        "passed": true,
+        "content_hash": "sha256:2b3f52cc3e8e9d2735d9d74eb821dd93e4f98799b35fcb83e4a835d4ad4364a8"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/corners/20261229-195907-f11758b/ff_-40c_4.50v.spice",
+        "passed": true,
+        "content_hash": "sha256:d6fe82eb73104294a88eef0830667e95e557ad98318010edb49a719e56bdfe98"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/corners/20261229-195907-f11758b/ff_125c_5.00v.spice",
+        "passed": true,
+        "content_hash": "sha256:79e2795033a7b9c5cb25bb1314928bdf897aba813fec7903d166273ed24de99a"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/corners/20261229-195907-f11758b/frozen/tb.json",
+        "passed": true,
+        "content_hash": "sha256:0ccbccd3dde25f03c5a68cc1f2056b60298696d8fba4f2821601770c92f36ddb"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/corners/20261229-195907-f11758b/frozen/tb_flag.spice",
+        "passed": true,
+        "content_hash": "sha256:76ecdf3559140433c93502c87daa3dadb2db99c2b95098fa495137fc3b6cb45b"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/tb_flag/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:42920b36ed3605d1afbf7a25e591e41da97ff6ddc5c5b3ec12a57bc0aa647c55"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "path": "sim/tb_flag/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:42920b36ed3605d1afbf7a25e591e41da97ff6ddc5c5b3ec12a57bc0aa647c55"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "path": "sim/tb_flag/testbench/tb_flag.spice",
+        "passed": true,
+        "content_hash": "sha256:76ecdf3559140433c93502c87daa3dadb2db99c2b95098fa495137fc3b6cb45b"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "path": "sim/tb_flag_reset/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:7c7c2d39cc6f9b66286299614d1cde6a98da4389c8fcf5b61d2e3ae077b95218"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_immunity/powerup.py",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_immunity/powerup.py",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_immunity/powerup.py",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_immunity/supply_run.py",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_immunity/supply_run.py",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_immunity/supply_run.py",
+        "path": "sim/tb_immunity/powerup.py",
+        "passed": true,
+        "content_hash": "sha256:f9348de829d6d51f151b0f6354f7d4475900567e57ae5564e686e81df9b51df3"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_immunity/supply_run.py",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_response/bench.py",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_response/bench.py",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_response/bench.py",
+        "path": "sim/tb_response/manifest.json",
+        "passed": true,
+        "content_hash": "sha256:01adc328aa46bfdbd6a04870f13f7f71411aabb4d1ec54f1f99a64a65e0d0920"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_response/bench.py",
+        "path": "sim/tb_threshold/corners/20261229-092817-21146d8/grid.report.json",
+        "passed": true,
+        "content_hash": "sha256:e796a40a0459e0a2c4407f5c29cf6f650846648e49fad5c0d318a493f245add1"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_response/bench.py",
+        "path": "sim/tb_threshold/netlist-snapshots/20261229-092817-21146d8.spice",
+        "passed": true,
+        "content_hash": "sha256:71e5524ef2b2ab8b7a06e98e7e7d7e38e0e4e7a9a70d695acdb04cae7e4436f6"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_response/bench.py",
+        "path": "sim/tb_threshold/records/20261229-092817-21146d8.md",
+        "passed": true,
+        "content_hash": "sha256:83d31d3941d092f4a34d914f522ad19e4d74b2ff66432846ebb39ac029e56789"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_response/bench.py",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+        "path": "sim/tb_sense_bias/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:819209b0b9bfd8abd89fefac4702aa239b70761ca02e443bfc29b4b6e5752b8f"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_standby/testbench/tb_standby.spice",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_standby/testbench/tb_standby.spice",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_standby/testbench/tb_standby.spice",
+        "path": "sim/tb_standby/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:c43be000f125bccbd17a587f530184f8b359ef3c088aaee0ed41c735f01b3730"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_standby/testbench/tb_standby.spice",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "design/gf180_nuclear_event_detector.spice",
+        "passed": true,
+        "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/pdk.json",
+        "passed": true,
+        "content_hash": "sha256:25c598e8318f9edb752bae10529ff3205af5923966b5b0e10eba027892c85428"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/tb_threshold/testbench/control.request.json",
+        "passed": true,
+        "content_hash": "sha256:2e653f2368cd50ff8bb1e08e629251c106df6f240bdb14468d7d199cbaf4906a"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/tb_threshold/testbench/control_fixture.spice",
+        "passed": true,
+        "content_hash": "sha256:08fad34a65805649ca5bb83695cfe8135f391846ff48fa62707eb7f6c119c114"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/tb_threshold/testbench/crosscheck.request.json",
+        "passed": true,
+        "content_hash": "sha256:0952a1d120367340a1c06898f911f82f6b93de734e3141e4d1b8a0a9739ef4a1"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/tb_threshold/testbench/grid.request.json",
+        "passed": true,
+        "content_hash": "sha256:ebe847900a5bde652fad814f068f4fed0d8f5bb5d8baddd7cdaa6aac600ed93c"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/tb_threshold/testbench/tb_crosscheck.spice",
+        "passed": true,
+        "content_hash": "sha256:3591f99cc19138ba551ef7c3105af79e41b2dd1ab218561e9be2e5c85f08e416"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/tb_threshold/testbench/tb_mc_body.spice",
+        "passed": true,
+        "content_hash": "sha256:06677076282cf4f7f12a377b66e9c591c5b2c168e5e4cb7423afce3ead17652a"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/tb_threshold/testbench/tb_mc_fixed.spice",
+        "passed": true,
+        "content_hash": "sha256:69f6e20309bbe8b8f6d77a827b055e8b94ef4a98cfef73903a43ceb4ca1288cc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/tb_threshold/testbench/tb_mc_joint.spice",
+        "passed": true,
+        "content_hash": "sha256:131f4ed0c1bf5db68ce2ef813b78c4d5609d264ae2ace9f3d3de380872de3faa"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "path": "sim/toolchain.json",
+        "passed": true,
+        "content_hash": "sha256:b7bde10ab4be1332713f1d3267378fd092aacbd084db645166e7138d8be4baac"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "design/derive_netlist.py",
+        "passed": true,
+        "content_hash": "sha256:972781decd5a764bcd060d4408ef7dc617cbde1da0e9550d604426708508b776",
+        "testbenches": [
+          "sim/tb_flag/testbench/tb_flag.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/bench_common.py",
+        "passed": true,
+        "content_hash": "sha256:67e173d082686d49d85fa0d9cbb0926f2cef9be1b2db5fe506f75abe9af6f593",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/__init__.py",
+        "passed": true,
+        "content_hash": "sha256:4296f7afbb7d4b5944ea489e8d20e2bc575b87bcb982c6cb1a1337ab3da71392",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/cli.py",
+        "passed": true,
+        "content_hash": "sha256:9a1f2e924c828d6f09a9036a90ee3e0e10ea97c3a22271a2392a9470a29f7f44",
+        "testbenches": [
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/corners.py",
+        "passed": true,
+        "content_hash": "sha256:3dd7b79163f3b87a3d4b9fd2ede608c4cfb58c46e5836bb3dcfb7d2f614c8cf0",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice",
+          "sim/tb_threshold/testbench/tb_threshold.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/evidence.py",
+        "passed": true,
+        "content_hash": "sha256:3c0ce2b782016b6ff53121929ad53b0217a7ca34ce93f01d329f2319d910e0d1",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/fleet.py",
+        "passed": true,
+        "content_hash": "sha256:fcbeaefdf0572642f31f6f9e43686a49c444d70bb9cb9a55e2a9485fc2907bdd",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/pdk.py",
+        "passed": true,
+        "content_hash": "sha256:f460d26bc0a069e5108ae836a684ba98c9965c5fea68afd7a30736482abae96b",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/report.py",
+        "passed": true,
+        "content_hash": "sha256:79515b0d38b56d918631c0216743360455f6c846869137f77fac0c8f759bf1f5",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/runner.py",
+        "passed": true,
+        "content_hash": "sha256:c3a18a813567d850d71639e9a2a08f2010ec3ea98ba4654441ce3f4da712cd62",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/selftest_summary.py",
+        "passed": true,
+        "content_hash": "sha256:b5c7b11e84a8472e29d54fb3e733d9bd10e824e6e72b5f78d0313cef804e0004",
+        "testbenches": [
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/strict_json.py",
+        "passed": true,
+        "content_hash": "sha256:ab79a0d94ab1f107be72384eb3e55add6dea996cc5a7c7b162985945af13c176",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/testbench.py",
+        "passed": true,
+        "content_hash": "sha256:2aca1bfc8e1013df5bedae81f256389de5da491e09c42367cc7ca87d09edcfe5",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/harness/toolchain.py",
+        "passed": true,
+        "content_hash": "sha256:ef4a36b4b8c8d16e363bbe6c19915b3af6637b61f88f3f34bbfa8a0174add290",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/mc_model_check/generate.py",
+        "passed": true,
+        "content_hash": "sha256:ce5c006e899212fa920a1c133be67982f41b0119a8dfbcdca5d1fa3a66683ecc",
+        "testbenches": [
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py",
+          "sim/tb_threshold/testbench/tb_threshold.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_bit/generate.py",
+        "passed": true,
+        "content_hash": "sha256:c7b7e7a3ec5f0f74e2d762f2e0ee4f3e47c170e5034faddc6dadceee3895d5ee",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_bit/grade.py",
+        "passed": true,
+        "content_hash": "sha256:f949bdefad2d946890858876786bb9d2d180d87a6ea81d41e0ddf39abae9adc7",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_bit/run.py",
+        "passed": true,
+        "content_hash": "sha256:fef83a4df6e8e005d776f590627b72f906a95c03a765faf6bf15c21d6b981075",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_flag/generate.py",
+        "passed": true,
+        "content_hash": "sha256:94bc0bc2a196ca3079d6ed67321ae3285f5d34531ee2cf0bf55005d7e70d8550",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+          "sim/tb_response/bench.py"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_flag/latch_probe.py",
+        "passed": true,
+        "content_hash": "sha256:9293a3c02c328137fc12d3a15024d6266ed9e4285937a8bbd691837ed3932d35",
+        "testbenches": [
+          "sim/tb_flag/testbench/tb_flag.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_flag/nominal.py",
+        "passed": true,
+        "content_hash": "sha256:f0c823c3c48764a760043386212e55e463d90f9b39037fbf19c4411ff787320d",
+        "testbenches": [
+          "sim/tb_flag/testbench/tb_flag.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_flag/release_control.py",
+        "passed": true,
+        "content_hash": "sha256:325104bcedb66899285519a2d89d71acd92504cd7de47c0b344d5b9bc222a359",
+        "testbenches": [
+          "sim/tb_flag/testbench/tb_flag.spice",
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_flag/residual_probe.py",
+        "passed": true,
+        "content_hash": "sha256:bdb3f5761c64f00182bd521812fb696b013cfaf37daac0d8dbd4e57e36afec9e",
+        "testbenches": [
+          "sim/tb_flag/testbench/tb_flag.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_flag/summarize.py",
+        "passed": true,
+        "content_hash": "sha256:26ebe3a7b4eda2c0e7d730d02e0f9b4ba942168dc4aa179c8474eb4a2103d458",
+        "testbenches": [
+          "sim/tb_flag/testbench/tb_flag.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_flag_reset/generate.py",
+        "passed": true,
+        "content_hash": "sha256:466067c60681e139a35b383fc586953dc3431fdb42b4f45ca12b708b1fb47b09",
+        "testbenches": [
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_flag_reset/summarize.py",
+        "passed": true,
+        "content_hash": "sha256:2a80b5058b52d45b7be202e3251d23b15fd79f2e7ff8499357bb842362e2ea41",
+        "testbenches": [
+          "sim/tb_flag_reset/testbench/tb_flag_reset.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_immunity/supply.py",
+        "passed": true,
+        "content_hash": "sha256:f76e27a28da28f91b0d0abfc44fcd32a84a0cc1c18f63d6ed3ff3c3fadcc41e2",
+        "testbenches": [
+          "sim/tb_immunity/supply_run.py"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_response/decks.py",
+        "passed": true,
+        "content_hash": "sha256:5e6250fc98818cfa2d9266d727caf9ee469b6bb9a24795408945c712d96d24a0",
+        "testbenches": [
+          "sim/tb_response/bench.py"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_response/measure.py",
+        "passed": true,
+        "content_hash": "sha256:c8f4359320e8e2f1a39202030670f47947475e065fb36ed73da677e23aae6d7b",
+        "testbenches": [
+          "sim/tb_response/bench.py"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_response/provenance.py",
+        "passed": true,
+        "content_hash": "sha256:b3957a279d51fb1cb3c4827e23ecb2ecf38f61afed3b8dec8d2584719267a8fc",
+        "testbenches": [
+          "sim/tb_immunity/powerup.py",
+          "sim/tb_immunity/supply_run.py",
+          "sim/tb_response/bench.py"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_sense_bias/generate.py",
+        "passed": true,
+        "content_hash": "sha256:18ebc606461dd96320dce20a7a12fa218d1d7eebbd82a94fcb316334aa0e2588",
+        "testbenches": [
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_sense_bias/summarize.py",
+        "passed": true,
+        "content_hash": "sha256:3de1314081b012232fb7fa895a6fff56c8e7f71d98726ff8c51ed500b7eeabf7",
+        "testbenches": [
+          "sim/tb_sense_bias/testbench/tb_sense_bias.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_standby/generate.py",
+        "passed": true,
+        "content_hash": "sha256:d5718634004836fc5af5c7455693f6332bd515ac5a70df9d1ef0fd49f2a7dc33",
+        "testbenches": [
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_standby/summarize.py",
+        "passed": true,
+        "content_hash": "sha256:1868cbf104e66686c06bba61153d23520d5cf590c9e767df2d0aa5164e7a8382",
+        "testbenches": [
+          "sim/tb_standby/testbench/tb_standby.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_threshold/bench.py",
+        "passed": true,
+        "content_hash": "sha256:f5bc8250c9c0bd445f88e292bab6947055862a871f471678dbf0521a1a69016a",
+        "testbenches": [
+          "sim/tb_bit/testbench/tb_bit.spice",
+          "sim/tb_response/bench.py",
+          "sim/tb_threshold/testbench/tb_threshold.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tb_threshold/mc.py",
+        "passed": true,
+        "content_hash": "sha256:37ec796ac82b6280f0dca0f9dd5f767f64baeae9ca457a0f399b3ff0b9117371",
+        "testbenches": [
+          "sim/tb_threshold/testbench/tb_threshold.spice"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tests/test_tb_immunity.py",
+        "passed": true,
+        "content_hash": "sha256:6532cbcbd81282c318d72c60f9a826aab86bae9a7284815bd280e18f88465a53",
+        "testbenches": [
+          "sim/tb_immunity/powerup.py"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tests/test_tb_immunity_supply.py",
+        "passed": true,
+        "content_hash": "sha256:2d74aa2f9ea09422510a96aa198fe0a666c6d273ae5a929aa60c174aa9f01fa4",
+        "testbenches": [
+          "sim/tb_immunity/supply_run.py"
+        ]
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "sim/tests/test_tb_response.py",
+        "passed": true,
+        "content_hash": "sha256:de8fa44257d191244c815372ead9e2c245cfe7ffa8468468ee09e591fcbc2f4b",
+        "testbenches": [
+          "sim/tb_response/bench.py"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_bit/testbench/tb_bit.spice",
+        "argv": [
+          "python3",
+          "sim/tb_bit/generate.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "sim.tb_bit.run",
+          "grid",
+          "--record"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "argv": [
+          "python3",
+          "sim/tb_flag/generate.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "sim.harness.cli",
+          "run",
+          "sim/tb_flag",
+          "--backend",
+          "batch",
+          "--max-workers",
+          "16",
+          "--unit-timeout",
+          "300",
+          "--capacity-wait",
+          "2400"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "argv": [
+          "python3",
+          "sim/tb_flag_reset/generate.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "sim.harness.cli",
+          "run",
+          "sim/tb_flag_reset",
+          "--backend",
+          "batch",
+          "--max-workers",
+          "8",
+          "--unit-timeout",
+          "1200",
+          "--max-units-per-job",
+          "23"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_immunity/powerup.py",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "sim.tests.test_tb_immunity.DeckTest"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "sh",
+          "-ec",
+          "for phase in decks submit record; do python3 sim/tb_immunity/powerup.py \"$phase\" --work sim/tb_immunity/_build/powerup-grid; done"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_immunity/supply_run.py",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "sim.tests.test_tb_immunity_supply.SupplyFixture"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "sh",
+          "-ec",
+          "run() { python3 -m sim.tb_immunity.supply_run \"$@\"; }\nwork=sim/tb_immunity/_build/supply-grid\nrun prepare --work \"$work\"\nrun submit --work \"$work\"\nrun checks --work \"$work\"\nrun submit --work \"$work/checks\"\nrun record --work \"$work\""
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_response/bench.py",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "sim.tests.test_tb_response.ResponseTest"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "sh",
+          "-ec",
+          "detector=$(mktemp)\nsed -n '1,/^[.]ends gf180_nuclear_event_detector$/p' sim/tb_threshold/netlist-snapshots/20261229-092817-21146d8.spice > \"$detector\"\nfor phase in prepare submit record; do python3 -m sim.tb_response.bench \"$phase\" --work sim/tb_response/_build/response-grid --detector \"$detector\"; done"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+        "argv": [
+          "python3",
+          "sim/tb_sense_bias/generate.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "sim.harness.cli",
+          "run",
+          "sim/tb_sense_bias",
+          "--backend",
+          "batch",
+          "--max-workers",
+          "8",
+          "--unit-timeout",
+          "1200",
+          "--max-units-per-job",
+          "8"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_standby/testbench/tb_standby.spice",
+        "argv": [
+          "python3",
+          "sim/tb_standby/generate.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "sim.harness.cli",
+          "run",
+          "sim/tb_standby",
+          "--backend",
+          "batch",
+          "--max-workers",
+          "8",
+          "--unit-timeout",
+          "3400",
+          "--max-units-per-job",
+          "8"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "argv": [
+          "python3",
+          "bench.py",
+          "requests",
+          "--check"
+        ],
+        "cwd": "sim/tb_threshold",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "sh",
+          "-ec",
+          "id=$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD)\nmkdir \"corners/$id\"\nklt sim testbench/grid.request.json --backend batch --require-pdk-match --wait-for-capacity 600 --report-out \"$PWD/corners/$id/grid.report.json\"\nfor run in control crosscheck; do klt sim \"testbench/$run.request.json\" --backend local --report-out \"$PWD/corners/$id/$run.report.json\"; done\npython3 bench.py record \"$id\""
+        ]
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_bit/testbench/tb_bit.spice",
+        "declared": 3,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_flag/testbench/tb_flag.spice",
+        "declared": 13,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
+        "declared": 6,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_immunity/powerup.py",
+        "declared": 3,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_immunity/supply_run.py",
+        "declared": 4,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_response/bench.py",
+        "declared": 7,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_sense_bias/testbench/tb_sense_bias.spice",
+        "declared": 4,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_standby/testbench/tb_standby.spice",
+        "declared": 4,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tb_threshold/testbench/tb_threshold.spice",
+        "declared": 11,
+        "passed": true
+      },
+      {
+        "check": "pin",
+        "role": "pdk",
+        "passed": true,
+        "value": {
+          "name": "gf180mcuD",
+          "revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "resolved_from": {
+          "name": {
+            "from": "sim/pdk.json",
+            "key": "default_variant"
+          },
+          "revision": {
+            "from": "sim/toolchain.json",
+            "key": "pdk_version"
+          }
+        }
+      },
+      {
+        "check": "pin",
+        "role": "tools",
+        "passed": true,
+        "value": {
+          "ngspice": ">=46",
+          "python_min": "3.9",
+          "supply_grid_klt_submit": ">=0.10.16",
+          "supply_grid_klt_worker": ">=0.10.11"
+        },
+        "resolved_from": {
+          "python_min": {
+            "from": "sim/toolchain.json",
+            "key": "python_min"
+          }
+        }
+      }
+    ],
+    "description": "Eight schematic-level design bench families. CI validates their fixtures, generated requests and recorded response-trip inputs without a PDK. The documented commands acquire the measurements on a provisioned host. The bench guides cover controls, historical detector revisions and collection. Electrical verdicts and worker provenance are recorded per run."
+  },
+  "provenance": {
+    "klt_version": "0.10.4.dev10+g057f6f37ade3",
+    "klt_git_commit": "057f6f37ade3a54006514ee587d6784f6e797fa8",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@057f6f37ade3a54006514ee587d6784f6e797fa8",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "signoff/item-9-inventory.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:0e488cdfd765857ac292ca51c92340d41c5d77d1d38b794dbfddb5c782596cd7"
+    }
+  }
+}

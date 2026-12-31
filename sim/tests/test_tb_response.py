@@ -5,6 +5,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from sim.tb_response import bench, decks, measure
@@ -34,6 +35,20 @@ class ResponseTest(unittest.TestCase):
             self.assertEqual(u.trip, self.trips[point][u.setting])
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             decks.threshold_trips(decks.DEFAULT_THRESHOLD, self.detector + "\n")
+
+    def test_prepared_deck_uses_the_detector_and_trip_from_the_threshold_run(self):
+        config = json.loads((decks.HERE.parent / "pdk.json").read_bytes())
+        pdk = SimpleNamespace(variant=config["default_variant"], model_lib_rel=config["model_lib"],
+                              design_include_rel=config["design_include"])
+        with TemporaryDirectory() as temp:
+            work = Path(temp) / "response"
+            bench.prepare(work, [self.case], self.detector, pdk, nominal=True)
+            request = json.loads((work / "request.json").read_bytes())
+            unit, = request["decks"]
+            self.assertEqual(unit["id"], self.case.id)
+            deck = (work / unit["deck"]).read_text()
+            self.assertIn(self.detector, deck)
+            self.assertIn(f"alter @ical[dc] = {self.case.trip}\n", deck)
 
     def check_threshold_report(self, report, error):
         directory = decks.threshold.HERE
