@@ -8,8 +8,40 @@ _None yet._
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #144**: test(signoff): attest the shipped design testbenches
+- **PR #142**: test(sim): record the 45-point built-in TEST fleet grid (#109)
+- **Issue #143** (closed): Attest T1 item 9 (testbenches shipped) for the eight committed design benches
+- **Issue #109** (closed): Build the built-in-test bench: TEST must raise the flag at every corner
+
 ### 2026-12-30
 
+- **PR #132**: Reuse the preflight PVT matrix in recorded simulation reports
+- **PR #137**: Share the row 2 netlist digest helper between graders
+- **PR #136**: refactor(harness): remove unused corner and manifest-key extension hooks
+- **PR #139**: Remove the stale timing-resistor probe (sim/tb_flag/rint_probe.py)
+- **PR #138**: Derive PVT sensitivity slice labels from their grouping fields
+- **PR #135**: Remove three unused names from the row 2 statistical grader
+- **PR #134**: refactor: compare frozen simulation inputs byte for byte
+- **PR #133**: refactor(harness): drop unused report and transcript fields from FleetRun
+- **PR #131**: Retire the 3.3 V harness smoke bench
+- **PR #123**: sim: show the 10 nF latch reset is adequately driven and fix its solver setting (#118)
+- **PR #130**: test(sim): measure timer stage delay and startup tradeoffs
+- **PR #129**: test(sim): bench supply steps and ripple for row 6 (#108)
+- **PR #126**: test(sim): measure pulse capture over the 45 corners (row 3 fails) (#107)
+- **Issue #122** (closed): Reuse the preflight PVT matrix in recorded simulation reports
+- **Issue #125** (closed): Share the row 2 netlist file digest between deterministic and statistical grading
+- **Issue #80** (closed): Remove unused sim harness extension hooks (register_corner, register_corner_set, load extra_keys)
+- **Issue #121** (closed): Remove the stale timing-resistor probe (sim/tb_flag/rint_probe.py), keeping its record
+- **Issue #116** (closed): Derive PVT sensitivity slice labels from the fields used to group them
+- **Issue #124** (closed): Remove three unused names from the row 2 statistical grader (tb_threshold/mc.py)
+- **Issue #112** (closed): Compare frozen simulation inputs directly on readback
+- **Issue #127** (closed): Drop unused raw report and transcript fields from FleetRun
+- **Issue #85** (closed): Retire the 3.3 V harness smoke bench (sim/smoke), keeping its records
+- **Issue #118** (closed): Flag latch can be left at its balance point at timer reset (10 nF, row 4)
+- **Issue #114** (closed): Reduce the timer comparator delay that fails the 10 pF flag-width residual
+- **Issue #107** (closed): Build the response-time bench and measure pulse capture over the 45 corners
 - **PR #117**: test(tb_threshold): statistical runs for row 2 - condition selection, 44 klt sim Monte Carlo requests, klt yield grader (fleet jobs pending)
 - **Issue #105** (closed): R_int exceeds its ±24-point allocation at ss / 125 °C (row 4 grid)
 - **Issue #110** (closed): Measure threshold spread from device mismatch with the statistical runs row 2 requires
