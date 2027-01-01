@@ -13,6 +13,7 @@ import importlib.util
 import hashlib
 import io
 import json
+import shlex
 import shutil
 import subprocess
 import sys
@@ -784,7 +785,7 @@ class FleetDeck(unittest.TestCase):
                 with mock.patch.object(cli, "_resolve_pdk", return_value=object()), \
                         mock.patch.object(cli, "_toolchain_preflight", return_value=("", {})), \
                         mock.patch.object(cli, "run_grid_fleet", return_value=fleet.FleetSubmission(
-                            ["test-job"], Path("receipt"))) as submit, \
+                            ["test-job"], Path("receipt"), Path("request"))) as submit, \
                         redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
                     rc = cli.main([command, str(exp), "--backend", "batch", "--submit-only"])
                 self.assertEqual(rc, 0)
@@ -794,26 +795,6 @@ class FleetDeck(unittest.TestCase):
                 self.assertFalse((exp / "records").exists())
                 self.assertFalse((exp / "corners").exists())
                 self.assertFalse(list(exp.rglob("selftest-result.md")))
-
-    def test_partial_selftest_submission_returns_the_failure_and_keeps_its_peer(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            exp = Path(tmp) / "bench"
-            shutil.copytree(SIM / "smoke-5v" / "testbench", exp / "testbench")
-
-            def submit(*args, deck_prefix, **kwargs):
-                if deck_prefix == "sabotaged-":
-                    raise fleet.FleetError("batch_no_capacity", "no slot")
-                return fleet.FleetSubmission(["normal-job"], Path("saved-receipt"))
-
-            output = io.StringIO()
-            with mock.patch.object(cli, "_resolve_pdk", return_value=object()), \
-                    mock.patch.object(cli, "_toolchain_preflight", return_value=("", {})), \
-                    mock.patch.object(cli, "run_grid_fleet", side_effect=submit), \
-                    redirect_stderr(output), redirect_stdout(output):
-                rc = cli.main(["selftest", str(exp), "--backend", "batch", "--submit-only"])
-            self.assertEqual(rc, 4)
-            self.assertIn("normal-job", output.getvalue())
-            self.assertFalse(list(exp.rglob("selftest-result.md")))
 
     def test_recorded_fleet_failure_retains_marker_and_exit_code(self):
         for code, expected_rc in (("batch_no_capacity", 4), ("provenance", 1),
@@ -839,8 +820,11 @@ class FleetDeck(unittest.TestCase):
         shutil.copytree(SIM / "smoke-5v" / "testbench", exp / "testbench")
         real_run = subprocess.run
 
+        self.klt_calls = []
+
         def run(argv, *args, **kwargs):
             if argv[0] == fleet.KLT:
+                self.klt_calls.append(list(argv))
                 return klt(argv, **kwargs)
             return real_run(argv, *args, **kwargs)
 
@@ -848,8 +832,10 @@ class FleetDeck(unittest.TestCase):
         with mock.patch.object(cli, "_resolve_pdk", return_value=self._pdk(exp)), \
                 mock.patch.object(cli, "_toolchain_preflight", return_value=("", {})), \
                 mock.patch.object(fleet.subprocess, "run", side_effect=run), \
+                mock.patch.object(cli, "run_grid") as local_grid, \
                 redirect_stderr(output), redirect_stdout(output):
             rc = cli.main([command, str(exp), "--backend", "batch", *options])
+        local_grid.assert_not_called()  # a batch command never falls back
         return rc, output.getvalue(), exp
 
     def test_a_refused_launch_exits_transient_however_klt_saved_its_envelope(self):
@@ -870,6 +856,139 @@ class FleetDeck(unittest.TestCase):
                         if command == "run":
                             marker, = exp.glob("corners/*/INCOMPLETE")
                             self.assertIn(code, marker.read_text())
+
+    def _assert_partial(self, rc: int, printed: str, exp: Path, refusal: str, launched: str,
+                        request: Path):
+        """Exit 1 for a refusal beside a confirmed launch: the live job, its
+        record and the command that checks it, and no advice to submit again."""
+        self.assertEqual(rc, 1, printed)
+        self.assertIn(f"({fleet.PARTIAL_LAUNCH_CODE})", printed)
+        self.assertIn(f"Refused for fleet capacity ({refusal})", printed)
+        self.assertIn("no result was recorded", printed)
+        self.assertIn(f"launched: {launched}", printed)
+        self.assertTrue(request.is_file(), request)
+        self.assertIn(f"`klt sim {request} --job-status <job>`", printed)
+        self.assertIn(f"`klt sim {request} --cancel <job>`", printed)
+        for advice in ("Transient", "resubmit", "--capacity-wait"):
+            self.assertNotIn(advice, printed)
+        for evidence in ("records", "corners"):
+            self.assertFalse((exp / evidence).exists(), evidence)
+        self.assertFalse(list(exp.rglob("selftest-result.md")))
+
+    @staticmethod
+    def _mapped_klt(code: str, **states: str):
+        """A split ``klt sim`` that exits refused with ``code`` after leaving
+        each named job in the given state of its shard map under ``-o``."""
+        def klt(argv, **kwargs):
+            outdir = Path(argv[argv.index("-o") + 1])
+            outdir.mkdir(parents=True, exist_ok=True)
+            (outdir / "batch-shards.json").write_text(json.dumps({"shards": [
+                {"index": index, "job_id": job.replace("_", "-"), "state": state}
+                for index, (job, state) in enumerate(states.items())]}))
+            return _refusing_klt(code, "transcript")(argv, **kwargs)
+        return klt
+
+    def test_a_refused_shard_beside_a_launched_one_is_a_partial_launch(self):
+        """klt marks a confirmed shard ``launched`` and returns a refused one to
+        ``submitted``: the first is live, so the command is not to be repeated."""
+        for code in REFUSAL_CODES:
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp:
+                rc, printed, exp = self._run_refused(
+                    "run", self._mapped_klt(code, live_42="launched", held_43="submitted"),
+                    Path(tmp), "--submit-only", "--max-units-per-job", "23")
+                shard_map, = exp.rglob("batch-shards.json")
+                workspace = shard_map.parent.parent.parent
+                self._assert_partial(
+                    rc, printed, exp, code,
+                    f"shard 0 (job live-42), recorded in {shard_map}",
+                    workspace / "fleet-request.json")
+                self.assertIn("not started: shard 1 (job held-43)", printed)
+                self.assertEqual(printed.count("held-43"), 1)  # never among the launched
+                self.assertEqual(
+                    [row["state"] for row in json.loads(shard_map.read_text())["shards"]],
+                    ["launched", "submitted"])
+                # The one command that starts only the rest is klt's own, on this map.
+                submitted, = self.klt_calls
+                self.assertIn(f"`{shlex.join(submitted)}`", printed)
+                self.assertEqual(submitted[submitted.index("-o") + 1], str(shard_map.parent))
+
+    def test_a_refused_selftest_grid_beside_a_submitted_one_is_a_partial_launch(self):
+        """The selftest's grids launch independently: whichever one is refused,
+        the other's job is live and named with its own receipt and request."""
+        for code in REFUSAL_CODES:
+            for live in ("normal", "sabotaged"):
+                with self.subTest(code=code, live=live), tempfile.TemporaryDirectory() as tmp:
+                    def launch(argv, live=live, code=code, **kwargs):
+                        if Path(argv[2]).name.startswith(live):
+                            return subprocess.CompletedProcess(argv, 0, json.dumps(
+                                {"status": "submitted", "job_id": "live-42"}), "")
+                        return _refusing_klt(code, "transcript")(argv, **kwargs)
+
+                    rc, printed, exp = self._run_refused(
+                        "selftest", launch, Path(tmp), "--submit-only")
+                    receipt, = exp.rglob(f"{live}-submission.json")
+                    self._assert_partial(
+                        rc, printed, exp, code,
+                        f"{live} grid (job live-42), recorded in {receipt}",
+                        receipt.parent.parent / f"{live}-fleet-request.json")
+                    self.assertEqual(json.loads(receipt.read_text())["job_id"], "live-42")
+                    self.assertIn(f"submitted {live} jobs: live-42 (receipt {receipt})", printed)
+                    self.assertEqual(len(self.klt_calls), 2)  # one launch per grid, none repeated
+
+    def test_a_refusal_that_launched_nothing_stays_transient_under_submit_only(self):
+        """The controls: every launch refused, so a full retry pays for nothing twice."""
+        for code in REFUSAL_CODES:
+            for command, klt, options in (
+                    ("run", self._mapped_klt(code, held_42="submitted", held_43="submitted"),
+                     ("--max-units-per-job", "23")),
+                    ("selftest", _refusing_klt(code, "transcript"), ())):
+                with self.subTest(code=code, command=command), tempfile.TemporaryDirectory() as tmp:
+                    rc, printed, exp = self._run_refused(
+                        command, klt, Path(tmp), "--submit-only", *options)
+                    self.assertEqual(rc, 4, printed)
+                    self.assertIn("Transient", printed)
+                    self.assertIn(code, printed)
+                    self.assertNotIn("partial_launch", printed)
+                    self.assertNotIn("launched", printed)
+                    self.assertFalse((exp / "records").exists())
+                    self.assertFalse(list(exp.rglob("selftest-result.md")))
+
+    def test_an_unconfirmed_launch_outranks_a_partial_one_and_names_both(self):
+        for code in REFUSAL_CODES:
+            with self.subTest(code=code, kind="shard"), tempfile.TemporaryDirectory() as tmp:
+                rc, printed, exp = self._run_refused(
+                    "run", self._mapped_klt(code, live_42="launched", pending_42="launching",
+                                            held_43="submitted"),
+                    Path(tmp), "--submit-only", "--max-units-per-job", "15")
+                self._assert_unconfirmed(rc, printed, exp)
+                self.assertIn("unconfirmed: job pending-42. launched: shard 0 (job live-42).", printed)
+                self.assertNotIn(fleet.PARTIAL_LAUNCH_CODE, printed)
+        for live in ("normal", "sabotaged"):
+            with self.subTest(live=live, kind="grid"), tempfile.TemporaryDirectory() as tmp:
+                def launch(argv, live=live, **kwargs):
+                    if Path(argv[2]).name.startswith(live):
+                        return subprocess.CompletedProcess(argv, 0, json.dumps(
+                            {"status": "submitted", "job_id": "live-42"}), "")
+                    return _refusing_klt(UNKNOWN_CODE, "transcript", UNKNOWN_MESSAGE)(argv, **kwargs)
+
+                rc, printed, exp = self._run_refused("selftest", launch, Path(tmp), "--submit-only")
+                self._assert_unconfirmed(rc, printed, exp)
+                self.assertIn(f"Also launched by this command: {live} grid (job live-42)", printed)
+
+    def test_a_blocking_refusal_beside_a_launched_shard_marks_its_bundle(self):
+        """Without --submit-only the map records a blocking run: the live job is
+        named in the reserved bundle, and klt's detached submission is not offered."""
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, printed, exp = self._run_refused(
+                "run", self._mapped_klt("batch_no_capacity", live_42="launched", held_43="submitted"),
+                Path(tmp), "--max-units-per-job", "23")
+            self.assertEqual(rc, 1, printed)
+            self.assertIn("launched: shard 0 (job live-42)", printed)
+            self.assertNotIn("Transient", printed)
+            self.assertNotIn("--submit-only", printed)
+            marker, = exp.glob("corners/*/INCOMPLETE")
+            self.assertIn("live-42", marker.read_text())
+            self.assertFalse(list(exp.glob("records/*.md")))
 
     def _assert_unconfirmed(self, rc: int, printed: str, exp: Path):
         """Exit 1 naming the job to check, with no advice to submit again."""
@@ -911,6 +1030,18 @@ class FleetDeck(unittest.TestCase):
                 rc = cli._fleet_failure(*(fleet.FleetError(code, "test") for code in codes))
                 self.assertEqual(rc, expected)
                 self.assertEqual("Transient" in printed.getvalue(), expected == 4)
+
+    def test_a_failure_beside_a_launched_grid_is_never_transient(self):
+        peer = fleet.launched_jobs(["normal grid (job live-42)"], Path("request"), Path("receipt"))
+        for code, expected in (("batch_no_capacity", 1), ("batch_concurrency_cap", 1),
+                               (UNKNOWN_CODE, 1), ("batch_launch_credentials", 1),
+                               ("toolchain_drift", 3)):
+            with self.subTest(code=code), redirect_stderr(io.StringIO()) as printed:
+                rc = cli._fleet_failure(fleet.FleetError(code, "test"), launched=peer)
+                self.assertEqual(rc, expected)
+                self.assertIn(code, printed.getvalue())
+                self.assertIn("normal grid (job live-42), recorded in receipt", printed.getvalue())
+                self.assertNotIn("Transient", printed.getvalue())
 
     def _split_klt(self, *outcomes, launching=()):
         """A ``klt sim`` split into one job per outcome: an error code the job's
