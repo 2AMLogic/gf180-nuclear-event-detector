@@ -73,7 +73,9 @@ from pathlib import Path
 
 from . import HARNESS_VERSION, selftest_summary
 from . import toolchain as toolchain_mod
-from .fleet import FleetError, FleetSubmission, fleet_lines, run_grid_fleet
+from .fleet import (
+    CAPACITY_REFUSAL_CODES, FleetError, FleetSubmission, fleet_lines, run_grid_fleet,
+)
 from .corners import (
     Corner,
     CornerSelectionError,
@@ -277,8 +279,10 @@ def _toolchain_preflight(
 
 
 #: Exit code of ``run`` / ``selftest`` when the batch fleet refused the
-#: launch for capacity (``batch_no_capacity``): transient, nothing was
-#: computed, and the local grid is never fallen back to.
+#: launch for capacity (klt's ``batch_no_capacity`` or
+#: ``batch_concurrency_cap``, see ``fleet.CAPACITY_REFUSAL_CODES``):
+#: transient, nothing was computed, and the local grid is never fallen
+#: back to.
 EXIT_FLEET_CAPACITY = 4
 
 
@@ -287,8 +291,8 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
 
     Returns ``(results, FleetRun | None)``, or ``(None, FleetError)`` when
     the fleet did not run it, or ``(None, FleetSubmission)`` after launch.
-    ``FleetError.code`` says whether a failure is
-    transient (``batch_no_capacity``) or a failure to establish what ran.
+    ``FleetError.code`` says whether a failure is transient (a capacity
+    refusal, ``CAPACITY_REFUSAL_CODES``) or a failure to establish what ran.
     """
     if getattr(args, "backend", "local") != "batch":
         local: dict = {"jobs": args.jobs}
@@ -320,9 +324,9 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
 
 
 def _fleet_failure(exc: FleetError) -> int:
-    if exc.code == "batch_no_capacity":
+    if exc.code in CAPACITY_REFUSAL_CODES:
         print("error: the batch fleet refused a launch for capacity after the "
-              "wait budget (batch_no_capacity); no result was recorded. Transient: "
+              f"wait budget ({exc.code}); no result was recorded. Transient: "
               f"resubmit later, or raise --capacity-wait. {exc}", file=sys.stderr)
         return EXIT_FLEET_CAPACITY
     print(f"error: the grid did not run on the batch fleet ({exc.code}): {exc}",

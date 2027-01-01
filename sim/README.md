@@ -197,8 +197,10 @@ engine against the ngspice pin. An explicit drift override records the
 version discrepancy. `klt sim`'s own `--require-pdk-match`
 is not used, because a deck-list unit that includes a file of its own is
 reported not comparable under it. `--capacity-wait` (default 600 s) bounds a
-launch refused for capacity; a refusal is transient (exit 4) and never falls
-back to a local grid. The request as submitted, `klt`'s report and
+launch refused for capacity; a refusal -- `klt`'s `batch_no_capacity` or
+`batch_concurrency_cap`, read from its saved error envelope or its stderr --
+is transient (exit 4, the code named) and never falls back to a local grid.
+The request as submitted, `klt`'s report and
 transcript, and each unit's completion record are kept beside the points'
 logs (`fleet-request.json`, `fleet/`). The report must contain exactly one
 unit per submitted deck. A batch selftest stores its completion records in

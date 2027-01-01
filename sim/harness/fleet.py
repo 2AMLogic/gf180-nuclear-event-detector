@@ -45,10 +45,13 @@ duration and diagnostic), its stderr transcript, and each unit's completion
 record. The collected unit trees are not kept -- their streams are the
 points' ``.log`` files and their deck is the retained ``.spice``.
 
-A capacity refusal (``error.code: batch_no_capacity`` in klt's exit-1 error
-envelope, after ``--wait-for-capacity`` ran out) is :class:`FleetError` with
-that code and starts no instance: it is transient, and the caller reports it
-rather than falling back to a local grid.
+A capacity refusal (``error.code`` ``batch_no_capacity`` or
+``batch_concurrency_cap`` in klt's exit-1 error envelope, after
+``--wait-for-capacity`` ran out; klt saves the envelope to ``--report-out``
+as well as stderr) is :class:`FleetError` with that code and starts no
+instance: it is transient, and the caller reports it rather than falling
+back to a local grid. A grid split across jobs carries a refused shard's
+code in each of its units' diagnostics, caught the same way.
 """
 
 from __future__ import annotations
@@ -86,8 +89,14 @@ SPLIT_JOB_TIMEOUT_S = 3600
 #: completed (0), one whose declared limit failed (3; a deck list is never
 #: graded, so it does not produce it) and one not to be trusted as a verdict
 #: (4). Exit 1 writes no report: the JSON error envelope is the last document
-#: on stderr. Exit 2 is argparse's usage diagnostic.
+#: on stderr, and ``--report-out`` then holds the same envelope. Exit 2 is
+#: argparse's usage diagnostic.
 REPORT_EXIT_CODES = (0, 3, 4)
+
+#: ``error.code`` of a launch the fleet refused for capacity -- the codes klt
+#: retries itself (its ``RETRYABLE_LAUNCH_CODES``): a Spot shortage and the
+#: shared fleet's instance cap. Transient: nothing was computed.
+CAPACITY_REFUSAL_CODES = frozenset({"batch_no_capacity", "batch_concurrency_cap"})
 
 #: Directory (under the root that holds ``frozen/``) for the report, klt's
 #: transcript and the units' completion records.
@@ -108,13 +117,15 @@ _ENGINE_RE = re.compile(r"ngspice-(\d+)\s*:\s*(.+)")
 class FleetError(RuntimeError):
     """The grid did not run on the fleet, or what ran is not usable evidence.
 
-    ``code`` is ``batch_no_capacity`` (transient: the launch was refused and
-    nothing was computed), ``no_report`` (klt exited without a report),
-    ``deck`` (a composed deck could not be made portable, or the worker ran
-    another deck), ``units`` (the unit list or collected files do not match
-    the submitted grid) or ``provenance`` (the worker's PDK or collected
-    evidence could not be verified). ``envelope`` is klt's parsed exit-1
-    error document when there is one.
+    ``code`` is a capacity refusal (``batch_no_capacity`` or
+    ``batch_concurrency_cap``; transient: the launch was refused and nothing
+    was computed), ``no_report`` (klt exited without a report), ``deck`` (a
+    composed deck could not be made portable, or the worker ran another
+    deck), ``units`` (the unit list or collected files do not match the
+    submitted grid) or ``provenance`` (the worker's PDK or collected
+    evidence could not be verified); any other code is klt's own
+    ``error.code``. ``envelope`` is klt's parsed exit-1 error document when
+    there is one.
     """
 
     def __init__(self, code: str, message: str, envelope: dict | None = None):
@@ -212,14 +223,19 @@ def _worker_pdk(report: dict) -> dict:
 
 def _check_capacity(report: dict) -> None:
     """A split grid with a job refused for capacity is a capacity refusal,
-    even when other jobs ran: name which ran and which were refused."""
+    even when other jobs ran: name which ran and which were refused. klt
+    copies a refused shard's code into the diagnostics of each of its units,
+    so the code here is klt's own."""
     rows = report.get("units")
-    refused = {
-        row.get("id") for row in (rows if isinstance(rows, list) else [])
-        if isinstance(row, dict) and any(
-            d.get("code") == "batch_no_capacity" for d in row.get("diagnostics") or []
-        )
-    }
+    refused: set = set()
+    codes: dict[str, None] = {}
+    for row in (rows if isinstance(rows, list) else []):
+        if not isinstance(row, dict):
+            continue
+        for diagnostic in row.get("diagnostics") or []:
+            if isinstance(diagnostic, dict) and diagnostic.get("code") in CAPACITY_REFUSAL_CODES:
+                refused.add(row.get("id"))
+                codes[diagnostic["code"]] = None
     if not refused:
         return
     ran, not_run = [], []
@@ -227,8 +243,8 @@ def _check_capacity(report: dict) -> None:
         label = f"shard {shard.get('index')} (job {shard.get('job_id')})"
         (not_run if refused.intersection(shard.get("unit_ids") or []) else ran).append(label)
     raise FleetError(
-        "batch_no_capacity",
-        f"{len(refused)} unit(s) refused for fleet capacity; refused: "
+        next(iter(codes)),
+        f"{len(refused)} unit(s) refused for fleet capacity ({', '.join(codes)}); refused: "
         f"{', '.join(not_run) or 'the job'}; ran: {', '.join(ran) or 'none'}",
     )
 
@@ -556,8 +572,44 @@ def _verify_attached_unit(outdir: Path, unit_id: str, digest: str,
     return result
 
 
+def _is_error_envelope(document) -> bool:
+    """Whether a parsed ``klt sim`` document is its exit-1 error envelope
+    (``{"schema_version": 1, "error": {...}}``) and not a report."""
+    return isinstance(document, dict) and isinstance(document.get("error"), dict)
+
+
+def _transcript_envelope(transcript: str) -> dict | None:
+    """klt's error envelope if its stderr ends in one: the last JSON document
+    on a line of its own that has an ``error`` object."""
+    envelope = None
+    for start in re.finditer(r"(?m)^\{", transcript):
+        try:
+            document, _ = json.JSONDecoder().raw_decode(transcript[start.start():])
+        except ValueError:
+            continue
+        if _is_error_envelope(document):
+            envelope = document
+    return envelope
+
+
+def _without_report(returncode: int, transcript: str, envelope: dict | None) -> FleetError:
+    """``klt sim`` exited without a report. Its envelope's ``error.code`` is
+    the failure's code -- a capacity refusal stays one wherever klt saved
+    the envelope -- and its message the reason; without an envelope the
+    transcript's tail is all there is."""
+    error = (envelope or {}).get("error") or {}
+    code = str(error.get("code") or "no_report")
+    reason = str(error.get("message") or "").strip() or transcript.strip()[-2000:]
+    return FleetError(code, f"klt sim exited {returncode} without a report: {reason}", envelope)
+
+
 def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None) -> dict:
-    """Keep launch diagnostics live on disk so an interrupted client can recover."""
+    """Keep launch diagnostics live on disk so an interrupted client can recover.
+
+    A terminal error writes the same envelope to ``--report-out`` and to
+    stderr; whichever is read, the failure is reported under klt's own
+    ``error.code`` rather than as a report that does not parse.
+    """
     with transcript_path.open("w") as log:
         try:
             proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=log, text=True, check=False)
@@ -570,23 +622,15 @@ def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None
         data = report_path.read_text()
     if data is None:
         transcript = transcript_path.read_text(errors="replace")
-        envelope = None
-        start = re.search(r"(?m)^\{", transcript)
-        if start is not None:
-            try:
-                envelope, _ = json.JSONDecoder().raw_decode(transcript[start.start():])
-            except ValueError:
-                pass
-        error = envelope.get("error") if isinstance(envelope, dict) else None
-        code = str(error.get("code") or "no_report") if isinstance(error, dict) else "no_report"
-        raise FleetError(code, f"klt sim exited {proc.returncode} without a report: "
-                        f"{transcript.strip()[-2000:]}", envelope)
+        raise _without_report(proc.returncode, transcript, _transcript_envelope(transcript))
     try:
         response = json.loads(data)
     except ValueError as exc:
         raise FleetError("no_report", f"klt sim response is not JSON: {exc}") from exc
     if not isinstance(response, dict):
         raise FleetError("no_report", "klt response is not an object")
+    if _is_error_envelope(response):
+        raise _without_report(proc.returncode, transcript_path.read_text(errors="replace"), response)
     if report_path is None and proc.returncode:
         raise FleetError("receipt", f"klt submit exited {proc.returncode}; see {transcript_path}")
     return response
