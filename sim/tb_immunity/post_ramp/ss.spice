@@ -8,5 +8,6 @@
 .lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" mimcap_ss
 .temp -40
 .param VFINAL=5.5
+.param KPULSE=2
 .include "pulse.inc"
 .end

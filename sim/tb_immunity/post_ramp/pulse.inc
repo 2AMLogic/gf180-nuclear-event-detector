@@ -1,6 +1,9 @@
-* Zero-voltage start, a 100 ms power-up followed by a 2 x I_set pulse at 111 ms.
+* Zero-voltage start, a 100 ms power-up followed by a KPULSE x I_set pulse at 111 ms.
+* detector.spice is a copy of design/gf180_nuclear_event_detector.spice staged
+* beside the decks (see README.md): klt sim does not stage an include from
+* above the deck's directory.
 Vdd vdd 0 PWL(0 0 100m {VFINAL})
-.include "../../../design/gf180_nuclear_event_detector.spice"
+.include "detector.spice"
 
 .subckt loaded_detector vdd flag params: rset=100k iph=20u
 XDUT vdd 0 sense setting 0 cset flag gf180_nuclear_event_detector
@@ -10,8 +13,8 @@ Rpu vdd flag 10k
 Cl flag 0 10p
 Ipulse sense 0 PULSE(0 {iph} 111m 5n 5n 1u 1)
 .ends loaded_detector
-Xlo vdd flag_lo loaded_detector rset=100k iph=20u
-Xhi vdd flag_hi loaded_detector rset=1k iph=2m
+Xlo vdd flag_lo loaded_detector rset=100k iph={KPULSE*10u}
+Xhi vdd flag_hi loaded_detector rset=1k iph={KPULSE*1m}
 
 .control
 set num_threads=1

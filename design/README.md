@@ -164,8 +164,12 @@ during the fifth through ninth microseconds after the TEST edge. At
 2.754 mA. Those currents are 3.22×, 2.87× and 2.75× the respective
 programmed values (`1.0 V / R_set`). At those same points, `FLAG` crossed
 0.3 × VDD about 20–32 ns after the TEST midpoint and stayed low about 107 µs.
-Startup and full record 0005 grading remain open. At 1 mA, the
+Full record 0005 grading remains open. At 1 mA, the
 uninitialized DC operating point can leave the latch in an asserted state.
+A power-up from 0 V is a transient, graded by `sim/tb_immunity`: with `RQPD`
+the flag stays released at all 180 points of record
+`20270101-190026-cc973a1` (issue #100), and a pulse after the ramp still
+asserts and releases it (`sim/tb_immunity/post_ramp/`).
 
 The first capture regulated `SENSE` with an auxiliary amplifier driving the
 gate of `MPIN`. Record `20261228-123012-631d066` showed large pulses pulling
