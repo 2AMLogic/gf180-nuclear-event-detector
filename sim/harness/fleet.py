@@ -52,6 +52,11 @@ as well as stderr) is :class:`FleetError` with that code and starts no
 instance: it is transient, and the caller reports it rather than falling
 back to a local grid. A grid split across jobs carries a refused shard's
 code in each of its units' diagnostics, caught the same way.
+
+A launch klt could not confirm (``batch_launch_unknown``) is the opposite
+case: the job may still start, so submitting the grid again can pay for it
+twice. It outranks a refusal of another job of the same grid, and names the
+jobs to check.
 """
 
 from __future__ import annotations
@@ -59,6 +64,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -98,6 +104,10 @@ REPORT_EXIT_CODES = (0, 3, 4)
 #: shared fleet's instance cap. Transient: nothing was computed.
 CAPACITY_REFUSAL_CODES = frozenset({"batch_no_capacity", "batch_concurrency_cap"})
 
+#: ``error.code`` of a launch whose outcome klt does not know (its
+#: ``LAUNCH_UNKNOWN``): the job may still start. Never transient.
+LAUNCH_UNKNOWN_CODE = "batch_launch_unknown"
+
 #: Directory (under the root that holds ``frozen/``) for the report, klt's
 #: transcript and the units' completion records.
 FLEET_DIRNAME = "fleet"
@@ -119,7 +129,8 @@ class FleetError(RuntimeError):
 
     ``code`` is a capacity refusal (``batch_no_capacity`` or
     ``batch_concurrency_cap``; transient: the launch was refused and nothing
-    was computed), ``no_report`` (klt exited without a report), ``deck`` (a
+    was computed), ``batch_launch_unknown`` (a launch is unconfirmed and its
+    job may still start), ``no_report`` (klt exited without a report), ``deck`` (a
     composed deck could not be made portable, or the worker ran another
     deck), ``units`` (the unit list or collected files do not match the
     submitted grid) or ``provenance`` (the worker's PDK or collected
@@ -221,31 +232,73 @@ def _worker_pdk(report: dict) -> dict:
     return (_remote(report).get("worker_environment") or {}).get("pdk") or {}
 
 
-def _check_capacity(report: dict) -> None:
-    """A split grid with a job refused for capacity is a capacity refusal,
-    even when other jobs ran: name which ran and which were refused. klt
-    copies a refused shard's code into the diagnostics of each of its units,
-    so the code here is klt's own."""
+def _launching_jobs(shard_map: Path) -> list[str]:
+    """Jobs whose row in klt's shard map is still ``launching``.
+
+    klt returns a refused shard to ``submitted`` and marks a confirmed one
+    ``launched``, so after it exits this state means the paid launch has no
+    known outcome -- also when the launch failed under another code.
+    """
+    try:
+        rows = json.loads(shard_map.read_bytes())["shards"]
+        return [str(row["job_id"]) for row in rows if row.get("state") == "launching"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []  # no split submission, or no map to read
+
+
+def _unconfirmed_launch(what: str, request_path: Path, envelope: dict | None = None) -> FleetError:
+    command = f"klt sim {shlex.quote(str(request_path))}"
+    return FleetError(
+        LAUNCH_UNKNOWN_CODE,
+        f"{what} Check each unconfirmed job with `{command} --job-status <job>`; collect it "
+        f"with --attach-from, or cancel it with `{command} --cancel <job>`.",
+        envelope,
+    )
+
+
+def _check_launches(report: dict, request_path: Path, launching: list[str]) -> None:
+    """Refuse a report with a job that was never confirmed to launch.
+
+    klt copies a failed launch's code and message into the diagnostics of each
+    of that job's units; ``launching`` is :func:`_launching_jobs`. An
+    unconfirmed launch comes first: its job may still start, so the grid must
+    not read as a transient refusal whatever became of the other jobs.
+    Otherwise a job refused for capacity makes the grid a capacity refusal,
+    even when other jobs ran. Either way the message names each job by its own
+    outcome, and only a collected job ``ran``.
+    """
     rows = report.get("units")
-    refused: set = set()
-    codes: dict[str, None] = {}
-    for row in (rows if isinstance(rows, list) else []):
-        if not isinstance(row, dict):
-            continue
-        for diagnostic in row.get("diagnostics") or []:
-            if isinstance(diagnostic, dict) and diagnostic.get("code") in CAPACITY_REFUSAL_CODES:
-                refused.add(row.get("id"))
-                codes[diagnostic["code"]] = None
-    if not refused:
+    found = [
+        (row.get("id"), diagnostic.get("code"), str(diagnostic.get("message") or "").strip())
+        for row in (rows if isinstance(rows, list) else []) if isinstance(row, dict)
+        for diagnostic in row.get("diagnostics") or [] if isinstance(diagnostic, dict)
+    ]
+    unconfirmed = [row for row in found if row[1] == LAUNCH_UNKNOWN_CODE]
+    refused = [row for row in found if row[1] in CAPACITY_REFUSAL_CODES]
+    if not unconfirmed and not refused:
         return
-    ran, not_run = [], []
+    jobs: dict[str, list[str]] = {"unconfirmed": [], "refused": [], "ran": [], "failed": []}
     for shard in _remote(report).get("shards") or []:
-        label = f"shard {shard.get('index')} (job {shard.get('job_id')})"
-        (not_run if refused.intersection(shard.get("unit_ids") or []) else ran).append(label)
+        mine = [row for row in found if row[0] in (shard.get("unit_ids") or [])]
+        if shard.get("job_id") in launching or any(row in unconfirmed for row in mine):
+            outcome = "unconfirmed"
+            unconfirmed.extend(mine)
+        elif any(row in refused for row in mine):
+            outcome = "refused"
+        else:
+            outcome = "ran" if shard.get("state") == "collected" else "failed"
+        jobs[outcome].append(f"shard {shard.get('index')} (job {shard.get('job_id')})")
+    outcomes = "; ".join(
+        f"{outcome}: {', '.join(labels) or 'none'}"
+        for outcome, labels in jobs.items() if labels or outcome == "ran"
+    )
+    if jobs["unconfirmed"] or unconfirmed:
+        reasons = dict.fromkeys(message for _, _, message in unconfirmed if message)
+        raise _unconfirmed_launch(" ".join((f"{outcomes}.", *reasons)), request_path)
+    codes = list(dict.fromkeys(code for _, code, _ in refused))
     raise FleetError(
-        next(iter(codes)),
-        f"{len(refused)} unit(s) refused for fleet capacity ({', '.join(codes)}); refused: "
-        f"{', '.join(not_run) or 'the job'}; ran: {', '.join(ran) or 'none'}",
+        codes[0],
+        f"{len(refused)} unit(s) refused for fleet capacity ({', '.join(codes)}); {outcomes}",
     )
 
 
@@ -743,15 +796,24 @@ def run_grid_fleet(
         argv.append("--submit-only")
     else:
         argv.extend(["--report-out", str(report_path)])
-    report = _invoke_klt(argv, transcript_path, None if submit_only else report_path)
+    shard_map = outdir / "batch-shards.json"
+    try:
+        report = _invoke_klt(argv, transcript_path, None if submit_only else report_path)
+    except FleetError as exc:
+        # A split submission that failed has one code for all of its shards.
+        launching = _launching_jobs(shard_map) if exc.code in CAPACITY_REFUSAL_CODES else []
+        if not launching:
+            raise
+        raise _unconfirmed_launch(
+            f"unconfirmed: job {', '.join(launching)}. {exc}", request_path, exc.envelope) from exc
     if submit_only:
         receipt = fleet_dir / f"{deck_prefix}submission.json"
         receipt.write_text(json.dumps(report, indent=2) + "\n")
-        return _submission(report, receipt, outdir / "batch-shards.json")
+        return _submission(report, receipt, shard_map)
     if report.get("mode") != "decks":
         raise FleetError("no_report", f"not a deck-list report: {report.get('mode')!r}")
 
-    _check_capacity(report)
+    _check_launches(report, request_path, _launching_jobs(shard_map))
     if attach_from is not None and _remote(report).get("unfinished_shards"):
         raise FleetError("attach", "the shard map still has unfinished jobs; see the retained fleet report")
     provenance = check_provenance(report, pdk, allow_drift=allow_drift)

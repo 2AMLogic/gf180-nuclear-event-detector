@@ -38,6 +38,11 @@ BENCHES = ("tb_standby", "tb_sense_bias")
 #: ``RETRYABLE_LAUNCH_CODES``): a Spot shortage and the fleet's instance cap.
 REFUSAL_CODES = ("batch_no_capacity", "batch_concurrency_cap")
 
+#: klt's code for a launch that may still start its job, and what it says.
+UNKNOWN_CODE = "batch_launch_unknown"
+UNKNOWN_MESSAGE = ("fleet launch timed out. Job pending-42 may still start. "
+                   "Check `klt sim request.json --job-status pending-42`")
+
 
 def _refusing_klt(code: str, where: str, message: str = "batch backend failed: fleet full"):
     """A ``klt sim`` that exits 1 with an error envelope carrying ``code``,
@@ -827,7 +832,7 @@ class FleetDeck(unittest.TestCase):
                 self.assertIn(code, marker.read_text())
                 self.assertFalse(list(exp.glob("records/*.md")))
 
-    def _run_refused(self, command: str, klt, tmp: Path):
+    def _run_refused(self, command: str, klt, tmp: Path, *options: str):
         """``cli.main`` on the smoke bench with ``klt`` answering only ``klt sim``:
         git and every other subprocess run for real."""
         exp = tmp / "bench"
@@ -844,7 +849,7 @@ class FleetDeck(unittest.TestCase):
                 mock.patch.object(cli, "_toolchain_preflight", return_value=("", {})), \
                 mock.patch.object(fleet.subprocess, "run", side_effect=run), \
                 redirect_stderr(output), redirect_stdout(output):
-            rc = cli.main([command, str(exp), "--backend", "batch"])
+            rc = cli.main([command, str(exp), "--backend", "batch", *options])
         return rc, output.getvalue(), exp
 
     def test_a_refused_launch_exits_transient_however_klt_saved_its_envelope(self):
@@ -865,6 +870,122 @@ class FleetDeck(unittest.TestCase):
                         if command == "run":
                             marker, = exp.glob("corners/*/INCOMPLETE")
                             self.assertIn(code, marker.read_text())
+
+    def _assert_unconfirmed(self, rc: int, printed: str, exp: Path):
+        """Exit 1 naming the job to check, with no advice to submit again."""
+        self.assertEqual(rc, 1, printed)
+        self.assertIn(UNKNOWN_CODE, printed)
+        self.assertIn("pending-42", printed)
+        self.assertIn("--job-status", printed)
+        self.assertNotIn("Transient", printed)
+        self.assertNotIn("resubmit", printed)
+        self.assertFalse(list(exp.glob("records/*.md")))
+        self.assertFalse(list(exp.rglob("selftest-result.md")))
+
+    def test_an_unconfirmed_grid_outranks_its_refused_peer_in_either_order(self):
+        """The selftest's two grids launch independently; the exit code and the
+        message must not be those of whichever grid is read first."""
+        for refusal in REFUSAL_CODES:
+            for unknown_grid in ("normal", "sabotaged"):
+                for options in ((), ("--submit-only",)):
+                    with self.subTest(refusal=refusal, unknown=unknown_grid, options=options), \
+                            tempfile.TemporaryDirectory() as tmp:
+                        def launch(argv, unknown_grid=unknown_grid, refusal=refusal, **kwargs):
+                            unknown = Path(argv[2]).name.startswith(unknown_grid)
+                            # --submit-only has no --report-out to save it to.
+                            return _refusing_klt(
+                                UNKNOWN_CODE if unknown else refusal, "transcript",
+                                UNKNOWN_MESSAGE if unknown else "fleet full")(argv, **kwargs)
+
+                        self._assert_unconfirmed(
+                            *self._run_refused("selftest", launch, Path(tmp), *options))
+
+    def test_a_refusal_beside_another_failure_is_not_transient(self):
+        for codes, expected in (
+                (("batch_no_capacity", "batch_launch_credentials"), 1),
+                (("batch_launch_credentials", "batch_no_capacity"), 1),
+                (("toolchain_drift", "batch_no_capacity"), 3),
+                (("toolchain_drift", UNKNOWN_CODE), 1),
+                (("batch_no_capacity", "batch_concurrency_cap"), 4)):
+            with self.subTest(codes=codes), redirect_stderr(io.StringIO()) as printed:
+                rc = cli._fleet_failure(*(fleet.FleetError(code, "test") for code in codes))
+                self.assertEqual(rc, expected)
+                self.assertEqual("Transient" in printed.getvalue(), expected == 4)
+
+    def _split_klt(self, *outcomes, launching=()):
+        """A ``klt sim`` split into one job per outcome: an error code the job's
+        launch failed with, or None for a job whose units all passed.
+        ``launching`` names the jobs klt's shard map leaves in that state."""
+        def split(argv, **kwargs):
+            ids = [deck["id"] for deck in json.loads(Path(argv[2]).read_text())["decks"]]
+            units, shards = [], []
+            for index, code in enumerate(outcomes):
+                mine = ids[index::len(outcomes)]
+                job = "pending-42" if code == UNKNOWN_CODE else f"job-{index}"
+                message = UNKNOWN_MESSAGE if code == UNKNOWN_CODE else f"{code} on {job}"
+                units += [{"id": unit, "status": "error" if code else "pass",
+                           "diagnostics": [{"code": code, "message": message}] if code else []}
+                          for unit in mine]
+                shards.append({"index": index, "job_id": job, "unit_ids": mine,
+                               "state": "failed" if code else "collected"})
+            outdir = Path(argv[argv.index("-o") + 1])
+            outdir.mkdir(parents=True, exist_ok=True)
+            (outdir / "batch-shards.json").write_text(json.dumps({"shards": [
+                {"index": s["index"], "job_id": s["job_id"],
+                 "state": "launching" if s["job_id"] in launching else "submitted"} for s in shards]}))
+            report = {"mode": "decks", "status": "error", "units": units,
+                      "environment": {"remote": {"shards": shards}}}
+            return subprocess.CompletedProcess(argv, 4, json.dumps(report), "")
+        return split
+
+    def test_an_unconfirmed_shard_outranks_a_refused_one_in_either_order(self):
+        for refusal in REFUSAL_CODES:
+            for outcomes, unconfirmed, refused, ran in (
+                    ((refusal, UNKNOWN_CODE, None), 1, 0, 2),
+                    ((UNKNOWN_CODE, refusal, None), 0, 1, 2)):
+                with self.subTest(outcomes=outcomes), tempfile.TemporaryDirectory() as tmp:
+                    rc, printed, exp = self._run_refused(
+                        "run", self._split_klt(*outcomes), Path(tmp), "--max-units-per-job", "15")
+                    self._assert_unconfirmed(rc, printed, exp)
+                    self.assertIn(f"unconfirmed: shard {unconfirmed} (job pending-42); "
+                                  f"refused: shard {refused} (job job-{refused}); "
+                                  f"ran: shard {ran} (job job-{ran}).", printed)
+                    self.assertIn("Job pending-42 may still start", printed)
+                    marker, = exp.glob("corners/*/INCOMPLETE")
+                    self.assertIn("pending-42", marker.read_text())
+
+    def test_an_unconfirmed_shard_alone_names_its_job(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, printed, exp = self._run_refused(
+                "run", self._split_klt(None, UNKNOWN_CODE), Path(tmp))
+            self._assert_unconfirmed(rc, printed, exp)
+
+    def test_only_a_collected_shard_is_reported_as_having_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, printed, exp = self._run_refused("run", self._split_klt(
+                "batch_no_capacity", None, "batch_launch_credentials"), Path(tmp))
+            self.assertEqual(rc, 4)
+            self.assertIn("refused: shard 0 (job job-0); ran: shard 1 (job job-1); "
+                          "failed: shard 2 (job job-2)", printed)
+            self.assertFalse(list(exp.glob("records/*.md")))
+
+    def test_a_job_the_shard_map_leaves_launching_is_unconfirmed(self):
+        """klt leaves a shard ``launching`` when its paid launch failed without
+        a known outcome, whatever code that failure or the submission carries."""
+        split = self._split_klt("batch_no_capacity", "batch_launch_credentials", launching=("job-1",))
+
+        def submit(argv, **kwargs):
+            split(argv, **kwargs)
+            return _refusing_klt("batch_no_capacity", "transcript")(argv, **kwargs)
+
+        for klt, options in ((split, ()), (submit, ("--submit-only",))):
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as tmp:
+                rc, printed, exp = self._run_refused("run", klt, Path(tmp), *options)
+                self.assertEqual(rc, 1, printed)
+                self.assertIn(UNKNOWN_CODE, printed)
+                self.assertRegex(printed, r"unconfirmed: (shard 1 \()?job job-1")
+                self.assertNotIn("Transient", printed)
+                self.assertFalse(list(exp.glob("records/*.md")))
 
     def test_a_saved_envelope_with_any_other_code_still_exits_one(self):
         for where in ("report", "transcript"):

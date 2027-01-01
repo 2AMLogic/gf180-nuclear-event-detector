@@ -74,7 +74,8 @@ from pathlib import Path
 from . import HARNESS_VERSION, selftest_summary
 from . import toolchain as toolchain_mod
 from .fleet import (
-    CAPACITY_REFUSAL_CODES, FleetError, FleetSubmission, fleet_lines, run_grid_fleet,
+    CAPACITY_REFUSAL_CODES, LAUNCH_UNKNOWN_CODE, FleetError, FleetSubmission,
+    fleet_lines, run_grid_fleet,
 )
 from .corners import (
     Corner,
@@ -323,12 +324,31 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
     return run.results, run
 
 
-def _fleet_failure(exc: FleetError) -> int:
+def _fleet_failure(*failures: FleetError) -> int:
+    """Print why the fleet produced no result and return the exit code.
+
+    The grids of one command fail independently, and the exit code speaks for
+    all of them: a capacity refusal is the transient exit only if nothing else
+    went wrong. An unconfirmed launch comes first, since its job may still
+    start; a refusal beside another failure is left out of the message, where
+    its advice to resubmit would be wrong.
+    """
+    lasting = [exc for exc in failures if exc.code not in CAPACITY_REFUSAL_CODES]
+    lasting.sort(key=lambda exc: exc.code != LAUNCH_UNKNOWN_CODE)
+    return [_report_fleet_failure(exc) for exc in lasting or failures[:1]][0]
+
+
+def _report_fleet_failure(exc: FleetError) -> int:
     if exc.code in CAPACITY_REFUSAL_CODES:
         print("error: the batch fleet refused a launch for capacity after the "
               f"wait budget ({exc.code}); no result was recorded. Transient: "
               f"resubmit later, or raise --capacity-wait. {exc}", file=sys.stderr)
         return EXIT_FLEET_CAPACITY
+    if exc.code == LAUNCH_UNKNOWN_CODE:
+        print(f"error: a batch fleet launch is unconfirmed ({exc.code}); no result was "
+              "recorded. Its job may still start: collect or cancel it before "
+              f"submitting this grid again. {exc}", file=sys.stderr)
+        return 1
     print(f"error: the grid did not run on the batch fleet ({exc.code}): {exc}",
           file=sys.stderr)
     return 3 if exc.code == "toolchain_drift" else 1
@@ -463,7 +483,10 @@ def _simulate_and_record(
         return 0
     if results is None:
         if log_dir is not None:
-            mark_incomplete(log_dir, f"fleet run did not happen: {fleet.code}")
+            mark_incomplete(log_dir, (
+                f"fleet launch unconfirmed: {fleet.code}: {fleet}"
+                if fleet.code == LAUNCH_UNKNOWN_CODE
+                else f"fleet run did not happen: {fleet.code}"))
         return _fleet_failure(fleet)
 
     # One evaluation of the finished grid: the diagnostics printed below
@@ -675,9 +698,9 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         (normal_results, normal_fleet), (sabotaged_results, sabotaged_fleet) = pool.map(
             _grid, (normal_points, sabotaged_points), ("normal", "sabotaged")
         )
-    for outcome in (normal_fleet, sabotaged_fleet):
-        if isinstance(outcome, FleetError):
-            return _fleet_failure(outcome)
+    failures = [o for o in (normal_fleet, sabotaged_fleet) if isinstance(o, FleetError)]
+    if failures:
+        return _fleet_failure(*failures)
     if isinstance(normal_fleet, FleetSubmission) and isinstance(sabotaged_fleet, FleetSubmission):
         return 0
 
