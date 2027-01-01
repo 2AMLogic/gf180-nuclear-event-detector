@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-28T22:17:29Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T08:08:15Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -24,9 +24,8 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#89**: Run the 45-corner detection-threshold grid that #74 set up but never ran
-- **#90**: Change the sensing input so the junction stays reverse biased during large pulses
-- **#92**: Run the power-up flag test grid that #75 set up but never ran
+- **#108**: Verify the 45-corner supply-step and ripple immunity grid *(held)*
+- **#141**: 10 pF FLAG width exceeds 13 µs at all nine ss points (open after #96/#114) *(held)*
 
 ## Ready
 
@@ -62,12 +61,16 @@ _None._
 
 Issues carrying `loom:curated`.
 
-_None._
+- **#3**: Track the gap to T1 (klayout-tools design-evidence-tiers.md) *(curated)*
+- **#100**: FLAG asserts during power-up: the latch sets with no trip (row 6 power-up case fails) *(curated)* *(held)*
+- **#108**: Verify the 45-corner supply-step and ripple immunity grid *(curated)* *(held)*
+- **#120**: Grade built-in TEST on each row 2 joint statistical draw *(curated)* *(held)*
+- **#141**: 10 pF FLAG width exceeds 13 µs at all nine ss points (open after #96/#114) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#80**: Remove unused sim harness extension hooks (register_corner, register_corner_set, load extra_keys) *(hermit)*
-- **#85**: Retire the 3.3 V harness smoke bench (sim/smoke), keeping its records *(hermit)* *(held)*
+- **#99**: Remove the unreachable exit-2 handler from bench generation *(hermit)* *(held)*
+- **#140**: Remove the unused extra_subckts hook from local and batch deck composition *(hermit)*
 
 ## Epics
 
@@ -79,13 +82,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 3 |
+| Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 0 |
+| Curated | 5 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

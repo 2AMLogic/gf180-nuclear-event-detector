@@ -99,16 +99,14 @@ cards at every corner without a simulator.
 - `sim/toolchain.json` — pins: `pdk_version` (the exact `open_pdks` SOURCES
   line, CI installs the same revision), `ngspice_min_major` (46; CI builds
   exactly this major from source), `python_min` (3.9).
-- `sim/smoke/` — the neutral 3.3 V smoke bench: a diode-connected 3.3 V NMOS
-  operating point, deliberately device-level with no connection to this
-  block's function. Its `checks` are harness-plumbing bounds, not device
-  claims.
+- `sim/smoke/` archives the records, corner decks and logs, and netlist
+  snapshots of the retired 3.3 V NMOS bench. The 5 V bench exercises the
+  same harness checks in the supply domain selected by decision 0007.
 - `sim/smoke-5v/` — the neutral 5 V smoke bench: a diode-connected 6 V NMOS
   operating point plus a reverse-biased 6 V junction-diode leakage
   measurement and a poly resistor, proving the harness resolves 6 V-domain
-  devices and switches the non-MOS model sections at every corner. Same
-  harness-check rules; its diode/resistor process floors are the per-family
-  negative-control anchors.
+  devices and switches the non-MOS model sections at every corner. Its
+  negative control verifies corner switching for all three device families.
 - `sim/tests/` — stdlib `unittest` suite (run by `sim/smoke.sh` step 1):
   corner-bundle structure and deck composition checks that need no
   simulator, PDK, or install.
@@ -126,8 +124,8 @@ This core deliberately does not know:
   most blocks need before their first run.
 - **Block-specific corners.** A capacitor-dominated block (e.g. a SAR ADC's
   CDAC) or a resistor/BJT-dominated one (e.g. a bandgap) needs corners this
-  core does not define. Call `corners.register_corner()` /
-  `register_corner_set()` to add them without editing the built-in set.
+  core does not define. Add them to `corners.CORNERS` (and
+  `corners.CORNER_SETS`, to group them) in `corners.py`.
 - **Block-specific evidence-schema fields.** Once a block has ratified its
   own evidence convention (which fields every record must carry — FFT
   metadata, linearity methodology, Monte Carlo convention, whatever this
@@ -221,8 +219,7 @@ stderr and exits 1. A recorded run still writes its error record first.
   key (`temperaturs_c`, `chekcs`, `corner`, ...) is rejected at load, naming
   the manifest, the unknown fields and the supported keys, so a typo cannot
   silently fall back to a default. Block-specific data goes in the `evidence`
-  block (`evidence.from_manifest`); a block that deliberately reads extra
-  top-level keys passes `testbench.load(dir, extra_keys=("my_key",))`.
+  block (`evidence.from_manifest`).
 
   The netlist fragment keeps its own `.param` support under a **scope
   rule** (product#287): a *top-level* assignment to one of the three
@@ -265,8 +262,7 @@ python3 -m harness.cli selftest <experiment-slug>
 1. `--corners a,b,...` on the command line, when given — an explicit
    override, always authoritative;
 2. otherwise the testbench manifest's `corners` array (`tb.json`), e.g.
-   `"corners": ["mos"]` or a set the block registered with
-   `register_corner_set()`;
+   `"corners": ["mos"]` or another set in `corners.CORNER_SETS`;
 3. otherwise, when the manifest has no `corners` key, the generic
    `corners.DEFAULT_CORNER_SET` (the five MOS corners).
 
@@ -394,7 +390,7 @@ across every open-PDK analog canary this scaffold produces. A block that
 forks this package and diverges immediately loses the ability to pull a
 future core fix (a corrected `sabotage()` self-test, a `toolchain.py` bug
 fix) without a manual merge. Extending through the documented extension
-points — subclassing, registration functions, injected callables — keeps
+points — subclassing, injected callables — keeps
 that path open.
 
 ## Migration: per-point artifact filenames (product#218)

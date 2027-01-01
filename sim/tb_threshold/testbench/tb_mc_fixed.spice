@@ -1,0 +1,6 @@
+* tb_threshold, fixed-corner mismatch population. The request selects the
+* corner's normal sections; sw_stat_global stays at the design.ngspice
+* default (0) and sw_stat_mismatch is set by monte_carlo.mismatch_scale.
+* These .param cards follow the model sections in the composed deck.
+.include tb_mc_body.spice
+.param sw_stat_global=0

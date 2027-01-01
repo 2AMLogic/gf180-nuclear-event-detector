@@ -24,7 +24,7 @@ ITEM1_ENVELOPE_PATH = SIGNOFF_DIR / "item-1-design-sources.json"
 SCHEMATIC_PATH = DESIGN_DIR / "gf180_nuclear_event_detector.sch"
 NETLIST_PATH = DESIGN_DIR / "gf180_nuclear_event_detector.spice"
 #: T1 items this repository has evidence for; every other T1 item is unmet.
-MET_ITEMS = (1, 10)
+MET_ITEMS = (1, 9, 10)
 #: Device models record 0007 sanctions for the 5 V domain: the 6.0 V MOS
 #: families, the 6.0 V diodes, the 6.0 V-area resistors (record 0004's
 #: pplus_u pairing included) and the MIM capacitor of record 0004.
@@ -90,11 +90,11 @@ def _spice_value(text: str) -> float:
 
 
 class SignoffBaselineTests(unittest.TestCase):
-    def test_manifest_cites_the_item_1_and_item_10_attestations_only(self) -> None:
+    def test_manifest_cites_the_attested_items(self) -> None:
         manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
         self.assertEqual(manifest["block"], "gf180-nuclear-event-detector")
         self.assertEqual(manifest["kind"], "analog")
-        self.assertEqual(list(manifest["evidence"]), ["1", "10"])
+        self.assertEqual(list(manifest["evidence"]), [str(item) for item in MET_ITEMS])
         self.assertNotIn("disclosed_evidence", manifest)
         entry = manifest["evidence"]["10"]
         self.assertEqual(entry["file"], "signoff/item-10-repo-hygiene.json")
@@ -109,7 +109,7 @@ class SignoffBaselineTests(unittest.TestCase):
         )
         self.assertNotEqual(entry["content_hash"], _sha256(ITEM1_INVENTORY_PATH))
 
-    def test_committed_report_grades_only_items_1_and_10_met_and_matches_readme_pin(
+    def test_committed_report_grades_the_attested_items_met_and_matches_readme_pin(
         self,
     ) -> None:
         report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
@@ -151,6 +151,46 @@ class SignoffBaselineTests(unittest.TestCase):
         readme = README_PATH.read_text(encoding="utf-8")
         self.assertIn(git_commit, readme)
         self.assertIn(ruleset_id, readme)
+
+    def test_item_9_cites_a_fresh_validation_of_the_shipped_design_benches(self) -> None:
+        inventory = "signoff/item-9-inventory.json"
+        envelope = "signoff/item-9-testbenches.json"
+        report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+        citation = _t1_item(report, 9)["citation"]
+        self.assertEqual(citation["file"], envelope)
+        self.assertTrue(citation["input_verified"])
+        self.assertEqual(
+            citation["artifact_binding"]["content_hash"], _sha256(REPO_ROOT / inventory)
+        )
+        # The grader resolves string pin references. The ngspice floor in
+        # toolchain.json is an integer, so verify its inventory literal here.
+        toolchain = json.loads((REPO_ROOT / "sim/toolchain.json").read_bytes())
+        pins = json.loads((REPO_ROOT / inventory).read_bytes())["pins"]
+        self.assertEqual(pins["tools"]["ngspice"], f">={toolchain['ngspice_min_major']}")
+
+        proc = _run_klt(
+            "signoff", "--attest", "9", "--inventory", inventory,
+            "--check", envelope, "--format", "json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+        verdict = json.loads(proc.stdout)
+        self.assertEqual((verdict["status"], verdict["fresh_status"]), ("match", "pass"))
+        self.assertEqual(verdict["skipped_checks"], [])
+
+        checks = json.loads((REPO_ROOT / envelope).read_text())["attestation"]["checks"]
+        starts = [c for c in checks if c["role"] == "cold_start"]
+        self.assertEqual(
+            {Path(c["testbench"]).parts[:2] for c in starts},
+            {("sim", name) for name in (
+                "tb_bit", "tb_flag", "tb_flag_reset", "tb_immunity", "tb_response",
+                "tb_sense_bias", "tb_standby", "tb_threshold",
+            )},
+        )
+        for check in starts:
+            with self.subTest(bench=check["testbench"]):
+                self.assertTrue(check["passed"])
+                self.assertEqual(check["reproduces"], "validates")
+                self.assertTrue(check["documented_argv"])
 
     def test_item_10_citation_is_anchored_to_the_attested_inventory(self) -> None:
         report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
@@ -369,7 +409,7 @@ class SignoffBaselineTests(unittest.TestCase):
             if width:
                 self.assertLessEqual(_spice_value(width.group(1)), 100.01e-6, line)
 
-    def test_grading_command_exits_3_with_items_1_and_10_met(self) -> None:
+    def test_grading_command_exits_3_with_only_the_attested_items_met(self) -> None:
         proc = _run_klt(
             "signoff",
             "--manifest",

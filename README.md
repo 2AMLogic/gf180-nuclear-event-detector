@@ -53,8 +53,8 @@ Run each command from the repository root.
 
 - **Harness unit tests** (no simulator or PDK needed):
   `python3 -m unittest discover -s sim/tests -v`
-- **Harness acceptance** — the negative control and a recorded smoke run per
-  bench (needs ngspice and the pinned PDK; see [`sim/README.md`](sim/README.md)):
+- **Harness acceptance** — the 5 V smoke bench's negative control and
+  recorded run (requires ngspice and the pinned PDK, see [`sim/README.md`](sim/README.md)).
   `./sim/smoke.sh`
 - **Signoff tests** (needs the pinned grader, below):
   `python3 -m unittest discover -s signoff/tests -v`

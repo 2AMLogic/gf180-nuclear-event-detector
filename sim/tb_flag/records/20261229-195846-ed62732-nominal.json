@@ -1,0 +1,182 @@
+{
+  "scope": "One nominal design point and two 10 nF resistor-control fixtures.",
+  "git": {
+    "commit": "ed627321c713436b1fa6035c32c3d5b0e519b483",
+    "short": "ed62732",
+    "branch": "feature/issue-105",
+    "dirty": false
+  },
+  "recorded_utc": "2026-12-29T19:59:02.135284+00:00",
+  "point": {
+    "corner": "tt",
+    "corner_sections": [
+      "typical",
+      "res_typical",
+      "bjt_typical",
+      "diode_typical",
+      "moscap_typical",
+      "mimcap_typical"
+    ],
+    "temp_c": 27,
+    "vdd": 5.0,
+    "corner_id": "tt_27c_5.00v"
+  },
+  "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "variant": "gf180mcuD",
+  "engine": "ngspice-47 : Circuit level simulation program",
+  "detector_sha256": "17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc",
+  "manifest_sha256": "0ccbccd3dde25f03c5a68cc1f2056b60298696d8fba4f2821601770c92f36ddb",
+  "width_checker": {
+    "min": 0.7,
+    "max": 1.3
+  },
+  "control_target_tolerance": 0.001,
+  "cases": {
+    "design": {
+      "resistor_length_scale": 1.0,
+      "fragment_sha256": "76ecdf3559140433c93502c87daa3dadb2db99c2b95098fa495137fc3b6cb45b",
+      "simulator_status": "ok",
+      "diagnostic": "",
+      "measurements": {
+        "dc_vol_v": 0.038614634817,
+        "dc_gate_ratio": 1.0,
+        "rint_mohm": 0.98708700256,
+        "cset_pin_pf": 1.6972437232,
+        "flag_pin_pf": 0.075721660557,
+        "flag_total_pf": 10.000001661,
+        "fixture_pf": 2.13428,
+        "initial_short": 1.5,
+        "qbefore_short": 1.228738e-09,
+        "qbbefore_short": 1.0,
+        "triggered_short": 1.0,
+        "asserted_short": 2.0109556092e-06,
+        "vol_short": 0.03823199,
+        "released_short": 1.0,
+        "wratio_short": 1.1280729133,
+        "lasttime_short": 2.5e-05,
+        "width_short": 1.1280729133e-05,
+        "cratio_short": 1.0000243723,
+        "resistive_short": -1.291299744,
+        "capacitive_short": 0.0024057603581,
+        "residual_short": 14.096185309,
+        "initial_long": 1.5,
+        "qbefore_long": 1.183894e-09,
+        "qbbefore_long": 1.0,
+        "triggered_long": 1.0,
+        "asserted_long": 2.0109873917e-06,
+        "vol_long": 0.03822383,
+        "released_long": 1.0,
+        "wratio_long": 0.9852861841,
+        "lasttime_long": 0.02,
+        "width_long": 0.009852861841,
+        "cratio_long": 1.0000000244,
+        "resistive_long": -1.291299744,
+        "capacitive_long": 2.4057603304e-06,
+        "residual_long": -0.1800842517,
+        "initial_fine": 1.5,
+        "qbefore_fine": 1.184186e-09,
+        "qbbefore_fine": 1.0,
+        "triggered_fine": 1.0,
+        "asserted_fine": 2.0109873703e-06,
+        "vol_fine": 0.03822383,
+        "released_fine": 1.0,
+        "wratio_fine": 0.98530359574,
+        "lasttime_fine": 0.02,
+        "width_fine": 0.0098530359574,
+        "cratio_fine": 1.0000000244,
+        "resistive_fine": -1.291299744,
+        "capacitive_fine": 2.4057603304e-06,
+        "residual_fine": -0.1783430886,
+        "step_delta_us": -0.1741163129
+      },
+      "failures": [
+        {
+          "measurement": "residual_short",
+          "kind": "max",
+          "limit": 2,
+          "value": 14.096185309,
+          "at": "tt_27c_5.00v"
+        }
+      ],
+      "verdict": "fail"
+    },
+    "nominal_fixture": {
+      "resistor_length_scale": 1.01496,
+      "fragment_sha256": "55884d98c23ec00faaf3a359bfa4d0dcb54fe66eabcb609acc32c6a748a41c69",
+      "simulator_status": "ok",
+      "diagnostic": "",
+      "measurements": {
+        "dc_vol_v": 0.038614634817,
+        "dc_gate_ratio": 1.0,
+        "rint_mohm": 1.0018518014,
+        "cset_pin_pf": 1.6972436978,
+        "flag_pin_pf": 0.075721660557,
+        "flag_total_pf": 10.000001661,
+        "fixture_pf": 2.13428,
+        "initial_long": 1.5,
+        "qbefore_long": 1.183889e-09,
+        "qbbefore_long": 1.0,
+        "triggered_long": 1.0,
+        "asserted_long": 2.0109873515e-06,
+        "vol_long": 0.03822384,
+        "released_long": 1.0,
+        "wratio_long": 0.99999706376,
+        "lasttime_long": 0.02,
+        "width_long": 0.0099999706376,
+        "cratio_long": 1.0000000244,
+        "resistive_long": 0.18518014245,
+        "capacitive_long": 2.4414905518e-06,
+        "residual_long": -0.1854762083
+      },
+      "failures": [],
+      "verdict": "pass"
+    },
+    "raised_fixture": {
+      "resistor_length_scale": 1.4214,
+      "fragment_sha256": "87815d86f1fab2ad5f980e46a9d4ce936018947ce7edf03b7c3a0bc87cf3e980",
+      "simulator_status": "ok",
+      "diagnostic": "",
+      "measurements": {
+        "dc_vol_v": 0.038614634817,
+        "dc_gate_ratio": 1.0,
+        "rint_mohm": 1.4029890022,
+        "cset_pin_pf": 1.6973420433,
+        "flag_pin_pf": 0.075721660557,
+        "flag_total_pf": 10.000001661,
+        "fixture_pf": 2.13428,
+        "initial_long": 1.5,
+        "qbefore_long": 1.183886e-09,
+        "qbbefore_long": 1.0,
+        "triggered_long": 1.0,
+        "asserted_long": 2.0109873361e-06,
+        "vol_long": 0.03822384,
+        "released_long": 1.0,
+        "wratio_long": 1.3999981153,
+        "lasttime_long": 0.02,
+        "width_long": 0.013999981153,
+        "cratio_long": 1.0000000342,
+        "resistive_long": 40.298900222,
+        "capacitive_long": 4.7988296687e-06,
+        "residual_long": -0.2990934857
+      },
+      "failures": [
+        {
+          "measurement": "wratio_long",
+          "kind": "max",
+          "limit": 1.3,
+          "value": 1.3999981153,
+          "at": "tt_27c_5.00v"
+        },
+        {
+          "measurement": "resistive_long",
+          "kind": "max",
+          "limit": 24,
+          "value": 40.298900222,
+          "at": "tt_27c_5.00v"
+        }
+      ],
+      "verdict": "fail"
+    }
+  },
+  "negative_control_passed": true
+}

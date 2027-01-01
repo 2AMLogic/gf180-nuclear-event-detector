@@ -128,9 +128,7 @@ class FleetRun:
     """One submitted grid: its judged points and where they ran."""
 
     results: list[PointResult]
-    report: dict
     report_path: Path | None = None
-    transcript: str = ""
     provenance: dict = field(default_factory=dict)
 
 
@@ -396,8 +394,9 @@ def _unit_file(outdir: Path, unit_id: str, filename: str) -> Path:
     return expected
 
 
-def _unit_output(outdir: Path, unit: dict, completion: dict) -> tuple[str, int]:
-    """Read and verify the worker streams, returning text and an unhashed-stream count."""
+def _unit_output(outdir: Path, unit: dict, completion: dict, *,
+                 collected_hashes: dict | None = None) -> tuple[str, int]:
+    """Read and verify the worker streams. A publisher can retain hashes of these exact bytes."""
     unit_id = unit["id"]
     streams = []
     unhashed = 0
@@ -420,11 +419,13 @@ def _unit_output(outdir: Path, unit: dict, completion: dict) -> tuple[str, int]:
             data = path.read_bytes()
         except OSError as exc:
             raise FleetError("units", f"unit {unit_id}: cannot read collected {filename}: {exc}") from exc
-        if digests:
+        if digests or collected_hashes is not None:
             digest = _sha256(data)
             if any(expected != digest for expected in digests):
                 raise FleetError("provenance", f"unit {unit_id}: collected {key} sha256 does not match the worker")
-        else:
+            if collected_hashes is not None:
+                collected_hashes[digest_key] = digest
+        if not digests:
             unhashed += 1
         streams.append(data.decode("utf-8", errors="replace"))
     return "\n".join(streams), unhashed
@@ -555,20 +556,20 @@ def _verify_attached_unit(outdir: Path, unit_id: str, digest: str,
     return result
 
 
-def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None) -> tuple[dict, str]:
+def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None) -> dict:
     """Keep launch diagnostics live on disk so an interrupted client can recover."""
     with transcript_path.open("w") as log:
         try:
             proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=log, text=True, check=False)
         except OSError as exc:
             raise FleetError("no_report", f"could not start klt sim: {exc}") from exc
-    transcript = transcript_path.read_text(errors="replace")
     data = None
     if proc.returncode in REPORT_EXIT_CODES and proc.stdout.strip():
         data = proc.stdout
     elif report_path is not None and report_path.is_file() and report_path.stat().st_size:
         data = report_path.read_text()
     if data is None:
+        transcript = transcript_path.read_text(errors="replace")
         envelope = None
         start = re.search(r"(?m)^\{", transcript)
         if start is not None:
@@ -588,7 +589,7 @@ def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None
         raise FleetError("no_report", "klt response is not an object")
     if report_path is None and proc.returncode:
         raise FleetError("receipt", f"klt submit exited {proc.returncode}; see {transcript_path}")
-    return response, transcript
+    return response
 
 
 def run_grid_fleet(
@@ -621,8 +622,8 @@ def run_grid_fleet(
     :func:`runner.run_point`.
 
     With ``submit_only``, return a launch receipt in the scratch workspace.
-    With ``attach_from``, read the original identity there and grade the
-    worker output in this invocation's own workspace.
+    With ``attach_from``, validate and reuse the original decks and job
+    identity, then grade the worker output in this invocation's own workspace.
 
     The frozen fragment (``tb.include_path``, set by :func:`testbench.freeze`)
     must already exist. Results come back in ``points`` order. Raises
@@ -648,16 +649,30 @@ def run_grid_fleet(
     request_path = root / f"{deck_prefix}fleet-request.json"
     fleet_dir.mkdir(parents=True, exist_ok=True)
 
-    deck_texts: dict[str, str] = {}
+    def render_deck(point: PvtPoint, num_threads: int) -> bytes:
+        return portable_deck(
+            compose_deck(tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts),
+            tb, pdk, fragment_ref, len(point.corner.sections),
+        ).encode("utf-8")
+
+    deck_bytes: dict[str, bytes] = {}
     decks: list[dict] = []
     for point in points:
-        deck_text = portable_deck(
-            compose_deck(tb, pdk, point, extra_subckts=extra_subckts),
-            tb, pdk, fragment_ref, len(point.corner.sections),
-        )
         name = f"{deck_prefix}{point.corner_id}.spice"
-        (root / name).write_text(deck_text)
-        deck_texts[point.corner_id] = deck_text
+        # Units on a worker run side by side, so give new decks one thread each.
+        deck = render_deck(point, 1)
+        if attach_from is not None:
+            source = attach_from / name
+            try:
+                submitted_deck = source.read_bytes()
+            except OSError as exc:
+                raise FleetError("attach", f"cannot read submitted deck {source}: {exc}") from exc
+            # Older submissions used ngspice's default thread count.
+            if submitted_deck != deck and submitted_deck != render_deck(point, 0):
+                raise FleetError("attach", f"submitted deck {source} differs from the composed deck")
+            deck = submitted_deck
+        (root / name).write_bytes(deck)
+        deck_bytes[point.corner_id] = deck
         decks.append(
             {"id": point.corner_id, "deck": name, "outputs": [], "timeout_s": timeout_s}
         )
@@ -684,7 +699,7 @@ def run_grid_fleet(
         argv.append("--submit-only")
     else:
         argv.extend(["--report-out", str(report_path)])
-    report, transcript = _invoke_klt(argv, transcript_path, None if submit_only else report_path)
+    report = _invoke_klt(argv, transcript_path, None if submit_only else report_path)
     if submit_only:
         receipt = fleet_dir / f"{deck_prefix}submission.json"
         receipt.write_text(json.dumps(report, indent=2) + "\n")
@@ -700,23 +715,23 @@ def run_grid_fleet(
     if attach_from is not None:
         provenance["collection"] = "attached"
 
-    units = _reported_units(report, set(deck_texts))
+    units = _reported_units(report, set(deck_bytes))
     job_failed = _job_failures(report, units)
     log_dir.mkdir(parents=True, exist_ok=True)
     results: list[PointResult] = []
     fragment_hash = tb.netlist_sha256
     unhashed_streams = 0
     for point in points:
-        deck_text = deck_texts[point.corner_id]
+        deck = deck_bytes[point.corner_id]
         kept_deck = log_dir / f"{point.corner_id}.spice"
         if kept_deck != root / f"{deck_prefix}{point.corner_id}.spice":
-            kept_deck.write_text(deck_text)
+            kept_deck.write_bytes(deck)
         log_path = log_dir / f"{point.corner_id}.log"
         unit = units[point.corner_id]
         digest = unit.get("deck_sha256")
         if unit.get("status") == "pass" and not digest:
             raise FleetError("deck", f"unit {point.corner_id}: missing deck_sha256")
-        expected_digest = _sha256(deck_text.encode("utf-8"))
+        expected_digest = _sha256(deck)
         if digest and digest != expected_digest:
             raise FleetError(
                 "deck",
@@ -757,10 +772,7 @@ def run_grid_fleet(
     provenance["unhashed_streams"] = unhashed_streams
     _keep_unit_records(outdir, fleet_dir / f"{deck_prefix}units", list(units),
                        fleet_dir / f"{deck_prefix}attach" / "batch-shards.json")
-    return FleetRun(
-        results=results, report=report, report_path=report_path,
-        transcript=transcript, provenance=provenance,
-    )
+    return FleetRun(results=results, report_path=report_path, provenance=provenance)
 
 
 def fleet_lines(run: FleetRun, base: Path) -> list[str]:

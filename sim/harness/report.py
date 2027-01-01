@@ -70,21 +70,10 @@ MIN_PROCESS_CORNERS = 3
 #: total is always reported separately.
 COVERAGE_SAMPLE_LIMIT = 5
 
-_AXIS_GROUP_KEY = {
-    "process": lambda p: (p["temp_c"], p["vdd"]),
-    "temperature": lambda p: (p["corner"], p["vdd"]),
-    "supply": lambda p: (p["corner"], p["temp_c"]),
-}
-#: Names of the fixed axes (in key order) for each swept axis's slices.
-_AXIS_FIXED = {
-    "process": ("temp_c", "vdd"),
-    "temperature": ("corner", "vdd"),
-    "supply": ("corner", "temp_c"),
-}
-_AXIS_LEVEL = {
-    "process": lambda p: p["corner"],
-    "temperature": lambda p: p["temp_c"],
-    "supply": lambda p: p["vdd"],
+_AXIS_FIELD = {
+    "process": "corner",
+    "temperature": "temp_c",
+    "supply": "vdd",
 }
 
 
@@ -253,10 +242,13 @@ def axis_sensitivity(results: list[PointResult], measure_names: list[str]) -> di
         per_axis: dict[str, dict] = {}
         rows = [(p, m[name]) for p, m in points if name in m]
         for axis in AXES:
-            levels = {_AXIS_LEVEL[axis](p) for p, _ in rows}
+            swept_field = _AXIS_FIELD[axis]
+            fixed_fields = tuple(_AXIS_FIELD[other] for other in AXES if other != axis)
+            levels = {p[swept_field] for p, _ in rows}
             groups: dict[tuple, list[float]] = defaultdict(list)
             for point, value in rows:
-                groups[_AXIS_GROUP_KEY[axis](point)].append(value)
+                key = tuple(point[field] for field in fixed_fields)
+                groups[key].append(value)
             spreads: list[float] = []
             undefined: list[dict] = []
             for key, values in groups.items():
@@ -269,7 +261,7 @@ def axis_sensitivity(results: list[PointResult], measure_names: list[str]) -> di
                     # per-axis checks can fail on it by name.
                     undefined.append(
                         {
-                            "fixed": dict(zip(_AXIS_FIXED[axis], key)),
+                            "fixed": dict(zip(fixed_fields, key)),
                             "reason": "zero mean -- relative spread undefined",
                             "values": list(values),
                         }
@@ -637,6 +629,7 @@ def build_record(
     analysis: dict | None = None,
     toolchain: dict | None = None,
     evidence_dir: Path | None = None,
+    matrix: dict | None = None,
 ) -> dict:
     """Assemble the record dict.
 
@@ -650,6 +643,11 @@ def build_record(
     failures must have been evaluated with the same
     ``allow_unswept_axes`` this record's verdict uses. Omitted, the record
     evaluates the grid itself -- direct calls stay self-contained.
+
+    ``matrix`` is a :func:`matrix_conformance` result the caller already
+    computed (the CLI's subset preflight). It must belong to exactly this
+    ``tb`` and ``points``; it is stored unchecked. Omitted, it is computed
+    here.
     """
     if analysis is None:
         analysis = analyze_grid(tb, points, results, allow_unswept_axes)
@@ -660,6 +658,8 @@ def build_record(
             f"{allow_unswept_axes!r}; hand in an analysis computed under the "
             "verdict's rules"
         )
+    if matrix is None:
+        matrix = matrix_conformance(tb, points)
     summary = analysis["summary"]
     sensitivity = analysis["sensitivity"]
     failures = analysis["failures"]
@@ -697,7 +697,7 @@ def build_record(
         "supersedes": supersedes,
         "statistical_convention": statistical_convention,
         "subset_reason": subset_reason,
-        "matrix": matrix_conformance(tb, points),
+        "matrix": matrix,
         "testbench": tb.provenance(),
         "environment": environment(pdk, ngspice, repo_root, git, toolchain),
         "evidence": extensions.as_dict(),

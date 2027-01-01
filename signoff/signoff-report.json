@@ -5,9 +5,9 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 2,
+  "t1_met_count": 3,
   "unmet_reason_counts": {
-    "no_evidence": 9
+    "no_evidence": 8
   },
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7",
@@ -36,13 +36,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:eb4228aa25385563830e1d9211f3e392a7244249c57b0bcf68574d04232bcdaa",
+        "content_hash": "sha256:410ea6a21a3d91489bf8fbaa79e83043e6ad76742762aadbb38dd9a006769571",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 1,
           "path": null,
-          "content_hash": "sha256:eb4228aa25385563830e1d9211f3e392a7244249c57b0bcf68574d04232bcdaa",
+          "content_hash": "sha256:410ea6a21a3d91489bf8fbaa79e83043e6ad76742762aadbb38dd9a006769571",
           "input_verified": true,
           "members": [
             {
@@ -58,7 +58,7 @@
                 "path": "design/gf180_nuclear_event_detector.sch",
                 "scope": "repo"
               },
-              "content_hash": "sha256:abec11923b322f42cc15971771eb0014c39fa2e1b29d5c9cb2b3c76526abd4ff",
+              "content_hash": "sha256:10e40f39bef4c7d7b85bec5861cd8fd5e11f636a6b11f88b7caeccf8773c6d79",
               "status": "verified"
             },
             {
@@ -66,7 +66,7 @@
                 "path": "design/gf180_nuclear_event_detector.spice",
                 "scope": "repo"
               },
-              "content_hash": "sha256:898c64e816b36e6fbcbfa51ceca0ea798763c9e6a4de9ce4b4d9f865ba9df9c3",
+              "content_hash": "sha256:17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc",
               "status": "verified"
             },
             {
@@ -189,10 +189,36 @@
       "partition": null,
       "text": "every claimed measurement's testbench committed, with a documented cold-start invocation a third party can run; pinned PDK revision.",
       "notes": [],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "signoff/item-9-testbenches.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:0e488cdfd765857ac292ca51c92340d41c5d77d1d38b794dbfddb5c782596cd7",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 9,
+          "path": {
+            "path": "signoff/item-9-inventory.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:0e488cdfd765857ac292ca51c92340d41c5d77d1d38b794dbfddb5c782596cd7",
+          "input_verified": true,
+          "summary": "T1 item 9 (Testbenches shipped): 123/123 attestation checks passed (klt signoff --attest)",
+          "source": "signoff/item-9-inventory.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 123,
+            "passed_count": 123,
+            "description": "Eight schematic-level design bench families. CI validates their fixtures, generated requests and recorded response-trip inputs without a PDK. The documented commands acquire the measurements on a provisioned host. The bench guides cover controls, historical detector revisions and collection. Electrical verdicts and worker provenance are recorded per run."
+          }
+        }
+      }
     },
     {
       "tier": "T1",

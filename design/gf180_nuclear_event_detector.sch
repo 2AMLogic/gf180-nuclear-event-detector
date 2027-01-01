@@ -49,8 +49,8 @@ W=12u
 L=1.5u
 m=2
 }
-N 280 910 280 950 {lab=CMPP}
-C {devices/lab_pin.sym} 280 950 1 1 {name=l2_D lab=CMPP}
+N 280 910 280 950 {lab=CMPC}
+C {devices/lab_pin.sym} 280 950 1 1 {name=l2_D lab=CMPC}
 N 240 880 200 880 {lab=PG}
 C {devices/lab_pin.sym} 200 880 0 1 {name=l2_G lab=PG}
 N 280 850 280 810 {lab=VDD}
@@ -90,11 +90,11 @@ C {devices/lab_pin.sym} 840 880 0 0 {name=l4_B lab=GND}
 
 C {symbols/nfet_06v0.sym} 1040 880 0 0 {name=MIBC
 model=nfet_06v0
-W=1.75u
+W=1.82u
 L=2u
 }
-N 1060 850 1060 810 {lab=CMPP}
-C {devices/lab_pin.sym} 1060 810 1 0 {name=l5_D lab=CMPP}
+N 1060 850 1060 810 {lab=CMPC}
+C {devices/lab_pin.sym} 1060 810 1 0 {name=l5_D lab=CMPC}
 N 1020 880 980 880 {lab=NB}
 C {devices/lab_pin.sym} 980 880 0 1 {name=l5_G lab=NB}
 N 1060 910 1060 950 {lab=GND}
@@ -142,8 +142,8 @@ C {devices/lab_pin.sym} 1820 950 1 1 {name=l8_B lab=GND}
 T {== Hysteretic current comparator (record 0002): TRIG asserts when 1/5 of the mirrored sense current exceeds 1/5 of I_set ==} 0 1320 0 0 0.4 0.4 {}
 C {symbols/nfet_06v0.sym} 0 1540 0 0 {name=MNIN
 model=nfet_06v0
-W=10u
-L=2u
+W=20u
+L=1u
 }
 N 20 1510 20 1470 {lab=CMPP}
 C {devices/lab_pin.sym} 20 1470 1 0 {name=l10_D lab=CMPP}
@@ -156,11 +156,11 @@ C {devices/lab_pin.sym} 60 1540 0 0 {name=l10_B lab=GND}
 
 C {symbols/nfet_06v0.sym} 260 1540 0 0 {name=MNOUT
 model=nfet_06v0
-W=10u
-L=2u
+W=20u
+L=1u
 }
-N 280 1510 280 1470 {lab=CMPN}
-C {devices/lab_pin.sym} 280 1470 1 0 {name=l11_D lab=CMPN}
+N 280 1510 280 1470 {lab=CMPX}
+C {devices/lab_pin.sym} 280 1470 1 0 {name=l11_D lab=CMPX}
 N 240 1540 200 1540 {lab=CMPP}
 C {devices/lab_pin.sym} 200 1540 0 1 {name=l11_G lab=CMPP}
 N 280 1570 280 1610 {lab=GND}
@@ -170,7 +170,7 @@ C {devices/lab_pin.sym} 320 1540 0 0 {name=l11_B lab=GND}
 
 C {symbols/pfet_06v0.sym} 520 1540 0 0 {name=MPOUT
 model=pfet_06v0
-W=2u
+W=2.08u
 L=3u
 m=6
 }
@@ -185,7 +185,7 @@ C {devices/lab_pin.sym} 580 1540 0 0 {name=l12_B lab=VDD}
 
 C {symbols/nfet_06v0.sym} 780 1540 0 0 {name=MHSW
 model=nfet_06v0
-W=20u
+W=8u
 L=1u
 }
 N 800 1510 800 1470 {lab=CMPN}
@@ -199,7 +199,7 @@ C {devices/lab_pin.sym} 840 1540 0 0 {name=l13_B lab=GND}
 
 C {symbols/nfet_06v0.sym} 1040 1540 0 0 {name=MH
 model=nfet_06v0
-W=14u
+W=15u
 L=3u
 }
 N 1060 1510 1060 1470 {lab=CMPH}
@@ -238,6 +238,34 @@ N 1580 1570 1580 1610 {lab=GND}
 C {devices/lab_pin.sym} 1580 1610 1 1 {name=l16_S lab=GND}
 N 1580 1540 1620 1540 {lab=GND}
 C {devices/lab_pin.sym} 1620 1540 0 0 {name=l16_B lab=GND}
+
+C {symbols/nfet_06v0.sym} 0 1710 0 0 {name=MNIC
+model=nfet_06v0
+W=14u
+L=0.7u
+}
+N 20 1680 20 1640 {lab=CMPC}
+C {devices/lab_pin.sym} 20 1640 1 0 {name=l90_D lab=CMPC}
+N -20 1710 -60 1710 {lab=CMPC}
+C {devices/lab_pin.sym} -60 1710 0 1 {name=l90_G lab=CMPC}
+N 20 1740 20 1780 {lab=CMPP}
+C {devices/lab_pin.sym} 20 1780 1 1 {name=l90_S lab=CMPP}
+N 20 1710 60 1710 {lab=GND}
+C {devices/lab_pin.sym} 60 1710 0 0 {name=l90_B lab=GND}
+
+C {symbols/nfet_06v0.sym} 260 1710 0 0 {name=MNOC
+model=nfet_06v0
+W=14u
+L=0.7u
+}
+N 280 1680 280 1640 {lab=CMPN}
+C {devices/lab_pin.sym} 280 1640 1 0 {name=l91_D lab=CMPN}
+N 240 1710 200 1710 {lab=CMPC}
+C {devices/lab_pin.sym} 200 1710 0 1 {name=l91_G lab=CMPC}
+N 280 1740 280 1780 {lab=CMPX}
+C {devices/lab_pin.sym} 280 1780 1 1 {name=l91_S lab=CMPX}
+N 280 1710 320 1710 {lab=GND}
+C {devices/lab_pin.sym} 320 1710 0 0 {name=l91_B lab=GND}
 
 T {== Built-in test: TEST draws a nominal 2.8 x I_set from SENSE (record 0005) ==} 0 1760 0 0 0.4 0.4 {}
 C {symbols/nfet_06v0.sym} 0 1980 0 0 {name=MTSW
@@ -755,11 +783,11 @@ C {devices/lab_pin.sym} 1820 3450 1 0 {name=l54_G lab=OB1}
 N 1820 3550 1820 3590 {lab=PGB}
 C {devices/lab_pin.sym} 1820 3590 1 1 {name=l54_B lab=PGB}
 
-T {== Timing current: I_timing = V_ref / R_int = 1 uA, R_int = 585 kohm poly + 408 kohm p+ (records 0004, 0007) ==} 0 3960 0 0 0.4 0.4 {}
+T {== Timing current: I_timing = V_ref / R_int = 1 uA, R_int = compensated poly + p+ series pair, lengths trimmed by 0.974 (records 0004, 0007) ==} 0 3960 0 0 0.4 0.4 {}
 C {symbols/ppolyf_u_1k_6p0.sym} 0 4180 0 0 {name=RPINT
 model=ppolyf_u_1k_6p0
 W=2u
-L=1170u
+L=1139.58u
 }
 N 0 4210 0 4250 {lab=RINTM}
 C {devices/lab_pin.sym} 0 4250 1 1 {name=l55_M lab=RINTM}
@@ -771,7 +799,7 @@ C {devices/lab_pin.sym} -60 4180 0 1 {name=l55_B lab=GND}
 C {symbols/pplus_u.sym} 260 4180 0 0 {name=RNINT
 model=pplus_u
 W=2u
-L=4410u
+L=4295.34u
 }
 N 260 4210 260 4250 {lab=GND}
 C {devices/lab_pin.sym} 260 4250 1 1 {name=l56_M lab=GND}
