@@ -1,0 +1,83 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * post-ramp latch response, ss_-40c_5.50v
+
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+ Reference value :  1.64480e-03
+ Reference value :  4.18980e-03
+ Reference value :  6.71480e-03
+ Reference value :  9.25480e-03
+ Reference value :  1.17248e-02
+ Reference value :  1.41898e-02
+ Reference value :  1.66798e-02
+ Reference value :  1.91798e-02
+ Reference value :  2.16748e-02
+ Reference value :  2.41348e-02
+ Reference value :  2.65948e-02
+ Reference value :  2.91048e-02
+ Reference value :  3.15998e-02
+ Reference value :  3.41298e-02
+ Reference value :  3.66348e-02
+ Reference value :  3.91498e-02
+ Reference value :  4.16948e-02
+ Reference value :  4.42398e-02
+ Reference value :  4.67798e-02
+ Reference value :  4.93348e-02
+ Reference value :  5.18748e-02
+ Reference value :  5.44298e-02
+ Reference value :  5.69648e-02
+ Reference value :  5.94598e-02
+ Reference value :  6.19498e-02
+ Reference value :  6.44998e-02
+ Reference value :  6.70548e-02
+ Reference value :  6.96048e-02
+ Reference value :  7.21598e-02
+ Reference value :  7.46998e-02
+ Reference value :  7.72448e-02
+ Reference value :  7.97898e-02
+ Reference value :  8.23298e-02
+ Reference value :  8.48948e-02
+ Reference value :  8.74548e-02
+ Reference value :  9.00198e-02
+ Reference value :  9.25898e-02
+ Reference value :  9.51598e-02
+ Reference value :  9.77248e-02
+ Reference value :  1.00273e-01
+ Reference value :  1.02808e-01
+ Reference value :  1.05353e-01
+ Reference value :  1.07903e-01
+ Reference value :  1.10438e-01
+ Reference value :  1.11001e-01
+ Reference value :  1.12402e-01
+ Reference value :  1.14177e-01
+ Reference value :  1.15947e-01
+ Reference value :  1.17727e-01
+ Reference value :  1.19497e-01
+ Reference value :  1.21272e-01
+ Reference value :  1.22954e-01
+ Reference value :  1.24610e-01
+ Reference value :  1.26375e-01
+ Reference value :  1.28130e-01
+ Reference value :  1.29880e-01
+ Reference value :  1.31640e-01
+ Reference value :  1.33385e-01
+No. of Data Rows : 27157
+Output lo
+before_min          =  9.99999e-01 at=  1.00000e-01
+assert_ns           =  1.06917e+02
+release_ms          =  1.19560e+01
+final_min           =  1.00000e+00 at=  1.34005e-01
+Output hi
+before_min          =  9.99999e-01 at=  1.00000e-01
+assert_ns           =  9.49726e+00
+release_ms          =  1.19530e+01
+final_min           =  1.00000e+00 at=  1.34010e-01
+ngspice-47 done
+Warning: diode_pd2nw_06v0: IKR too small - model effect disabled!
+Warning: diode_nw2ps_06v0: IKR too small - model effect disabled!
