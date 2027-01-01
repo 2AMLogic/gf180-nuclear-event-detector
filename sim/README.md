@@ -71,11 +71,13 @@ PDK needed). Under the hood the CLI is the generic harness:
   act, and the resistor has no local term. The tests grade that record,
   negative controls included.
 - [`tb_immunity/`](tb_immunity/README.md) grades the three supply disturbances
-  in row 6. Power-up record `20261229-034830-8d8bdad` **fails** at 173 of 180
-  points (168 at both step limits). The step and sine-ripple fixtures start
-  with the rail settled and TEST at 0 V. The trimmed detector's archive
-  reports 180 passing steps and 450 passing ripple points. **Grid verification
-  is incomplete** because the archive lacks per-unit fleet provenance.
+  in row 6. Power-up record `20270101-190026-cc973a1` **passes** at 180 of 180
+  points, at both step limits, on the detector with the latch pull-down `RQPD`
+  (#100). It supersedes `20261229-034830-8d8bdad`, which failed at 173 of 180
+  points on the first capture. The step and sine-ripple fixtures start
+  with the rail settled and TEST at 0 V. The trimmed detector's archive, taken
+  before `RQPD`, reports 180 passing steps and 450 passing ripple points. **Grid
+  verification is incomplete** because the archive lacks per-unit fleet provenance.
   [Evidence correction](tb_immunity/records/20261230-062222-d7255c4-worker-provenance.md)
 - `tb_threshold/` — detection threshold, target-spec row 2: DC rising and
   falling trips of the captured netlist at 10 µA and 1 mA over the 45-point
@@ -124,18 +126,32 @@ PDK needed). Under the hood the CLI is the generic harness:
   pre-trim detector.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
-Record `20261229-024233-d866546` (`tb_sense_bias`, pass) grades the current
-detector over the full grid, with a `-selftest.md` companion. It supersedes
+Record `20270101-192207-ba10e25` (`tb_sense_bias`, pass) grades the detector
+with the latch pull-down `RQPD` (#100) over the full grid: 45 of 45 points,
+smallest net charge transfer 0.997 against 0.9. No selftest was run beside it;
+the bench manifest is the one the `-selftest.md` companion of the record it
+supersedes ran, `20261229-024233-d866546` (pass, before the #94, #105 and #100
+changes). That one superseded
 `20261228-123012-631d066` (fail), which graded the previous input stage (issue
 #90; see `studies/input_stage/`). Record `20261228-133613-631d066`
 (`tb_standby`, fail) was taken on that previous circuit and has not been re-run
-on the current one. The December 16 record `20261216-014222-8d697b7` graded the
+on the current one; two points on the current detector are in the
+[power-up supersession note](tb_immunity/records/20270101-190026-cc973a1-supersedes.md).
+The December 16 record `20261216-014222-8d697b7` graded the
 archived versions of both benches. Earlier records stay as evidence.
 
 The timing-resistor trim (#105) changed the detector after the `tb_threshold`,
-`tb_sense_bias`, `tb_standby`, power-up `tb_immunity` and `tb_response` records named in this file.
+`tb_standby` and `tb_response` records named in this file.
 Where they say "current detector" they mean the one before the trim. Those
 records have not been retaken on the trimmed circuit.
+
+The latch pull-down `RQPD` (#100) changed the detector again, to netlist
+SHA-256 `521abb1a…dcc7f5`. Only the power-up `tb_immunity` record
+`20270101-190026-cc973a1` and the `tb_sense_bias` record
+`20270101-192207-ba10e25` were taken on it. Every other record named in this
+file predates it and has not been retaken, including those on the trimmed
+detector `17ba477f…e5dacc`. Where this file says "current detector" for one of
+them, it means the detector before `RQPD`.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -220,9 +236,10 @@ python3 -m sim.harness.cli run sim/tb_sense_bias --backend batch --max-workers 8
 ```
 
 These are the options the two December 28 records ran with (submitted with
-`--submit-only` and collected with `--attach-from`, see below; the current
-`tb_sense_bias` record used 16 units per job, a 1,800 s unit timeout and
-`--capacity-wait 3600`): eight workers, two-corner
+`--submit-only` and collected with `--attach-from`, see below; the
+`tb_sense_bias` record `20261229-024233-d866546` used 16 units per job, a
+1,800 s unit timeout and `--capacity-wait 3600`, and the current one ran as a
+single 45-unit job with the same timeout): eight workers, two-corner
 negative controls, and `--max-units-per-job 8`, which splits a grid into
 concurrent fleet jobs of at most eight points under the fleet's 3,600 s job
 ceiling; the record then lists every job. The unit timeout is per bench.
@@ -270,7 +287,7 @@ command grades both its normal and sabotaged jobs and prints a **new**
 workspace containing the validated `selftest-result.md`.
 
 ```bash
-# the record being replaced; for tb_sense_bias: 20261229-024233-d866546
+# the record being replaced; for tb_sense_bias: 20270101-192207-ba10e25
 prior_record=20261228-133613-631d066
 python3 -m sim.harness.cli run "$bench" "${batch[@]}" --attach-from "$grid_workspace" \
   --supersedes "$prior_record"

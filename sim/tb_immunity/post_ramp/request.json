@@ -1,0 +1,24 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "gf180mcuD"
+ },
+ "decks": [
+  {
+   "id": "tt",
+   "deck": "tt.spice"
+  },
+  {
+   "id": "ss",
+   "deck": "ss.spice"
+  },
+  {
+   "id": "tt_no_pulse",
+   "deck": "tt_no_pulse.spice"
+  }
+ ],
+ "options": {
+  "timeout_s": 900,
+  "max_workers": 3
+ }
+}

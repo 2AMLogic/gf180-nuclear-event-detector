@@ -1,0 +1,39 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "gf180mcuD"
+ },
+ "decks": [
+  {
+   "id": "tt",
+   "deck": "post_ramp/tt.spice",
+   "timeout_s": 900
+  },
+  {
+   "id": "ss",
+   "deck": "post_ramp/ss.spice",
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_no_pulse",
+   "deck": "post_ramp/tt_no_pulse.spice",
+   "timeout_s": 900
+  },
+  {
+   "id": "standby_tt_27c_5.00v",
+   "deck": "standby/tt_27c_5.00v.spice",
+   "timeout_s": 3000
+  },
+  {
+   "id": "standby_ff_-40c_5.50v",
+   "deck": "standby/ff_-40c_5.50v.spice",
+   "timeout_s": 3000
+  }
+ ],
+ "options": {
+  "max_workers": 5
+ },
+ "batch": {
+  "job_timeout_s": 3480
+ }
+}

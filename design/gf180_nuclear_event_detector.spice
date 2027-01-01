@@ -183,4 +183,5 @@ XMPBQ2 QB Q NQBM VDD pfet_06v0 w=6u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 6u/1 * 0.18u' as='int((1+2)/2) * 6u/1 * 0.18u' pd='2*int((1+1)/2) * (6u/1 + 0.18u)' ps='2*int((1+2)/2) * (6u/1 + 0.18u)' nrd='0.18u / 6u' nrs='0.18u / 6u' sa=0 sb=0 sd=0
 XMFLAG FLAG Q GND GND nfet_06v0 w=20u l=1u nf=1 m=2
 + ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
+XRQPD GND Q GND ppolyf_u_1k_6p0 r_width=1u r_length=500u m=1
 .ends gf180_nuclear_event_detector
