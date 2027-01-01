@@ -45,10 +45,18 @@ duration and diagnostic), its stderr transcript, and each unit's completion
 record. The collected unit trees are not kept -- their streams are the
 points' ``.log`` files and their deck is the retained ``.spice``.
 
-A capacity refusal (``error.code: batch_no_capacity`` in klt's exit-1 error
-envelope, after ``--wait-for-capacity`` ran out) is :class:`FleetError` with
-that code and starts no instance: it is transient, and the caller reports it
-rather than falling back to a local grid.
+A capacity refusal (``error.code`` ``batch_no_capacity`` or
+``batch_concurrency_cap`` in klt's exit-1 error envelope, after
+``--wait-for-capacity`` ran out; klt saves the envelope to ``--report-out``
+as well as stderr) is :class:`FleetError` with that code and starts no
+instance: it is transient, and the caller reports it rather than falling
+back to a local grid. A grid split across jobs carries a refused shard's
+code in each of its units' diagnostics, caught the same way.
+
+A launch klt could not confirm (``batch_launch_unknown``) is the opposite
+case: the job may still start, so submitting the grid again can pay for it
+twice. It outranks a refusal of another job of the same grid, and names the
+jobs to check.
 """
 
 from __future__ import annotations
@@ -56,6 +64,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -86,8 +95,18 @@ SPLIT_JOB_TIMEOUT_S = 3600
 #: completed (0), one whose declared limit failed (3; a deck list is never
 #: graded, so it does not produce it) and one not to be trusted as a verdict
 #: (4). Exit 1 writes no report: the JSON error envelope is the last document
-#: on stderr. Exit 2 is argparse's usage diagnostic.
+#: on stderr, and ``--report-out`` then holds the same envelope. Exit 2 is
+#: argparse's usage diagnostic.
 REPORT_EXIT_CODES = (0, 3, 4)
+
+#: ``error.code`` of a launch the fleet refused for capacity -- the codes klt
+#: retries itself (its ``RETRYABLE_LAUNCH_CODES``): a Spot shortage and the
+#: shared fleet's instance cap. Transient: nothing was computed.
+CAPACITY_REFUSAL_CODES = frozenset({"batch_no_capacity", "batch_concurrency_cap"})
+
+#: ``error.code`` of a launch whose outcome klt does not know (its
+#: ``LAUNCH_UNKNOWN``): the job may still start. Never transient.
+LAUNCH_UNKNOWN_CODE = "batch_launch_unknown"
 
 #: Directory (under the root that holds ``frozen/``) for the report, klt's
 #: transcript and the units' completion records.
@@ -108,13 +127,16 @@ _ENGINE_RE = re.compile(r"ngspice-(\d+)\s*:\s*(.+)")
 class FleetError(RuntimeError):
     """The grid did not run on the fleet, or what ran is not usable evidence.
 
-    ``code`` is ``batch_no_capacity`` (transient: the launch was refused and
-    nothing was computed), ``no_report`` (klt exited without a report),
-    ``deck`` (a composed deck could not be made portable, or the worker ran
-    another deck), ``units`` (the unit list or collected files do not match
-    the submitted grid) or ``provenance`` (the worker's PDK or collected
-    evidence could not be verified). ``envelope`` is klt's parsed exit-1
-    error document when there is one.
+    ``code`` is a capacity refusal (``batch_no_capacity`` or
+    ``batch_concurrency_cap``; transient: the launch was refused and nothing
+    was computed), ``batch_launch_unknown`` (a launch is unconfirmed and its
+    job may still start), ``no_report`` (klt exited without a report), ``deck`` (a
+    composed deck could not be made portable, or the worker ran another
+    deck), ``units`` (the unit list or collected files do not match the
+    submitted grid) or ``provenance`` (the worker's PDK or collected
+    evidence could not be verified); any other code is klt's own
+    ``error.code``. ``envelope`` is klt's parsed exit-1 error document when
+    there is one.
     """
 
     def __init__(self, code: str, message: str, envelope: dict | None = None):
@@ -210,26 +232,73 @@ def _worker_pdk(report: dict) -> dict:
     return (_remote(report).get("worker_environment") or {}).get("pdk") or {}
 
 
-def _check_capacity(report: dict) -> None:
-    """A split grid with a job refused for capacity is a capacity refusal,
-    even when other jobs ran: name which ran and which were refused."""
+def _launching_jobs(shard_map: Path) -> list[str]:
+    """Jobs whose row in klt's shard map is still ``launching``.
+
+    klt returns a refused shard to ``submitted`` and marks a confirmed one
+    ``launched``, so after it exits this state means the paid launch has no
+    known outcome -- also when the launch failed under another code.
+    """
+    try:
+        rows = json.loads(shard_map.read_bytes())["shards"]
+        return [str(row["job_id"]) for row in rows if row.get("state") == "launching"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []  # no split submission, or no map to read
+
+
+def _unconfirmed_launch(what: str, request_path: Path, envelope: dict | None = None) -> FleetError:
+    command = f"klt sim {shlex.quote(str(request_path))}"
+    return FleetError(
+        LAUNCH_UNKNOWN_CODE,
+        f"{what} Check each unconfirmed job with `{command} --job-status <job>`; collect it "
+        f"with --attach-from, or cancel it with `{command} --cancel <job>`.",
+        envelope,
+    )
+
+
+def _check_launches(report: dict, request_path: Path, launching: list[str]) -> None:
+    """Refuse a report with a job that was never confirmed to launch.
+
+    klt copies a failed launch's code and message into the diagnostics of each
+    of that job's units; ``launching`` is :func:`_launching_jobs`. An
+    unconfirmed launch comes first: its job may still start, so the grid must
+    not read as a transient refusal whatever became of the other jobs.
+    Otherwise a job refused for capacity makes the grid a capacity refusal,
+    even when other jobs ran. Either way the message names each job by its own
+    outcome, and only a collected job ``ran``.
+    """
     rows = report.get("units")
-    refused = {
-        row.get("id") for row in (rows if isinstance(rows, list) else [])
-        if isinstance(row, dict) and any(
-            d.get("code") == "batch_no_capacity" for d in row.get("diagnostics") or []
-        )
-    }
-    if not refused:
+    found = [
+        (row.get("id"), diagnostic.get("code"), str(diagnostic.get("message") or "").strip())
+        for row in (rows if isinstance(rows, list) else []) if isinstance(row, dict)
+        for diagnostic in row.get("diagnostics") or [] if isinstance(diagnostic, dict)
+    ]
+    unconfirmed = [row for row in found if row[1] == LAUNCH_UNKNOWN_CODE]
+    refused = [row for row in found if row[1] in CAPACITY_REFUSAL_CODES]
+    if not unconfirmed and not refused:
         return
-    ran, not_run = [], []
+    jobs: dict[str, list[str]] = {"unconfirmed": [], "refused": [], "ran": [], "failed": []}
     for shard in _remote(report).get("shards") or []:
-        label = f"shard {shard.get('index')} (job {shard.get('job_id')})"
-        (not_run if refused.intersection(shard.get("unit_ids") or []) else ran).append(label)
+        mine = [row for row in found if row[0] in (shard.get("unit_ids") or [])]
+        if shard.get("job_id") in launching or any(row in unconfirmed for row in mine):
+            outcome = "unconfirmed"
+            unconfirmed.extend(mine)
+        elif any(row in refused for row in mine):
+            outcome = "refused"
+        else:
+            outcome = "ran" if shard.get("state") == "collected" else "failed"
+        jobs[outcome].append(f"shard {shard.get('index')} (job {shard.get('job_id')})")
+    outcomes = "; ".join(
+        f"{outcome}: {', '.join(labels) or 'none'}"
+        for outcome, labels in jobs.items() if labels or outcome == "ran"
+    )
+    if jobs["unconfirmed"] or unconfirmed:
+        reasons = dict.fromkeys(message for _, _, message in unconfirmed if message)
+        raise _unconfirmed_launch(" ".join((f"{outcomes}.", *reasons)), request_path)
+    codes = list(dict.fromkeys(code for _, code, _ in refused))
     raise FleetError(
-        "batch_no_capacity",
-        f"{len(refused)} unit(s) refused for fleet capacity; refused: "
-        f"{', '.join(not_run) or 'the job'}; ran: {', '.join(ran) or 'none'}",
+        codes[0],
+        f"{len(refused)} unit(s) refused for fleet capacity ({', '.join(codes)}); {outcomes}",
     )
 
 
@@ -556,8 +625,44 @@ def _verify_attached_unit(outdir: Path, unit_id: str, digest: str,
     return result
 
 
+def _is_error_envelope(document) -> bool:
+    """Whether a parsed ``klt sim`` document is its exit-1 error envelope
+    (``{"schema_version": 1, "error": {...}}``) and not a report."""
+    return isinstance(document, dict) and isinstance(document.get("error"), dict)
+
+
+def _transcript_envelope(transcript: str) -> dict | None:
+    """klt's error envelope if its stderr ends in one: the last JSON document
+    on a line of its own that has an ``error`` object."""
+    envelope = None
+    for start in re.finditer(r"(?m)^\{", transcript):
+        try:
+            document, _ = json.JSONDecoder().raw_decode(transcript[start.start():])
+        except ValueError:
+            continue
+        if _is_error_envelope(document):
+            envelope = document
+    return envelope
+
+
+def _without_report(returncode: int, transcript: str, envelope: dict | None) -> FleetError:
+    """``klt sim`` exited without a report. Its envelope's ``error.code`` is
+    the failure's code -- a capacity refusal stays one wherever klt saved
+    the envelope -- and its message the reason; without an envelope the
+    transcript's tail is all there is."""
+    error = (envelope or {}).get("error") or {}
+    code = str(error.get("code") or "no_report")
+    reason = str(error.get("message") or "").strip() or transcript.strip()[-2000:]
+    return FleetError(code, f"klt sim exited {returncode} without a report: {reason}", envelope)
+
+
 def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None) -> dict:
-    """Keep launch diagnostics live on disk so an interrupted client can recover."""
+    """Keep launch diagnostics live on disk so an interrupted client can recover.
+
+    A terminal error writes the same envelope to ``--report-out`` and to
+    stderr; whichever is read, the failure is reported under klt's own
+    ``error.code`` rather than as a report that does not parse.
+    """
     with transcript_path.open("w") as log:
         try:
             proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=log, text=True, check=False)
@@ -570,23 +675,15 @@ def _invoke_klt(argv: list[str], transcript_path: Path, report_path: Path | None
         data = report_path.read_text()
     if data is None:
         transcript = transcript_path.read_text(errors="replace")
-        envelope = None
-        start = re.search(r"(?m)^\{", transcript)
-        if start is not None:
-            try:
-                envelope, _ = json.JSONDecoder().raw_decode(transcript[start.start():])
-            except ValueError:
-                pass
-        error = envelope.get("error") if isinstance(envelope, dict) else None
-        code = str(error.get("code") or "no_report") if isinstance(error, dict) else "no_report"
-        raise FleetError(code, f"klt sim exited {proc.returncode} without a report: "
-                        f"{transcript.strip()[-2000:]}", envelope)
+        raise _without_report(proc.returncode, transcript, _transcript_envelope(transcript))
     try:
         response = json.loads(data)
     except ValueError as exc:
         raise FleetError("no_report", f"klt sim response is not JSON: {exc}") from exc
     if not isinstance(response, dict):
         raise FleetError("no_report", "klt response is not an object")
+    if _is_error_envelope(response):
+        raise _without_report(proc.returncode, transcript_path.read_text(errors="replace"), response)
     if report_path is None and proc.returncode:
         raise FleetError("receipt", f"klt submit exited {proc.returncode}; see {transcript_path}")
     return response
@@ -699,15 +796,24 @@ def run_grid_fleet(
         argv.append("--submit-only")
     else:
         argv.extend(["--report-out", str(report_path)])
-    report = _invoke_klt(argv, transcript_path, None if submit_only else report_path)
+    shard_map = outdir / "batch-shards.json"
+    try:
+        report = _invoke_klt(argv, transcript_path, None if submit_only else report_path)
+    except FleetError as exc:
+        # A split submission that failed has one code for all of its shards.
+        launching = _launching_jobs(shard_map) if exc.code in CAPACITY_REFUSAL_CODES else []
+        if not launching:
+            raise
+        raise _unconfirmed_launch(
+            f"unconfirmed: job {', '.join(launching)}. {exc}", request_path, exc.envelope) from exc
     if submit_only:
         receipt = fleet_dir / f"{deck_prefix}submission.json"
         receipt.write_text(json.dumps(report, indent=2) + "\n")
-        return _submission(report, receipt, outdir / "batch-shards.json")
+        return _submission(report, receipt, shard_map)
     if report.get("mode") != "decks":
         raise FleetError("no_report", f"not a deck-list report: {report.get('mode')!r}")
 
-    _check_capacity(report)
+    _check_launches(report, request_path, _launching_jobs(shard_map))
     if attach_from is not None and _remote(report).get("unfinished_shards"):
         raise FleetError("attach", "the shard map still has unfinished jobs; see the retained fleet report")
     provenance = check_provenance(report, pdk, allow_drift=allow_drift)
