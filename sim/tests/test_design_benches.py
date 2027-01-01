@@ -816,7 +816,7 @@ class FleetDeck(unittest.TestCase):
     def _run_refused(self, command: str, klt, tmp: Path, *options: str):
         """``cli.main`` on the smoke bench with ``klt`` answering only ``klt sim``:
         git and every other subprocess run for real."""
-        exp = tmp / "bench"
+        exp = tmp.resolve() / "bench"  # the messages name resolved paths
         shutil.copytree(SIM / "smoke-5v" / "testbench", exp / "testbench")
         real_run = subprocess.run
 
@@ -879,13 +879,25 @@ class FleetDeck(unittest.TestCase):
     def _mapped_klt(code: str, **states: str):
         """A split ``klt sim`` that exits refused with ``code`` after leaving
         each named job in the given state of its shard map under ``-o``."""
+        return FleetDeck._klt_leaving(code, json.dumps({"shards": [
+            {"index": index, "job_id": job.replace("_", "-"), "state": state}
+            for index, (job, state) in enumerate(states.items())]}))
+
+    @staticmethod
+    def _klt_leaving(code: str, shard_map: str, message: str = "batch backend failed: fleet full"):
+        """The same with the text of the shard map, which need not be valid."""
         def klt(argv, **kwargs):
             outdir = Path(argv[argv.index("-o") + 1])
             outdir.mkdir(parents=True, exist_ok=True)
-            (outdir / "batch-shards.json").write_text(json.dumps({"shards": [
-                {"index": index, "job_id": job.replace("_", "-"), "state": state}
-                for index, (job, state) in enumerate(states.items())]}))
-            return _refusing_klt(code, "transcript")(argv, **kwargs)
+            (outdir / "batch-shards.json").write_text(shard_map)
+            return _refusing_klt(code, "transcript", message)(argv, **kwargs)
+        return klt
+
+    @staticmethod
+    def _by_grid(**grids):
+        """A selftest's ``klt sim``, which answers each grid its own way."""
+        def klt(argv, **kwargs):
+            return grids[Path(argv[2]).name.split("-")[0]](argv, **kwargs)
         return klt
 
     def test_a_refused_shard_beside_a_launched_one_is_a_partial_launch(self):
@@ -961,7 +973,8 @@ class FleetDeck(unittest.TestCase):
                                             held_43="submitted"),
                     Path(tmp), "--submit-only", "--max-units-per-job", "15")
                 self._assert_unconfirmed(rc, printed, exp)
-                self.assertIn("unconfirmed: job pending-42. launched: shard 0 (job live-42).", printed)
+                self.assertIn("unconfirmed: shard 1 (job pending-42); launched: shard 0 "
+                              "(job live-42); not started: shard 2 (job held-43)", printed)
                 self.assertNotIn(fleet.PARTIAL_LAUNCH_CODE, printed)
         for live in ("normal", "sabotaged"):
             with self.subTest(live=live, kind="grid"), tempfile.TemporaryDirectory() as tmp:
@@ -974,6 +987,148 @@ class FleetDeck(unittest.TestCase):
                 rc, printed, exp = self._run_refused("selftest", launch, Path(tmp), "--submit-only")
                 self._assert_unconfirmed(rc, printed, exp)
                 self.assertIn(f"Also launched by this command: {live} grid (job live-42)", printed)
+
+    def test_klts_own_unconfirmed_code_does_not_hide_a_launched_shard(self):
+        """klt gives a split submission with an unconfirmed launch that code, and
+        its message leaves out the shards that did launch: the map has them."""
+        for options in (("--submit-only",), ()):
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as tmp:
+                rc, printed, exp = self._run_refused(
+                    "run", self._mapped_klt(UNKNOWN_CODE, live_42="launched", held_43="submitted",
+                                            pending_44="launching"),
+                    Path(tmp), *options, "--max-units-per-job", "15")
+                self.assertEqual(rc, 1, printed)
+                self.assertIn(f"({UNKNOWN_CODE})", printed)
+                self.assertIn("unconfirmed: shard 2 (job pending-44); launched: shard 0 "
+                              "(job live-42); not started: shard 1 (job held-43)", printed)
+                self.assertIn("Check each unconfirmed or launched job", printed)
+                for advice in ("Transient", "resubmit", "To complete this submission"):
+                    self.assertNotIn(advice, printed)
+                if not options:
+                    marker, = exp.glob("corners/*/INCOMPLETE")
+                    self.assertIn("live-42", marker.read_text())
+
+    def test_a_shard_map_that_does_not_account_for_every_shard_is_not_transient(self):
+        """One bad row must not hide the jobs the others name, and a map that is
+        there but unreadable is not the absent map of an unsplit refusal."""
+        bad = {"index": 1, "state": "submitted"}
+        for name, shard_map, known in (
+                ("launching", {"shards": [
+                    {"index": 0, "state": "launching", "job_id": "pending-42"}, bad]},
+                 "unconfirmed: shard 0 (job pending-42)"),
+                ("launched", {"shards": [
+                    {"index": 0, "state": "launched", "job_id": "live-42"}, bad]},
+                 "launched: shard 0 (job live-42)"),
+                ("bad row first", {"shards": [
+                    None, {"index": 1, "state": "launched", "job_id": "live-42"}]},
+                 "launched: shard 1 (job live-42)"),
+                ("unknown state", {"shards": [
+                    {"index": 0, "state": "queued", "job_id": "odd-42"}]},
+                 "shard 0 (job odd-42, state 'queued')"),
+                ("no shards", {"shards": []}, "cannot be read"),
+                ("not a map", [], "cannot be read"),
+                ("truncated", '{"shards": [{"index": 0, "state": "launched", "job', "cannot be read")):
+            text = shard_map if isinstance(shard_map, str) else json.dumps(shard_map)
+            for code in (*REFUSAL_CODES, UNKNOWN_CODE):
+                for options in (("--submit-only",), ()):
+                    with self.subTest(map=name, code=code, options=options), \
+                            tempfile.TemporaryDirectory() as tmp:
+                        rc, printed, exp = self._run_refused(
+                            "run", self._klt_leaving(code, text), Path(tmp), *options,
+                            "--max-units-per-job", "23")
+                        self.assertEqual(rc, 1, printed)
+                        self.assertIn(f"({UNKNOWN_CODE})", printed)
+                        self.assertIn(known, printed)
+                        path, = exp.rglob("batch-shards.json")
+                        self.assertIn(f"not established by the shard map {path}", printed)
+                        for advice in ("Transient", "resubmit", "--capacity-wait",
+                                       "To complete this submission"):
+                            self.assertNotIn(advice, printed)
+                        self.assertFalse(list(exp.glob("records/*.md")))
+
+    def test_a_blocking_report_with_a_refused_shard_needs_a_readable_map(self):
+        split = self._split_klt("batch_no_capacity", None)
+
+        def truncate(argv, **kwargs):
+            done = split(argv, **kwargs)
+            (Path(argv[argv.index("-o") + 1]) / "batch-shards.json").write_text('{"shards": [')
+            return done
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, printed, _ = self._run_refused("run", truncate, Path(tmp))
+            self.assertEqual(rc, 1, printed)
+            self.assertIn("refused: shard 0 (job job-0); ran: shard 1 (job job-1)", printed)
+            self.assertIn("not established by the shard map", printed)
+            self.assertNotIn("Transient", printed)
+
+    def test_another_failure_of_a_split_submission_names_its_live_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, printed, _ = self._run_refused(
+                "run", self._mapped_klt("batch_launch_credentials", live_42="launched",
+                                        held_43="submitted"),
+                Path(tmp), "--submit-only", "--max-units-per-job", "23")
+            self.assertEqual(rc, 1, printed)
+            self.assertIn("(batch_launch_credentials)", printed)
+            self.assertIn("jobs of this grid: shard 0 (job live-42), recorded in", printed)
+
+    def test_a_split_selftest_is_completed_only_as_a_whole(self):
+        """--attach-from starts no job, so finishing one grid is no use while the
+        other is not launched: both outcomes are named, and the workspace is
+        offered for collection only after klt's own submission of each."""
+        for code in REFUSAL_CODES:
+            partial = self._mapped_klt(code, live_42="launched", held_43="submitted")
+            refused = self._mapped_klt(code, held_44="submitted", held_45="submitted")
+            other = self._mapped_klt(code, live_46="launched", held_47="submitted")
+            unmapped = _refusing_klt(code, "transcript")
+
+            def submitted(argv, **kwargs):
+                return subprocess.CompletedProcess(argv, 0, json.dumps(
+                    {"status": "submitted", "job_id": "live-48"}), "")
+
+            for name, first, second, named, completed in (
+                    ("partial and refused", partial, refused, ("live-42", "held-43"), 2),
+                    ("partial twice", partial, other, ("live-42", "live-46", "held-47"), 2),
+                    ("partial and submitted", partial, submitted, ("live-42", "live-48"), 1),
+                    ("refused and submitted", refused, submitted, ("live-48",), 1),
+                    ("partial and no map", partial, unmapped, ("live-42", "held-43"), 0)):
+                for order in (("normal", "sabotaged"), ("sabotaged", "normal")):
+                    with self.subTest(code=code, name=name, order=order), \
+                            tempfile.TemporaryDirectory() as tmp:
+                        rc, printed, exp = self._run_refused(
+                            "selftest", self._by_grid(**dict(zip(order, (first, second)))),
+                            Path(tmp), "--submit-only", "--max-units-per-job", "23")
+                        self.assertEqual(rc, 1, printed)
+                        self.assertIn(f"({fleet.PARTIAL_LAUNCH_CODE})", printed)
+                        for job in named:
+                            self.assertIn(job, printed)
+                        for advice in ("Transient", "resubmit", "--capacity-wait"):
+                            self.assertNotIn(advice, printed)
+                        if second in (refused, unmapped):
+                            self.assertIn(f"the {order[1]} grid of this command was refused for "
+                                          f"fleet capacity ({code})", printed)
+                        # One klt command per grid not launched, or no such advice.
+                        commands = [argv for argv in self.klt_calls
+                                    if f"`{shlex.join(argv)}`" in printed]
+                        self.assertEqual(len(commands), completed)
+                        self.assertEqual(printed.count("To complete this submission"),
+                                         int(completed > 0))
+                        _, _, advice = printed.partition("To complete this submission")
+                        self.assertEqual("collect this workspace" in printed, completed > 0)
+                        self.assertEqual("collect this workspace" in advice, completed > 0)
+                        self.assertEqual("Once both have succeeded" in advice, completed == 2)
+                        self.assertEqual(len(self.klt_calls), 2)
+                        self.assertFalse(list(exp.rglob("selftest-result.md")))
+
+    def test_an_unconfirmed_grid_does_not_hide_a_refused_one(self):
+        for code in REFUSAL_CODES:
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp:
+                rc, printed, exp = self._run_refused("selftest", self._by_grid(
+                    normal=_refusing_klt(code, "transcript"),
+                    sabotaged=_refusing_klt(UNKNOWN_CODE, "transcript", UNKNOWN_MESSAGE)),
+                    Path(tmp), "--submit-only")
+                self._assert_unconfirmed(rc, printed, exp)
+                self.assertIn("the normal grid of this command was refused for fleet capacity "
+                              f"({code}). This workspace cannot be collected", printed)
 
     def test_a_blocking_refusal_beside_a_launched_shard_marks_its_bundle(self):
         """Without --submit-only the map records a blocking run: the live job is
@@ -1097,7 +1252,8 @@ class FleetDeck(unittest.TestCase):
                 "batch_no_capacity", None, "batch_launch_credentials"), Path(tmp))
             self.assertEqual(rc, 4)
             self.assertIn("refused: shard 0 (job job-0); ran: shard 1 (job job-1); "
-                          "failed: shard 2 (job job-2)", printed)
+                          "failed: shard 2 (job job-2). A full retry pays for every job that "
+                          "ran again", printed)
             self.assertFalse(list(exp.glob("records/*.md")))
 
     def test_a_job_the_shard_map_leaves_launching_is_unconfirmed(self):

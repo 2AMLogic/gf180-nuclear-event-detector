@@ -282,9 +282,11 @@ def _toolchain_preflight(
 #: Exit code of ``run`` / ``selftest`` when the batch fleet refused the
 #: launch for capacity (klt's ``batch_no_capacity`` or
 #: ``batch_concurrency_cap``, see ``fleet.CAPACITY_REFUSAL_CODES``):
-#: transient, nothing was computed, and the local grid is never fallen
-#: back to. Only a command that launched nothing exits with it: a refusal
-#: beside a confirmed launch is ``fleet.PARTIAL_LAUNCH_CODE`` and exits 1.
+#: transient, and the local grid is never fallen back to. Under
+#: ``--submit-only`` it means the command launched nothing: a refusal beside a
+#: confirmed launch is ``fleet.PARTIAL_LAUNCH_CODE`` and exits 1. A blocking
+#: command also exits with it when a job was refused after others ran (another
+#: shard, or a selftest's other grid), so a full retry can pay for those again.
 EXIT_FLEET_CAPACITY = 4
 
 
@@ -312,6 +314,7 @@ def _execute(args, tb, pdk, points, workdir, log_dir=None, deck_prefix=""):
             submit_only=getattr(args, "submit_only", False), attach_from=getattr(args, "attach_from", None),
         )
     except FleetError as exc:
+        exc.grid = deck_prefix.rstrip("-")
         return None, exc
     if isinstance(run, FleetSubmission):
         label = deck_prefix.rstrip("-") or "grid"
@@ -331,24 +334,42 @@ def _fleet_failure(*failures: FleetError, launched: str = "") -> int:
     The grids of one command fail independently, and the exit code speaks for
     all of them: a capacity refusal is the transient exit only if nothing else
     went wrong. An unconfirmed launch comes first, since its job may still
-    start; a refusal beside another failure is left out of the message, where
-    its advice to resubmit would be wrong.
+    start; a refusal beside another failure is named without the advice to
+    resubmit, which would be wrong there.
 
     ``launched`` names the grids of the same command whose launch was
     confirmed (``fleet.launched_jobs``; a selftest's other grid under
     ``--submit-only``). Beside one, a refusal is a partial launch, and any
     other failure says which jobs are live as well.
+
+    How to complete and collect the workspace is said last and only if every
+    grid not launched can be completed: --attach-from starts no job, so
+    completing one grid is no use while another has no way to start.
     """
-    if launched:
-        failures = tuple(
-            partial_launch(exc, launched, ": another grid of this command, which started no job")
-            if exc.code in CAPACITY_REFUSAL_CODES
-            else FleetError(exc.code, f"{exc} Also launched by this command: {launched}.",
-                            exc.envelope)
-            for exc in failures)
+    refused = [exc for exc in failures if exc.code in CAPACITY_REFUSAL_CODES]
     lasting = [exc for exc in failures if exc.code not in CAPACITY_REFUSAL_CODES]
     lasting.sort(key=lambda exc: exc.code != LAUNCH_UNKNOWN_CODE)
-    return [_report_fleet_failure(exc) for exc in lasting or failures[:1]][0]
+    if not lasting and not launched:
+        return _report_fleet_failure(failures[0])
+    if launched and not lasting:
+        lasting = [partial_launch(exc, launched,
+                                  ": another grid of this command, which started no job")
+                   for exc in refused]
+        refused, launched = [], ""
+    rc = [_report_fleet_failure(exc) for exc in lasting][0]
+    for exc in refused:
+        print(f"error: the {exc.grid or 'other'} grid of this command was refused for fleet "
+              f"capacity ({exc.code}). This workspace cannot be collected with --attach-from "
+              f"while a job of either grid is not launched. {exc}", file=sys.stderr)
+    if launched:
+        print(f"Also launched by this command: {launched}.", file=sys.stderr)
+    if all(exc.resume for exc in failures):
+        print("To complete this submission instead, start only the shards not started: repeat "
+              "klt's own submission on the same request and output directory, which launches no "
+              f"job twice: {' and '.join(f'`{exc.resume}`' for exc in failures)}. Once "
+              f"{'both have' if len(failures) > 1 else 'it has'} succeeded, collect this "
+              "workspace with --attach-from.", file=sys.stderr)
+    return rc
 
 
 def _report_fleet_failure(exc: FleetError) -> int:

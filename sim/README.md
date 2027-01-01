@@ -216,10 +216,15 @@ reported not comparable under it. `--capacity-wait` (default 600 s) bounds a
 launch refused for capacity; a refusal -- `klt`'s `batch_no_capacity` or
 `batch_concurrency_cap`, read from its saved error envelope or its stderr --
 is transient (exit 4, the code named) and never falls back to a local grid.
-Exit 4 means the command launched nothing, so repeating it in full is safe.
+With `--submit-only`, exit 4 means the command launched nothing, so repeating
+it in full is safe. A blocking command can also exit 4 after other jobs ran: a
+shard collected beside a refused one, or a selftest grid that finished beside a
+refused one. Nothing is recorded, and a full retry of that command runs and pays
+for those jobs again.
 A launch `klt` could not confirm (`batch_launch_unknown`) exits 1 even beside
 a refused shard or grid: its job may still start, so collect or cancel the
-job the message names before submitting the grid again.
+job the message names before submitting the grid again. A refusal whose shard
+map is there but does not account for every shard is reported the same way.
 A refusal beside a confirmed launch of the same command (`partial_launch`)
 also exits 1 and is not to be repeated as is: see
 [When a submission is refused](#when-a-submission-is-refused).
@@ -321,7 +326,7 @@ a repeated command launches every one of its jobs again.
 | --- | --- | --- | --- |
 | 4 | `batch_no_capacity` or `batch_concurrency_cap`, `Transient` | Nothing. | Safe. |
 | 1 | `partial_launch`, with the refusal code | At least one job is confirmed and may be running. | Not until every launched job is cancelled. |
-| 1 | `batch_launch_unknown` | A job may still start. | Not until that job is collected or cancelled. |
+| 1 | `batch_launch_unknown` | A job may still start, or the shard map does not say what was launched. Any job known to be launched is named as well. | Not until each named job is collected or cancelled, and a map the message calls unclear has been checked against the fleet's jobs. |
 
 A partial launch is a split grid with a shard `klt` confirmed beside one it
 refused, or a selftest with one grid submitted and the other refused. The
@@ -340,9 +345,12 @@ klt sim fleet-request.json --cancel <job id>
 
 A split grid keeps its launched shards: start the ones not started with
 KLT's own submission below, which reads the same shard map and launches no job
-twice, then collect the workspace with `--attach-from`. For a selftest with a
-whole grid refused, cancel the submitted grid's jobs and submit the selftest
-again.
+twice, then collect the workspace with `--attach-from`. Collection starts no
+job, so a selftest workspace can be collected only once **both** grids are
+fully launched. The message therefore names each grid's outcome and gives KLT's
+submission for every grid that needs one, or for none: a refused grid that was
+not split has no shard map to continue from. In that case cancel the launched
+jobs and submit the selftest again.
 
 For an interrupted **split detached submission**, or one refused after some
 shards were launched, repeat KLT's submission

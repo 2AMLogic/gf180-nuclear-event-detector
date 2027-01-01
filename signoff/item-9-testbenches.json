@@ -562,7 +562,7 @@
         "role": "source",
         "path": "sim/harness/cli.py",
         "passed": true,
-        "content_hash": "sha256:4d58f01de581d1df86a814d557ad66575cd6c4e7d6d82b11389bc714bda2e903",
+        "content_hash": "sha256:1ac32e630a2c242655bb3a8c26844fab84c40fe2b89945804748cc889faa0d25",
         "testbenches": [
           "sim/tb_flag/testbench/tb_flag.spice",
           "sim/tb_flag_reset/testbench/tb_flag_reset.spice",
@@ -610,7 +610,7 @@
         "role": "source",
         "path": "sim/harness/fleet.py",
         "passed": true,
-        "content_hash": "sha256:1eff92e9c959f55b203662f84037d4c7cacdf662a126355d4c586184e7bbfb9a",
+        "content_hash": "sha256:b1836f902291fb17a7ca079a1866a13e92e4947d44a07c02c924ec5fa71abc46",
         "testbenches": [
           "sim/tb_bit/testbench/tb_bit.spice",
           "sim/tb_flag/testbench/tb_flag.spice",

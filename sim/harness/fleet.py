@@ -51,12 +51,14 @@ A capacity refusal (``error.code`` ``batch_no_capacity`` or
 as well as stderr) is :class:`FleetError` with that code and starts no
 instance: it is transient, and the caller reports it rather than falling
 back to a local grid. A grid split across jobs carries a refused shard's
-code in each of its units' diagnostics, caught the same way.
+code in each of its units' diagnostics, caught the same way; its other jobs
+may have run, and a full retry of that blocking command runs them again.
 
 A launch klt could not confirm (``batch_launch_unknown``) is the opposite
 case: the job may still start, so submitting the grid again can pay for it
 twice. It outranks a refusal of another job of the same grid, and names the
-jobs to check.
+jobs to check. A shard map that exists but does not say what became of every
+shard is the same case: what was launched is not known.
 
 A refusal that leaves another job of the same submission confirmed
 (``launched`` in klt's shard map) is not transient either: that job is paid
@@ -107,11 +109,12 @@ REPORT_EXIT_CODES = (0, 3, 4)
 
 #: ``error.code`` of a launch the fleet refused for capacity -- the codes klt
 #: retries itself (its ``RETRYABLE_LAUNCH_CODES``): a Spot shortage and the
-#: shared fleet's instance cap. Transient: nothing was computed.
+#: shared fleet's instance cap. Transient: that launch computed nothing.
 CAPACITY_REFUSAL_CODES = frozenset({"batch_no_capacity", "batch_concurrency_cap"})
 
 #: ``error.code`` of a launch whose outcome klt does not know (its
-#: ``LAUNCH_UNKNOWN``): the job may still start. Never transient.
+#: ``LAUNCH_UNKNOWN``): the job may still start. Never transient. Also the
+#: harness's code for a failed submission whose shard map cannot be read.
 LAUNCH_UNKNOWN_CODE = "batch_launch_unknown"
 
 #: The harness's own code for a capacity refusal beside a confirmed launch of
@@ -131,6 +134,8 @@ COLLECT_DIRNAME = "out"
 _FAILED_JOB_STATES = ("failed", "timeout", "cancelled")
 # `klt sim` exits that mean "complete report, a unit or limit did not pass".
 _VERDICT_EXIT_CODES = ("3", "4")
+# Every state klt writes a shard map row in.
+_SHARD_STATES = ("pending", "submitted", "launching", "launched", "collected")
 
 _ENGINE_RE = re.compile(r"ngspice-(\d+)\s*:\s*(.+)")
 
@@ -139,9 +144,9 @@ class FleetError(RuntimeError):
     """The grid did not run on the fleet, or what ran is not usable evidence.
 
     ``code`` is a capacity refusal (``batch_no_capacity`` or
-    ``batch_concurrency_cap``; transient: the launch was refused and nothing
-    was computed), ``batch_launch_unknown`` (a launch is unconfirmed and its
-    job may still start), ``partial_launch`` (a launch was refused for
+    ``batch_concurrency_cap``; transient: the launch was refused and
+    computed nothing), ``batch_launch_unknown`` (a launch is unconfirmed and
+    its job may still start), ``partial_launch`` (a launch was refused for
     capacity after another of the same command was confirmed),
     ``no_report`` (klt exited without a report), ``deck`` (a
     composed deck could not be made portable, or the worker ran another
@@ -149,13 +154,18 @@ class FleetError(RuntimeError):
     submitted grid) or ``provenance`` (the worker's PDK or collected
     evidence could not be verified); any other code is klt's own
     ``error.code``. ``envelope`` is klt's parsed exit-1 error document when
-    there is one.
+    there is one. ``resume`` is the klt command that starts only the shards a
+    refused split ``--submit-only`` did not, when its map accounts for all.
+    ``grid`` is the caller's name for the grid, if its command has several.
     """
 
-    def __init__(self, code: str, message: str, envelope: dict | None = None):
+    def __init__(self, code: str, message: str, envelope: dict | None = None,
+                 resume: str = ""):
         super().__init__(message)
         self.code = code
         self.envelope = envelope
+        self.resume = resume
+        self.grid = ""
 
 
 @dataclass
@@ -245,23 +255,54 @@ def _worker_pdk(report: dict) -> dict:
     return (_remote(report).get("worker_environment") or {}).get("pdk") or {}
 
 
-def _map_jobs(shard_map: Path) -> dict[str, dict[str, str]]:
-    """klt's shard map by row state: job ID -> ``shard N (job ID)``.
+@dataclass
+class _ShardMap:
+    """What klt's shard map says became of each job of a split grid.
 
-    klt returns a refused shard to ``submitted`` and marks a confirmed one
-    ``launched``, so after it exits ``launching`` means the paid launch has no
-    known outcome -- also when the launch failed under another code. A row
-    with no state is an older map's launched shard, as klt itself reads it.
+    ``jobs`` is by row state: job ID -> ``shard N (job ID)``. klt returns a
+    refused shard to ``submitted`` and marks a confirmed one ``launched``, so
+    after it exits ``launching`` means the paid launch has no known outcome --
+    also when the launch failed under another code. ``problem`` says why the
+    map does not account for every shard; the rows it does account for stay in
+    ``jobs``. Both are empty when there is no map: klt publishes it before a
+    split grid's first launch, so the grid was not split or nothing launched.
     """
-    jobs: dict[str, dict[str, str]] = {}
+
+    jobs: dict[str, dict[str, str]] = field(default_factory=dict)
+    problem: str = ""
+
+    def labels(self, *states: str) -> list[str]:
+        return [label for state in states for label in self.jobs.get(state, {}).values()]
+
+
+def _read_shard_map(path: Path) -> _ShardMap:
+    found = _ShardMap()
     try:
-        for row in json.loads(shard_map.read_bytes())["shards"]:
-            job = str(row["job_id"])
-            jobs.setdefault(row.get("state") or "launched", {})[job] = (
-                f"shard {row.get('index')} (job {job})")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {}  # no split submission, or no map to read
-    return jobs
+        rows = json.loads(path.read_bytes())["shards"]
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("no list of shards")
+    except FileNotFoundError:
+        return found
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        found.problem = f"it cannot be read ({type(exc).__name__}: {exc})"
+        return found
+    unclear = []
+    for position, row in enumerate(rows):
+        row = row if isinstance(row, dict) else {}
+        # klt itself reads a row with no state as an older map's launched shard.
+        index, job, state = row.get("index", position), row.get("job_id"), row.get("state") or "launched"
+        try:
+            _job_id(row)
+        except FleetError:
+            unclear.append(f"shard {index} (no valid job ID, state {row.get('state')!r})")
+            continue
+        if state not in _SHARD_STATES:
+            unclear.append(f"shard {index} (job {job}, state {state!r})")
+            continue
+        found.jobs.setdefault(state, {})[job] = f"shard {index} (job {job})"
+    if unclear:
+        found.problem = f"it does not say what became of {', '.join(unclear)}"
+    return found
 
 
 def launched_jobs(labels: list[str], request_path: Path, record: Path) -> str:
@@ -286,31 +327,36 @@ def partial_launch(refusal: FleetError, launched: str, rest: str = "") -> FleetE
         "launched job is paid for and may be running, so this command submitted again "
         "would run its units a second time: a full submission is safe only once every "
         f"launched job is cancelled. klt: {refusal}",
-        refusal.envelope,
+        refusal.envelope, refusal.resume,
     )
 
 
 def _unconfirmed_launch(what: str, request_path: Path, envelope: dict | None = None) -> FleetError:
+    """``what`` names the jobs by outcome, and the shard map if it is unclear."""
     command = f"klt sim {shlex.quote(str(request_path))}"
     return FleetError(
         LAUNCH_UNKNOWN_CODE,
-        f"{what} Check each unconfirmed job with `{command} --job-status <job>`; collect it "
-        f"with --attach-from, or cancel it with `{command} --cancel <job>`.",
+        f"{what} Check each unconfirmed or launched job with `{command} --job-status <job>`. "
+        "Collect them with --attach-from once every job of this command is launched, or "
+        f"cancel each with `{command} --cancel <job>`: until then a full retry can pay for "
+        "its units twice.",
         envelope,
     )
 
 
-def _check_launches(report: dict, request_path: Path, launching: list[str]) -> None:
+def _check_launches(report: dict, request_path: Path, shard_map: Path) -> None:
     """Refuse a report with a job that was never confirmed to launch.
 
     klt copies a failed launch's code and message into the diagnostics of each
-    of that job's units; ``launching`` is the jobs :func:`_map_jobs` finds in
-    that state. An unconfirmed launch comes first: its job may still start,
-    so the grid must not read as a transient refusal whatever became of the
-    other jobs.
+    of that job's units, and leaves a launch with no known outcome
+    ``launching`` in ``shard_map``. An unconfirmed launch comes first: its job
+    may still start, so the grid must not read as a transient refusal whatever
+    became of the other jobs. A map that does not account for every shard
+    could hide one, so beside a refusal it counts as one.
     Otherwise a job refused for capacity makes the grid a capacity refusal,
-    even when other jobs ran. Either way the message names each job by its own
-    outcome, and only a collected job ``ran``.
+    even when other jobs ran; the message then says that a full retry runs
+    those again. Either way it names each job by its own outcome, and only a
+    collected job ``ran``.
     """
     rows = report.get("units")
     found = [
@@ -322,6 +368,8 @@ def _check_launches(report: dict, request_path: Path, launching: list[str]) -> N
     refused = [row for row in found if row[1] in CAPACITY_REFUSAL_CODES]
     if not unconfirmed and not refused:
         return
+    mapped = _read_shard_map(shard_map)
+    launching = mapped.jobs.get("launching", {})
     jobs: dict[str, list[str]] = {"unconfirmed": [], "refused": [], "ran": [], "failed": []}
     for shard in _remote(report).get("shards") or []:
         mine = [row for row in found if row[0] in (shard.get("unit_ids") or [])]
@@ -337,14 +385,61 @@ def _check_launches(report: dict, request_path: Path, launching: list[str]) -> N
         f"{outcome}: {', '.join(labels) or 'none'}"
         for outcome, labels in jobs.items() if labels or outcome == "ran"
     )
-    if jobs["unconfirmed"] or unconfirmed:
+    if jobs["unconfirmed"] or unconfirmed or mapped.problem:
         reasons = dict.fromkeys(message for _, _, message in unconfirmed if message)
-        raise _unconfirmed_launch(" ".join((f"{outcomes}.", *reasons)), request_path)
+        raise _unconfirmed_launch(
+            " ".join((f"{outcomes}.", *_map_problem(mapped, shard_map), *reasons)), request_path)
     codes = list(dict.fromkeys(code for _, code, _ in refused))
     raise FleetError(
         codes[0],
-        f"{len(refused)} unit(s) refused for fleet capacity ({', '.join(codes)}); {outcomes}",
+        f"{len(refused)} unit(s) refused for fleet capacity ({', '.join(codes)}); {outcomes}"
+        + (". A full retry pays for every job that ran again" if jobs["ran"] else ""),
     )
+
+
+def _map_problem(mapped: _ShardMap, shard_map: Path) -> list[str]:
+    if not mapped.problem:
+        return []
+    return [f"What was launched is not established by the shard map {shard_map}: "
+            f"{mapped.problem}. Check it, and the fleet's jobs, before submitting again."]
+
+
+def _failed_submission(exc: FleetError, request_path: Path, shard_map: Path,
+                       resume: str) -> FleetError:
+    """What a ``klt sim`` that exited without a report left behind.
+
+    A split submission has one code for all of its shards, and klt's message
+    names only the unfinished ones; the map says what became of each. An
+    unconfirmed launch, or a map that could hide one, comes before a refusal.
+    Any failure names the jobs that are live. ``resume`` is klt's own
+    submission on this map, if the command was detached: it starts only the
+    shards that were not.
+    """
+    mapped = _read_shard_map(shard_map)
+    launched, launching = mapped.labels("launched", "collected"), mapped.labels("launching")
+    held = mapped.labels("submitted", "pending")
+    unknown = exc.code == LAUNCH_UNKNOWN_CODE
+    if not unknown and exc.code not in CAPACITY_REFUSAL_CODES:
+        if not launched and not launching:
+            return exc
+        live = launched_jobs(launched + launching, request_path, shard_map)
+        return FleetError(exc.code, f"{exc} Launched or unconfirmed jobs of this grid: {live}.",
+                          exc.envelope)
+    if launching or mapped.problem or (unknown and launched):
+        outcomes = "; ".join(
+            f"{outcome}: {', '.join(labels)}" for outcome, labels in
+            (("unconfirmed", launching), ("launched", launched), ("not started", held)) if labels)
+        return _unconfirmed_launch(" ".join((
+            *([f"{outcomes} (shard map {shard_map})."] if outcomes else []),
+            *_map_problem(mapped, shard_map), f"({exc})")), request_path, exc.envelope)
+    if unknown:
+        return exc
+    if held:
+        exc.resume = resume
+    if not launched:
+        return exc
+    return partial_launch(exc, launched_jobs(launched, request_path, shard_map),
+                          f"; not started: {', '.join(held)}" if held else "")
 
 
 def _unit_failure_accounts_for(state: str, job: dict, rows: list[dict]) -> bool:
@@ -848,26 +943,12 @@ def run_grid_fleet(
     try:
         report = _invoke_klt(argv, transcript_path, None if submit_only else report_path)
     except FleetError as exc:
-        # A split submission that failed has one code for all of its shards:
-        # the map says what became of each. An unconfirmed launch comes first.
-        jobs = _map_jobs(shard_map) if exc.code in CAPACITY_REFUSAL_CODES else {}
-        launched = list(jobs.get("launched", {}).values())
-        if jobs.get("launching"):
-            raise _unconfirmed_launch(
-                f"unconfirmed: job {', '.join(jobs['launching'])}. "
-                + (f"launched: {', '.join(launched)}. " if launched else "") + str(exc),
-                request_path, exc.envelope) from exc
-        if not launched:
+        # klt's own submission reuses this map; the harness's starts a new one.
+        failure = _failed_submission(
+            exc, request_path, shard_map, shlex.join(argv) if submit_only else "")
+        if failure is exc:
             raise
-        held = [label for state in ("submitted", "pending") for label in jobs.get(state, {}).values()]
-        rest = f"; not started: {', '.join(held)}" if held else ""
-        if held and submit_only:
-            # klt's own submission reuses this map; the harness's starts a new one.
-            rest += (". To start only those, repeat klt's own submission on this request and "
-                     f"output directory, which launches no job twice (`{shlex.join(argv)}`), "
-                     "then collect this workspace with --attach-from")
-        raise partial_launch(
-            exc, launched_jobs(launched, request_path, shard_map), rest) from exc
+        raise failure from exc
     if submit_only:
         receipt = fleet_dir / f"{deck_prefix}submission.json"
         receipt.write_text(json.dumps(report, indent=2) + "\n")
@@ -875,7 +956,7 @@ def run_grid_fleet(
     if report.get("mode") != "decks":
         raise FleetError("no_report", f"not a deck-list report: {report.get('mode')!r}")
 
-    _check_launches(report, request_path, list(_map_jobs(shard_map).get("launching", ())))
+    _check_launches(report, request_path, shard_map)
     if attach_from is not None and _remote(report).get("unfinished_shards"):
         raise FleetError("attach", "the shard map still has unfinished jobs; see the retained fleet report")
     provenance = check_provenance(report, pdk, allow_drift=allow_drift)
