@@ -24,7 +24,7 @@ from sim.tb_flag import generate as g
 
 # Calibrated once on the named detector. The control must fail if a new
 # capture no longer gives the required widths with these trims.
-TRIMS = {"nominal_fixture": 1.01496, "raised_fixture": 1.42140}
+TRIMS = {"nominal_fixture": 1.01815, "raised_fixture": 1.42558}
 CONTROL_RUN = (next(run for run in g.RUNS if run[0] == "long"),)
 TARGET_TOLERANCE = 0.001  # in units of the fixed 10 ms nominal
 

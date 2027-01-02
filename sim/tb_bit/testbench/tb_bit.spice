@@ -1,5 +1,5 @@
 * Generated row 5 normal fixture. Source: design/gf180_nuclear_event_detector.spice
-* Original detector SHA-256 521abb1ad3cab90efad8ff727d805e1bfc6fcd3dd92dcb687c3e7e5efbdcc7f5. XMTSW drain tap shown below.
+* Original detector SHA-256 622840da5358c1df9c3b42a7acf341d80fa643955350724cfb124b4b2c958008. XMTSW drain tap shown below.
 * ---------------------------------------------------------------------------
 * gf180_nuclear_event_detector.spice -- GENERATED FILE, do not edit.
 * Derived from design/gf180_nuclear_event_detector.sch by python3 design/derive_netlist.py;
@@ -154,20 +154,22 @@ XCOI OI1 TIG cap_mim_2f0_m3m4_noshield c_width=70u c_length=70u m=1
 * --- Stretcher: timer comparator, one-shot latch, open-drain FLAG (record 0004) ---
 XMRST CSET QB GND GND nfet_06v0 w=10u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
-XMOTM OTM VREF OTS VDD pfet_06v0 w=20u l=40u nf=1 m=1
+XMOTM OTM VREF OTS VDD pfet_06v0 w=20u l=2u nf=1 m=1
 + ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
-XMOTP OT1 CSET OTS VDD pfet_06v0 w=20u l=40u nf=1 m=1
+XMOTP OT1 CSET OTS VDD pfet_06v0 w=20u l=2u nf=1 m=1
 + ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
-XMOTNM OTM OTM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
+XMOTNM OTM OTM GND GND nfet_06v0 w=20u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
-XMOTNP OT1 OTM GND GND nfet_06v0 w=20u l=10u nf=1 m=1
+XMOTNP OT1 OTM GND GND nfet_06v0 w=20u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
-XMOTT OTS GBP VDD VDD pfet_06v0 w=3u l=4u nf=1 m=1
-+ ad='int((1+1)/2) * 3u/1 * 0.18u' as='int((1+2)/2) * 3u/1 * 0.18u' pd='2*int((1+1)/2) * (3u/1 + 0.18u)' ps='2*int((1+2)/2) * (3u/1 + 0.18u)' nrd='0.18u / 3u' nrs='0.18u / 3u' sa=0 sb=0 sd=0
-XMOT2N RCMP OT1 GND GND nfet_06v0 w=20u l=1u nf=1 m=1
-+ ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
-XMOT2P RCMP GBP VDD VDD pfet_06v0 w=10u l=4u nf=1 m=1
-+ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMOTT OTS GBP VDD VDD pfet_06v0 w=96u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 96u/1 * 0.18u' as='int((1+2)/2) * 96u/1 * 0.18u' pd='2*int((1+1)/2) * (96u/1 + 0.18u)' ps='2*int((1+2)/2) * (96u/1 + 0.18u)' nrd='0.18u / 96u' nrs='0.18u / 96u' sa=0 sb=0 sd=0
+XMOT2N RCMP OT1 GND GND nfet_06v0 w=4u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 4u/1 * 0.18u' as='int((1+2)/2) * 4u/1 * 0.18u' pd='2*int((1+1)/2) * (4u/1 + 0.18u)' ps='2*int((1+2)/2) * (4u/1 + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0
+XMOTFB OT1 RCMP GND GND nfet_06v0 w=0.5u l=15u nf=1 m=1
++ ad='int((1+1)/2) * 0.5u/1 * 0.18u' as='int((1+2)/2) * 0.5u/1 * 0.18u' pd='2*int((1+1)/2) * (0.5u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.5u/1 + 0.18u)' nrd='0.18u / 0.5u' nrs='0.18u / 0.5u' sa=0 sb=0 sd=0
+XMOT2P RCMP GBP VDD VDD pfet_06v0 w=40u l=4u nf=1 m=1
++ ad='int((1+1)/2) * 40u/1 * 0.18u' as='int((1+2)/2) * 40u/1 * 0.18u' pd='2*int((1+1)/2) * (40u/1 + 0.18u)' ps='2*int((1+2)/2) * (40u/1 + 0.18u)' nrd='0.18u / 40u' nrs='0.18u / 40u' sa=0 sb=0 sd=0
 XMTPU RCMP VREF VDD VDD pfet_06v0 w=0.5u l=50u nf=1 m=1
 + ad='int((1+1)/2) * 0.5u/1 * 0.18u' as='int((1+2)/2) * 0.5u/1 * 0.18u' pd='2*int((1+1)/2) * (0.5u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.5u/1 + 0.18u)' nrd='0.18u / 0.5u' nrs='0.18u / 0.5u' sa=0 sb=0 sd=0
 XMNQ1 Q RCMP GND GND nfet_06v0 w=3u l=1u nf=1 m=1
@@ -207,7 +209,7 @@ rpu pu flag 10k
 cfload flag 0 9.924p
 ccpad cset 0 2.966p
 ccfix cset 0 0.5p
-cext cset 0 4.837p
+cext cset 0 6.426p
 rhold vdd xdut.q 1
 rholdb xdut.qb 0 1
 .ic v(xdut.q)=0 v(xdut.qb)={vdd_val}

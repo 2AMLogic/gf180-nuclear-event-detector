@@ -84,7 +84,7 @@ class ProbeInputs(unittest.TestCase):
         source, schematic, _ = probe.capture_inputs()
         nominal = source.captured_netlist().decode().splitlines()
         trial = probe.resized(schematic, probe.TRIALS["second_stage_w_quarter"]).decode().splitlines()
-        for instance, before, after in (("XMOT2N", "20u", "5u"), ("XMOT2P", "10u", "2.5u")):
+        for instance, before, after in (("XMOT2N", "4u", "1u"), ("XMOT2P", "40u", "10u")):
             old = next(i for i, line in enumerate(nominal) if line.startswith(instance + " "))
             new = next(i for i, line in enumerate(trial) if line.startswith(instance + " "))
             self.assertEqual(trial[new], nominal[old].replace("w=" + before, "w=" + after))

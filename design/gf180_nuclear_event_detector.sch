@@ -976,7 +976,7 @@ C {devices/lab_pin.sym} 60 4840 0 0 {name=l68_B lab=GND}
 C {symbols/pfet_06v0.sym} 260 4840 0 0 {name=MOTM
 model=pfet_06v0
 W=20u
-L=40u
+L=2u
 }
 N 280 4870 280 4910 {lab=OTM}
 C {devices/lab_pin.sym} 280 4910 1 1 {name=l69_D lab=OTM}
@@ -990,7 +990,7 @@ C {devices/lab_pin.sym} 320 4840 0 0 {name=l69_B lab=VDD}
 C {symbols/pfet_06v0.sym} 520 4840 0 0 {name=MOTP
 model=pfet_06v0
 W=20u
-L=40u
+L=2u
 }
 N 540 4870 540 4910 {lab=OT1}
 C {devices/lab_pin.sym} 540 4910 1 1 {name=l70_D lab=OT1}
@@ -1004,7 +1004,7 @@ C {devices/lab_pin.sym} 580 4840 0 0 {name=l70_B lab=VDD}
 C {symbols/nfet_06v0.sym} 780 4840 0 0 {name=MOTNM
 model=nfet_06v0
 W=20u
-L=10u
+L=1u
 }
 N 800 4810 800 4770 {lab=OTM}
 C {devices/lab_pin.sym} 800 4770 1 0 {name=l71_D lab=OTM}
@@ -1018,7 +1018,7 @@ C {devices/lab_pin.sym} 840 4840 0 0 {name=l71_B lab=GND}
 C {symbols/nfet_06v0.sym} 1040 4840 0 0 {name=MOTNP
 model=nfet_06v0
 W=20u
-L=10u
+L=1u
 }
 N 1060 4810 1060 4770 {lab=OT1}
 C {devices/lab_pin.sym} 1060 4770 1 0 {name=l72_D lab=OT1}
@@ -1031,7 +1031,7 @@ C {devices/lab_pin.sym} 1100 4840 0 0 {name=l72_B lab=GND}
 
 C {symbols/pfet_06v0.sym} 1300 4840 0 0 {name=MOTT
 model=pfet_06v0
-W=3u
+W=96u
 L=4u
 }
 N 1320 4870 1320 4910 {lab=OTS}
@@ -1045,7 +1045,7 @@ C {devices/lab_pin.sym} 1360 4840 0 0 {name=l73_B lab=VDD}
 
 C {symbols/nfet_06v0.sym} 1560 4840 0 0 {name=MOT2N
 model=nfet_06v0
-W=20u
+W=4u
 L=1u
 }
 N 1580 4810 1580 4770 {lab=RCMP}
@@ -1057,9 +1057,23 @@ C {devices/lab_pin.sym} 1580 4910 1 1 {name=l74_S lab=GND}
 N 1580 4840 1620 4840 {lab=GND}
 C {devices/lab_pin.sym} 1620 4840 0 0 {name=l74_B lab=GND}
 
+C {symbols/nfet_06v0.sym} 2080 4840 0 0 {name=MOTFB
+model=nfet_06v0
+W=0.5u
+L=15u
+}
+N 2100 4810 2100 4770 {lab=OT1}
+C {devices/lab_pin.sym} 2100 4770 1 0 {name=l86_D lab=OT1}
+N 2060 4840 2020 4840 {lab=RCMP}
+C {devices/lab_pin.sym} 2020 4840 0 1 {name=l86_G lab=RCMP}
+N 2100 4870 2100 4910 {lab=GND}
+C {devices/lab_pin.sym} 2100 4910 1 1 {name=l86_S lab=GND}
+N 2100 4840 2140 4840 {lab=GND}
+C {devices/lab_pin.sym} 2140 4840 0 0 {name=l86_B lab=GND}
+
 C {symbols/pfet_06v0.sym} 1820 4840 0 0 {name=MOT2P
 model=pfet_06v0
-W=10u
+W=40u
 L=4u
 }
 N 1840 4870 1840 4910 {lab=RCMP}
