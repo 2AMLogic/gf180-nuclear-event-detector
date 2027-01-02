@@ -216,9 +216,20 @@ reported not comparable under it. `--capacity-wait` (default 600 s) bounds a
 launch refused for capacity; a refusal -- `klt`'s `batch_no_capacity` or
 `batch_concurrency_cap`, read from its saved error envelope or its stderr --
 is transient (exit 4, the code named) and never falls back to a local grid.
+With `--submit-only`, exit 4 means the command launched nothing, so repeating
+it in full is safe. A blocking command can also exit 4 after other jobs ran: a
+shard collected beside a refused one, or a selftest grid that finished beside a
+refused one. Nothing is recorded, and a full retry of that command runs and pays
+for those jobs again.
 A launch `klt` could not confirm (`batch_launch_unknown`) exits 1 even beside
 a refused shard or grid: its job may still start, so collect or cancel the
-job the message names before submitting the grid again.
+job the message names before submitting the grid again. A split refusal also
+exits 1 if its shard map is missing or fails to account for every shard.
+In a blocking report, a shard held back before launch by a runner version
+mismatch (`failed` with `runner_version_refusal`) counts as a known failure.
+A refusal beside a confirmed launch of the same command (`partial_launch`)
+also exits 1 and is not to be repeated as is: see
+[When a submission is refused](#when-a-submission-is-refused).
 The request as submitted, `klt`'s report and
 transcript, and each unit's completion record are kept beside the points'
 logs (`fleet-request.json`, `fleet/`). The report must contain exactly one
@@ -307,9 +318,51 @@ A previous blocking run can be collected from its `corners/<record-id>/` bundle
 An unfinished shard prevents a record. The KLT transcript in `fleet/` and the
 original shard map identify launches that still need attention.
 
-For an interrupted **split detached submission**, repeat KLT's submission
-against the original request and output directory to launch the remaining
-eligible shards. Run this example from the submission workspace.
+#### When a submission is refused
+
+The exit code of a refused `--submit-only` says whether the whole command may
+be submitted again. `run` and `selftest` start a new workspace every time, so
+a repeated command launches every one of its jobs again.
+
+| Exit | Code in the message | What was launched | A full retry |
+| --- | --- | --- | --- |
+| 4 | `batch_no_capacity` or `batch_concurrency_cap`, `Transient` | Nothing. | Safe. |
+| 1 | `partial_launch`, with the refusal code | At least one job is confirmed and may be running. | Not until every launched job is cancelled. |
+| 1 | `batch_launch_unknown` | A job may still start, or the shard map does not say what was launched. Any job known to be launched is named as well. | Not until each named job is collected or cancelled, and a map the message calls unclear has been checked against the fleet's jobs. |
+
+A partial launch is a split grid with a shard `klt` confirmed beside one it
+refused, or a selftest with one grid submitted and the other refused. The
+message names each confirmed job by shard or by grid, and the file that
+records it in the printed workspace: `fleet/out/batch-shards.json` (its
+`launched` rows; a refused shard is back to `submitted` and is listed as not
+started), or `fleet/normal-submission.json` or
+`fleet/sabotaged-submission.json`. Nothing is resubmitted, simulated locally
+or recorded. Check a job from that workspace with the request it belongs to,
+and cancel it the same way:
+
+```bash
+klt sim fleet-request.json --job-status <job id>   # normal-/sabotaged-fleet-request.json for a selftest grid
+klt sim fleet-request.json --cancel <job id>
+```
+
+**Check the map before continuing a split submission.** Each planned shard
+needs a distinct index and job ID, and the slices must cover the requested
+decks in order. If the map is missing or incomplete, check the fleet's jobs
+against the original request. Starting KLT without the map can run paid work
+twice. The transcript in `fleet/*klt-stderr.txt` keeps KLT's full error,
+including advice for a single grid. Follow the harness's recovery instructions
+for the whole command.
+
+Collection with `--attach-from` starts no jobs. A selftest workspace can be
+collected only once **both** grids are fully launched. The harness gives a
+KLT command for each grid that needs one only when every such grid has a
+complete map and all launch outcomes are known. If an unsplit grid was
+refused, cancel the launched jobs before submitting the selftest again.
+
+For an interrupted or partially launched **split detached submission** with
+an intact map and known launch outcomes, use the original request and output
+directory to start the remaining eligible shards. Run this example from the
+submission workspace.
 
 ```bash
 klt sim fleet-request.json --backend batch --format json --submit-only \
