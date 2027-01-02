@@ -12,109 +12,85 @@ by a recorded result (tracked in #3). Verification is the product: a proposal
 belongs here if it adds recorded evidence for a ratified row, moves a T1 item
 to `met`, or reports tool friction upstream.
 
-Status as of 2026-12-21, `main` @ `f58a9d4`. This file orders the work. It is
-not evidence and not the spec: the targets live in
-[`spec/target-spec.md`](spec/target-spec.md) and
-[`spec/decisions/`](spec/decisions/), the graded state in
-[`signoff/signoff-report.json`](signoff/signoff-report.json) and
-[`signoff/README.md`](signoff/README.md), the design-stage summary in
-[`STATUS.md`](STATUS.md), and recorded results under `sim/*/records/`.
-`WORK_PLAN.md` is a generated tracker snapshot, not direction.
+Status as of 2027-01-02, `main` @ `82ee1a735`. This file orders the work.
+The [target table](spec/target-spec.md) and [decision records 0001–0011](spec/README.md)
+are ratified. [STATUS.md](STATUS.md) summarizes the design stage.
+`WORK_PLAN.md` is a generated snapshot of the tracker.
 
 ## Where it stands
 
-Done and evidenced on `main`:
+**3 of 11 T1 items are met.** The [signoff report](signoff/signoff-report.json)
+grades design sources (1), testbenches shipped (9) and repo hygiene (10)
+`met`. Items 2–8 and 11 are `unmet` with reason `no_evidence`, so `tier` is
+`null`. The [attestations](signoff/README.md#current-item-status) cover the
+schematic and derived netlist, eight bench families and repository checks.
+The electrical verdicts come from [individual runs](sim/README.md#experiments).
 
-- **Spec ratified.** The target table and decision records 0001–0011 are all
-  `RATIFIED` ([`spec/README.md`](spec/README.md); #1, PR #6, PR #50).
-- **Verification harness.** `sim/harness/` resolves the pinned PDK and sweeps
-  the default grid (5 MOS corners × 3 temperatures × 3 supplies, 45 points);
-  its smoke benches are harness checks, not block claims
-  ([`sim/README.md`](sim/README.md), #2).
-- **T1 item 1 (Design sources) `met`.** The detector schematic and its
-  derived SPICE subcircuit are committed and attested
-  ([`design/README.md`](design/README.md), #57, PR #62).
-- **T1 item 10 (Repo hygiene) `met`** (#55).
-- **Row 2 deterministic grid measured: pass**
-  ([record `20261229-092817-21146d8`](sim/tb_threshold/records/20261229-092817-21146d8.md),
-  #94). It supersedes the failing #89 record after a comparator design change.
-  The fixed-corner mismatch and joint-population runs remain open.
+PR #158 sped up the timer comparator and added a power-up clamp. The
+[current detector netlist](design/gf180_nuclear_event_detector.spice) has SHA-256
+`967746787c28a80afc72fb0cf726430d450022a325b0bdc3131d0420b576af38`.
+The default grid spans 5 MOS corners × 3 temperatures × 3 supplies.
+Each pass below applies only to the cases measured on the indicated circuit.
 
-Not done:
-
-- **2 of 11 T1 items are met; `tier` is `null`.** Items 2–9 and 11 are
-  `unmet` / `no_evidence` ([`signoff/README.md`](signoff/README.md),
-  *Current item status*).
-- **No ratified row is verified.** The first capture is expected to iterate
-  ([`design/README.md`](design/README.md), *Status of this capture*), and it
-  already lists known gaps: a 20 ns pulse at 1.5 × the setting did not assert
-  `FLAG` in the initial capture; startup can leave the latch asserted at the
-  1 mA setting; the `pplus_u` well-bias qualification record 0007 requires is
-  not done; the MIM capacitors take about 0.02 mm² of the record 0009 area
-  budget before layout; `TEST` has no internal pull-down.
-- **No layout.** `layout/` holds a placeholder README and an unfilled
-  [`layout/toolchain.json`](layout/toolchain.json); `measurements/` is empty.
-- **`STATUS.md` lags the tree.** It still reads `Design stage: spec` and says
-  no schematic exists, while a schematic is on `main` (see the open questions).
+| Spec row and bench | On the current detector | Earlier evidence and limits |
+| --- | --- | --- |
+| 1 · `tb_sense_bias` | No grid yet. | The [sense-bias grid](sim/tb_sense_bias/records/20270101-192207-ba10e25.md) passed before PR #158. |
+| 2 · `tb_threshold` | No threshold grid or statistical result. | The [deterministic pass](sim/tb_threshold/records/20261229-092817-21146d8.md) predates the timing-resistor trim. The [latest statistical record](sim/tb_threshold/records/20261229-225951-4c75186.md) reports `error` and withdraws the sample selection. |
+| 3 · `tb_response` | No rerun yet. | The [pre-trim grid](sim/tb_response/records/20261230-035820-ec38a59/result.json) **failed**. [Worker provenance](sim/tb_response/records/20261230-043842-36e98b4-worker-provenance.json) covers only 66 of 722 units. |
+| 4 · `tb_flag` | The [deterministic grid](sim/tb_flag/records/20270102-112049-3bc726f.md) and the separate [`tb_flag_reset` check](sim/tb_flag_reset/records/20270102-112413-3bc726f.md) each passed 45/45 points. | Joint samples and timing-resistor characterization remain outstanding. |
+| 5 · `tb_bit` | [Built-in TEST](sim/tb_bit/records/20270102-114949-a5392ca.md) passed 360/360 normal and stressed cases. | TEST still needs row 2’s joint draws. |
+| 6 · `tb_immunity` | [Power-up](sim/tb_immunity/records/20270102-113550-3bc726f.md) passed 180/180 points. | The [earlier supply-step and ripple grid](sim/tb_immunity/records/20261230-062222-d7255c4-worker-provenance.md) lacks per-unit worker provenance. |
+| 7 and 8 · `tb_standby` | [Standby](sim/tb_standby/records/20270102-114438-3bc726f.md) passed 45/45 points at the sampled settings. | No companion selftest. Standby current between samples remains unverified. Row 8 also requires supply coverage across the other benches and `pplus_u` qualification. |
+| 9 · Area | No [layout](layout/), so no [area measurement](measurements/). | Measure the DRC-clean GDS. |
+| 10 · Claims | The [claims check](signoff/check.py) and human review apply to every change. | [Decision 0010](spec/decisions/0010-claims.md) covers tracked files, commit messages and PR text. |
 
 ## Now
 
-- **#58: first two design benches.** `tb_sense_bias` (row 1) and `tb_standby`
-  (rows 7 and 8) over the full 45-point grid, with selftest negative controls
-  and append-only records. PR #66 carries the benches and their code review
-  findings are resolved; it is parked on the item under *Blocked and waiting*.
-  Measured electrical failures are recorded as failures, not hidden.
-- **#56** is the parent of that work and closes with #58.
+- **#160** covers the row 1 grid and selftest on the current detector,
+  plus the missing standby selftest.
+- **Rerun rows 2 and 3 in that order.** No open issue tracks either rerun.
+  Measure rising and falling trips with `tb_threshold` at both endpoints over
+  the 45-point grid. Then run [`tb_response`](sim/tb_response/README.md)
+  with the rising trip from the same setting, grid point and netlist.
+  Retain worker provenance for every unit.
 
 ## Next
 
-No issue is filed yet for anything below; each is named by the ratified spec
-or by a signoff item, and the order among them is undecided (see the open
-questions).
-
-- **The remaining ratified benches**, each over the full default grid with its
-  negative control: `tb_response` (row 3), `tb_flag`
-  (row 4), `tb_bit` (row 5), `tb_immunity` (row 6)
-  ([`spec/target-spec.md`](spec/target-spec.md), verification column). These
-  feed T1 items 5 (full corner verification) and 9 (testbenches shipped).
-- **Design iteration against those records.** A miss found by a bench is
-  recorded and handled through its row's fallback path or a design change,
-  never by editing the spec ([`design/README.md`](design/README.md),
-  [`CLAUDE.md`](CLAUDE.md)). Each design change re-attests item 1
-  ([`signoff/README.md`](signoff/README.md)).
-- **Monte Carlo evidence** for rows 2 and 4 (at least 300 samples per the
-  spec's verification column), expressed as `klt sim` requests: T1 item 6.
-- **`pplus_u` qualification** at the realized well bias before relying on the
-  record 0007 exception (row 8), with its leakage bound folded into the
-  `tb_flag` width check.
-- **Characterization report** per spec row: T1 item 8.
+- **Full corner verification (T1 item 5).** Complete the remaining grids and
+  negative controls. Append failures as measured. Follow the row’s fallback
+  process or change the design and re-attest item 1 before remeasuring.
+- **Monte Carlo evidence (item 6).** Use the deterministic margins to select
+  [sampling conditions](spec/target-spec.md#statistical-verification).
+  Run at least 300 samples per selected condition and endpoint for local
+  mismatch at each fixed corner (row 2) and for the joint population
+  (rows 2 and 4). Submit with `klt sim` and grade with `klt yield`.
+- **Timing resistor (rows 4 and 8).** Bound the voltage coefficient and local
+  spread of `R_int`. Qualify `pplus_u` at the realized well bias under
+  [decision 0007](spec/decisions/0007-supply-domain.md) and include the
+  leakage bound in the `tb_flag` width check.
+- **Characterization report (item 8).** Report results and limits by spec row.
 
 ## Later
 
-- **Layout** through klayout-tools, pinning `layout/toolchain.json` when the
-  layout harness first comes up, then DRC, LVS and structural power checks:
-  T1 items 2, 3, 4 and 11. Layout CI lands with the layout
-  ([`signoff/README.md`](signoff/README.md), item 10 mapping).
-- **Post-layout area** measured on the DRC-clean GDS, recorded under
-  `measurements/` and graded against row 9
-  ([`spec/decisions/0009-area.md`](spec/decisions/0009-area.md)); `STATUS.md`
-  reports it once measured.
-- **Post-layout verification**: T1 item 7.
-- **The T1 tier award**, requested on #3 once real design, layout, simulation
-  and statistical evidence exist.
+- **Layout (items 2, 3, 4 and 11).** Pin [the layout toolchain](layout/toolchain.json)
+  and add layout CI, DRC, LVS and structural power checks. Check row 1’s
+  junction area by LVS.
+- **Post-layout verification (item 7) and area (row 9).** Verify the extracted
+  circuit. Record [core area](spec/decisions/0009-area.md) under
+  `measurements/` and update `STATUS.md` once measured.
+- **T1 award.** Keep #3 open as the tracker and request the award there once
+  all required evidence is in place.
 
 ## Blocked and waiting
 
-- **PR #66 (and so #58, #56)** waits on a batch-enabled submit host. The two
-  corrected 45-point grid records and their two selftest companions have to
-  be run and appended, superseding the earlier records; sessions so far
-  lacked the submit profile. The hold names the decision a human owes: where
-  the grids run (PR #66, Champion comment of 2026-12-16). Remove
-  `loom:blocked` on the PR once such a host is available.
-- **#3** stays `loom:blocked` by design until the tier award itself is
-  requested on it.
-- **Layout-stage items** (T1 items 2, 3, 4, 7, 11 and row 9) wait on a layout
-  existing; row 1's junction-area check by LVS is a layout-stage check (#58).
+- **#108** (`loom:blocked`) covers the 45-point supply-step and ripple grid
+  with worker reports on the current detector (row 6).
+- **#120** (`loom:operator`) awaits a decision on how to obtain row 2’s joint
+  sample list for [statistical TEST](spec/decisions/0005-built-in-test.md#verification).
+  #110 closed without producing those draws.
+- **#146** (`loom:blocked`) needs the shared release packer and a top-level
+  layout that passes DRC and LVS before publishing a tagged release with
+  layout renders and signoff files.
 
 ## Not planned
 
@@ -135,19 +111,18 @@ questions).
 
 ## Open direction questions
 
-1. After #58, in what order should the remaining benches
-   (`tb_response`, `tb_flag`, `tb_bit`, `tb_immunity`) be built? The repository
-   says only that "the rest follow".
-2. The initial capture already failed to assert `FLAG` on a 20 ns pulse.
-   Should design iteration on the response path come before the remaining
-   benches are built, or should all benches record the first capture as it is
-   and iteration follow the records?
-3. Does layout start only after every schematic-level row passes over the
-   full grid, or may it proceed in parallel once the design benches exist?
-4. When does `STATUS.md` move from `Design stage: spec` to `schematic-sim`:
-   when the first design-bench records merge, or only when every row has a
-   recorded result? And should its prose be corrected now that a schematic is
-   on `main`?
-5. Is anything planned beyond T1? `README.md` describes `measurements/` as
-   holding silicon characterization "after tape-out", but no tape-out is
-   stated as planned and the signoff report puts T2–T4 out of scope.
+1. **Answered — bench order.** Power-up in `tb_immunity` landed first
+   (PR #78), followed by `tb_flag` (PR #97), `tb_bit` (PR #113) and
+   `tb_response` (PR #126). Supply steps and ripple followed in PR #129.
+2. **Answered — design iteration.** The input stage (PR #98) and comparator
+   (PR #104) changed while benches were still landing. The failed response
+   run used those changes and the original timing resistors.
+3. **Open.** Does layout start only after every schematic-level row passes
+   over the full grid, or may it proceed in parallel once the design benches
+   exist?
+4. **Answered — design stage.** The attested schematic and recorded
+   simulations establish `schematic-sim` in [STATUS.md](STATUS.md) while
+   verification is still in progress.
+5. **Open.** Is anything planned beyond T1? [README.md](README.md) describes
+   silicon characterization after tape-out. No tape-out is scheduled here,
+   and the signoff report puts T2–T4 out of scope.

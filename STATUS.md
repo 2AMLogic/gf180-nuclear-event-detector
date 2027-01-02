@@ -7,13 +7,12 @@ item 10) and why nothing in the signoff evidence pins its bytes.
 
 ```
 Area (measured, post-layout): not yet measured
-Design stage: spec
+Design stage: schematic-sim
 ```
 
-<!-- The two fields above are correct as they stand for a repo where nothing is
-     built yet, so there is nothing to fill in here — only to keep current. They
-     are a fixed-location summary a chip-level integrator reads without parsing
-     the prose below, so the keys, their spelling, and their order do not change.
+<!-- A chip-level integrator reads the two fields above without parsing the
+     prose below. Keep the values current and preserve the location, spelling
+     and order of the keys.
 
      Area (measured, post-layout): the as-built area of a DRC-clean,
      LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
@@ -27,6 +26,11 @@ Design stage: spec
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Just opened, specification phase.** Nothing is designed yet, nothing has been
-taped out, and nothing has been measured. No schematic, layout or silicon
-exists yet.
+**2027-01-02 · `main` at `82ee1a735`.** The [signoff report](signoff/signoff-report.json)
+grades 3 of 11 T1 items `met` — design sources (1), testbenches shipped (9)
+and repo hygiene (10). The schematic and derived SPICE netlist are committed
+and attested. The [simulation records](sim/README.md#experiments) under
+`sim/tb_*/records/` include passing deterministic runs for FLAG, built-in
+TEST, power-up and standby on this netlist. [Full corner and statistical
+verification remain incomplete](ROADMAP.md#where-it-stands). There is no
+layout or silicon yet.
