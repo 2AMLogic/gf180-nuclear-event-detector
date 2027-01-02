@@ -785,7 +785,7 @@
         "role": "source",
         "path": "sim/tb_flag/generate.py",
         "passed": true,
-        "content_hash": "sha256:94bc0bc2a196ca3079d6ed67321ae3285f5d34531ee2cf0bf55005d7e70d8550",
+        "content_hash": "sha256:1ffc4f5edc6041d2cbd31b47b244a5a361ef5f4238bda58b8007ec6890888596",
         "testbenches": [
           "sim/tb_bit/testbench/tb_bit.spice",
           "sim/tb_flag/testbench/tb_flag.spice",
@@ -818,7 +818,7 @@
         "role": "source",
         "path": "sim/tb_flag/release_control.py",
         "passed": true,
-        "content_hash": "sha256:325104bcedb66899285519a2d89d71acd92504cd7de47c0b344d5b9bc222a359",
+        "content_hash": "sha256:ea1aef08633ffa308cadf60581deddb1bf959323fe7318eca12c2e732d147106",
         "testbenches": [
           "sim/tb_flag/testbench/tb_flag.spice",
           "sim/tb_flag_reset/testbench/tb_flag_reset.spice"

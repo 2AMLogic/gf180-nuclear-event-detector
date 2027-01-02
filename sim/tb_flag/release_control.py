@@ -2,7 +2,7 @@
 
 python3 -m sim.tb_flag.release_control [--record NEW.json]
 
-Three cases at one PVT point, one ngspice process each, all graded by the
+Four cases at one PVT point, one ngspice process each, all graded by the
 manifest's own checks (receiver thresholds and width limits unchanged):
 
 - ``bench``: the committed fixture. FLAG must release at 10 nF.
@@ -27,7 +27,6 @@ import sys
 import tempfile
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
 
 from sim.harness import report, runner, testbench, toolchain
 from sim.harness.corners import CORNERS, PvtPoint
@@ -80,8 +79,7 @@ def main(argv=None):
     fragment = tb.captured_netlist().decode("utf-8")
     cases = {}
     for name, (extra, reltol) in CASES.items():
-        with patch.object(g, "LONG_RELTOL", reltol):
-            manifest = g.manifest(RUNS)
+        manifest = g.manifest(RUNS, long_reltol=reltol)
         text = fragment if extra is None else f"{fragment}{extra}\n"
         bench = replace(
             tb, netlist_bytes=text.encode("utf-8"),
