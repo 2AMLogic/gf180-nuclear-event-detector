@@ -1,0 +1,8 @@
+klt sim: notice: splitting 45 decks into 2 batch jobs of at most 23 decks each (shard map: /tmp/f141-reset/sim/tb_flag_reset/corners/20270102-112413-3bc726f/fleet/out/batch-shards.json)
+klt: batch job klt-sim-3acdd7d33ff4 submitting to s3://<bucket>/jobs/klt-sim-3acdd7d33ff4
+klt: batch job klt-sim-a76d4b177d4c submitting to s3://<bucket>/jobs/klt-sim-a76d4b177d4c
+klt: batch job klt-sim-a76d4b177d4c state=running elapsed=33s instance=i-0b3cf73fe07391a34
+klt: batch job klt-sim-3acdd7d33ff4 state=running elapsed=33s instance=i-0f5bedb0372e8870b
+klt: batch job klt-sim-3acdd7d33ff4 state=running elapsed=296s instance=i-0f5bedb0372e8870b
+klt: batch job klt-sim-a76d4b177d4c state=running elapsed=296s instance=i-0b3cf73fe07391a34
+klt: batch job klt-sim-3acdd7d33ff4 state=running elapsed=619s instance=i-0f5bedb0372e8870b

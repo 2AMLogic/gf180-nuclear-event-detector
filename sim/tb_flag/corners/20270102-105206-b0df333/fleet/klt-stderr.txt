@@ -1,0 +1,6 @@
+klt sim: notice: splitting 45 decks into 2 batch jobs of at most 23 decks each (shard map: /tmp/r141-flag/sim/tb_flag/corners/20270102-105206-b0df333/fleet/out/batch-shards.json)
+klt: batch job klt-sim-4be300a444b0 submitting to s3://<bucket>/jobs/klt-sim-4be300a444b0
+klt: batch job klt-sim-559f3965406f submitting to s3://<bucket>/jobs/klt-sim-559f3965406f
+klt sim: waiting for capacity: 2 of 2 shards pending, 1 waiting on a launch (last refusal: batch_no_capacity, limit shared_vcpu_budget); waiting: shard 0 (klt-sim-4be300a444b0) [batch_no_capacity, limit shared_vcpu_budget, capacity wait budget 3600s]
+klt: batch job klt-sim-559f3965406f state=running elapsed=33s instance=i-0cdc8e3d901e09667
+klt: batch job klt-sim-4be300a444b0 state=running elapsed=32s instance=i-05cd8168ce280c637

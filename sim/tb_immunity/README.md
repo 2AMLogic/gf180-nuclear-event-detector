@@ -140,35 +140,38 @@ once for each.
 
 ### Recorded power-up result
 
-**The power-up case of row 6 passes on the detector with the latch pull-down.**
-Record [`20270101-190026-cc973a1`](records/20270101-190026-cc973a1.md) grades
-detector `521abb1a…dcc7f5`: the common-gate input (#90), the cascoded
-comparator mirror (#94), the trimmed timing pair (#105) and `RQPD`, a nominal
-500 kΩ pull-down on the latch output `Q` (issue #100). The run used
-`C_total` = 10 nF.
+**The power-up case of row 6 passes on the current detector.** Record
+[`20270102-113550-3bc726f`](records/20270102-113550-3bc726f.md) grades detector
+`96774678…76af38`, which has the faster timer comparator and the clamp `MQCL`
+on the latch output `Q` (issue #141), besides the pull-down `RQPD` (issue
+#100). The run used `C_total` = 10 nF.
 
 - 180 of 180 graded points pass, none fails and none is an error. The four
   controls behave as required.
 - The finer step reproduces both conditions at all 180 points. The largest
-  difference in `V_GS - V_TH` between the two steps is 0.83 mV.
+  difference in `V_GS - V_TH` between the two steps is 3.3 mV.
 - The output NMOS gate overdrive never turns positive. Its largest value is
-  -0.47 V (`1ms`, 10 uA, `ff_125c_5.50v`), and `FLAG / VDD` stays at 0.9998 or
-  above from 4.5 V on (lowest 0.99987, at the same point).
-- At the old worst point (`100ms`, 10 uA, `ss_-40c_5.50v`) the overdrive peaks
-  at -0.93 V.
+  -0.47 V (`1ms`, 10 uA, `ff_125c_5.00v`).
 
-It supersedes record
-[`20261229-034830-8d8bdad`](records/20261229-034830-8d8bdad.md), which stays
+It supersedes [`20270101-190026-cc973a1`](records/20270101-190026-cc973a1.md),
+which passed on the detector before #141. Record
+[`20270102-105856-b0df333`](records/20270102-105856-b0df333.md) **failed** at 1
+of 180 points on a feedback version of the faster timer, which was rejected.
+The [supersession note](records/20270102-113550-3bc726f-supersedes.md) compares
+the three and covers the two cold ramps of #114.
+
+The first record,
+[`20261229-034830-8d8bdad`](records/20261229-034830-8d8bdad.md), stays
 as evidence of the circuit it measured. That record **failed** at 173 of 180
 points on the schematic netlist from before
 [PR #98](https://github.com/2AMLogic/gf180-nuclear-event-detector/pull/98)
 introduced the common-gate input: `FLAG` asserted first at VDD between 0.48 V
 and 4.32 V, and at 19 points the finer step did not reproduce the verdict.
-The [supersession note](records/20270101-190026-cc973a1-supersedes.md) gives
+The [earlier supersession note](records/20270101-190026-cc973a1-supersedes.md) gives
 the reason, how the run was submitted, and the checks made beside it.
 
-The [post-ramp pulse check](post_ramp/README.md) shows that the pull-down does
-not disable the latch: after a power-up from 0 V, a photocurrent pulse above
+The [post-ramp pulse check](post_ramp/README.md) shows that neither the
+pull-down nor the clamp disables the latch: after a power-up from 0 V, a photocurrent pulse above
 the trip still asserts `FLAG`, and `FLAG` releases again, at both settings.
 
 The record holds one `C_total` and no Monte Carlo. `record` writes the checks,

@@ -19,6 +19,20 @@ class TestBit(unittest.TestCase):
                 parts = [line for line in lines if line.startswith("alter cext=")]
                 self.assertEqual(parts, ["alter cext=6.426p", "alter cext=9996.426p"] * 2)
 
+    def test_only_the_10_nf_transients_tighten_the_solver_tolerance(self):
+        """At the default reltol a 10 nF reset can stick numerically (#118, #141)."""
+        limits = {"u10": 0.25, "m1": 0.25}
+        for stage in ("normal", "stress", "characterize", "disconnected"):
+            reltol, seen = "1e-3", []
+            for line in g.manifest(stage, limits, limits)["analyses"]:
+                if line.startswith("option reltol="):
+                    reltol = line.split("=")[1]
+                elif line.startswith(("tran ", "dc ")):
+                    long = line.startswith("tran 1u 0.02 ")
+                    seen.append(long)
+                    self.assertEqual(reltol, "1e-4" if long else "1e-3", (stage, line))
+            self.assertEqual(sum(seen), 2 if stage in ("normal", "stress") else 0)
+
     def test_native_capture_and_open_branch(self):
         for path, content in g.files().items():
             self.assertEqual(path.read_text(), content)

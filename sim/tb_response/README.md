@@ -135,7 +135,8 @@ With supply settled, the latch starts released by initial condition. FLAG
 has a 10 kΩ pull-up to VDD. As in the row 4 fixture, a small-signal
 measurement of the asserted pin capacitance sets the external load for
 10 pF total. During the transient the AC excitation is off and the latch holds are open. CSET uses the row 4 short-endpoint
-fixture (8.303 pF lumped external capacitance, 1.697 pF estimated on chip).
+fixture (9.894 pF lumped external capacitance, 0.106 pF estimated on chip;
+8.303 pF and 1.697 pF in the records taken before #141).
 
 The response clock starts at the rising photocurrent crossing and stops at
 the first falling FLAG crossing of 0.3 VDD. A valid output starts above

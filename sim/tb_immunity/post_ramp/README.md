@@ -66,3 +66,9 @@ The lowest `FLAG / VDD` before the pulse is 0.999999 in all four cases. The
 [supersession note](../records/20270101-190026-cc973a1-supersedes.md) of the
 power-up record holds the full table, the provenance and the raw evidence.
 This check uses one step limit and two points; it is not a grid.
+
+The check was repeated on detector `96774678…76af38`, which has the faster
+timer comparator and the power-up clamp `MQCL` (issue #141). Both decks exit 0
+and the control exits 1. The
+[later supersession note](../records/20270102-113550-3bc726f-supersedes.md)
+holds that table.

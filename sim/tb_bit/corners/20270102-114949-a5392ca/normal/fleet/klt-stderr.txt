@@ -1,0 +1,12 @@
+klt sim: notice: splitting 45 decks into 6 batch jobs of at most 8 decks each (shard map: /tmp/g141-bit/sim/tb_bit/corners/20270102-114949-a5392ca/normal/fleet/out/batch-shards.json)
+klt: batch job klt-sim-7d25a3bf3980 submitting to s3://<bucket>/jobs/klt-sim-7d25a3bf3980
+klt: batch job klt-sim-ecc5435bda1d submitting to s3://<bucket>/jobs/klt-sim-ecc5435bda1d
+klt: batch job klt-sim-fc168daca84f submitting to s3://<bucket>/jobs/klt-sim-fc168daca84f
+klt: batch job klt-sim-eab9e7fa9b3f submitting to s3://<bucket>/jobs/klt-sim-eab9e7fa9b3f
+klt: batch job klt-sim-050d95c7059d submitting to s3://<bucket>/jobs/klt-sim-050d95c7059d
+klt: batch job klt-sim-f86fec61635a submitting to s3://<bucket>/jobs/klt-sim-f86fec61635a
+klt: batch job klt-sim-eab9e7fa9b3f state=running elapsed=3s instance=i-0e8ab1eb966a0cbb7
+klt: batch job klt-sim-ecc5435bda1d state=running elapsed=3s instance=i-0b1b12ce2bada918f
+klt: batch job klt-sim-7d25a3bf3980 state=running elapsed=34s instance=i-08f2b238acf73dd9a
+klt: batch job klt-sim-050d95c7059d state=running elapsed=32s instance=i-0ff1886d1035688f9
+klt: batch job klt-sim-fc168daca84f state=running elapsed=32s instance=i-04180b1c0e26612a4

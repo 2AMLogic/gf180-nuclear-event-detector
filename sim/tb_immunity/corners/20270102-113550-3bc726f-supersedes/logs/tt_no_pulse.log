@@ -1,0 +1,28 @@
+Warning: diode_pd2nw_06v0: IKR too small - model effect disabled!
+Warning: diode_nw2ps_06v0: IKR too small - model effect disabled!
+
+Note: No compatibility mode selected!
+
+
+Circuit: * post-ramp latch response, tt_27c_5.00v, no photocurrent (negative control:
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+ Reference value :  1.27480e-03 Reference value :  3.16480e-03 Reference value :  5.30480e-03 Reference value :  7.22980e-03 Reference value :  9.57980e-03 Reference value :  1.21348e-02 Reference value :  1.39848e-02 Reference value :  1.59898e-02 Reference value :  1.81348e-02 Reference value :  2.01145e-02 Reference value :  2.20245e-02 Reference value :  2.39945e-02 Reference value :  2.60745e-02 Reference value :  2.80045e-02 Reference value :  3.00295e-02 Reference value :  3.21295e-02 Reference value :  3.41095e-02 Reference value :  3.59395e-02 Reference value :  3.77995e-02 Reference value :  3.96995e-02 Reference value :  4.15395e-02 Reference value :  4.34795e-02 Reference value :  4.54745e-02 Reference value :  4.73395e-02 Reference value :  4.92445e-02 Reference value :  5.11245e-02 Reference value :  5.31645e-02 Reference value :  5.54895e-02 Reference value :  5.74745e-02 Reference value :  5.95095e-02 Reference value :  6.16095e-02 Reference value :  6.33995e-02 Reference value :  6.53345e-02 Reference value :  6.77495e-02 Reference value :  7.01695e-02 Reference value :  7.25845e-02 Reference value :  7.46495e-02 Reference value :  7.66995e-02 Reference value :  7.86345e-02 Reference value :  8.05745e-02 Reference value :  8.26695e-02 Reference value :  8.45295e-02 Reference value :  8.63695e-02 Reference value :  8.80495e-02 Reference value :  8.98645e-02 Reference value :  9.17145e-02 Reference value :  9.35795e-02 Reference value :  9.53795e-02 Reference value :  9.72645e-02 Reference value :  9.91045e-02 Reference value :  1.01143e-01 Reference value :  1.03128e-01 Reference value :  1.05633e-01 Reference value :  1.07798e-01 Reference value :  1.10053e-01 Reference value :  1.12297e-01 Reference value :  1.14732e-01 Reference value :  1.16657e-01 Reference value :  1.19527e-01 Reference value :  1.21667e-01 Reference value :  1.23692e-01 Reference value :  1.25807e-01 Reference value :  1.27827e-01 Reference value :  1.30042e-01 Reference value :  1.32217e-01 Reference value :  1.34257e-01
+No. of Data Rows : 27047
+Output lo
+before_min          =  9.99999e-01 at=  1.00000e-01
+
+Error: measure  assert_ns  find(AT) : out of interval
+ meas tran assert_ns find elapsed_ns when ratio=0.3 fall=1 td=111m failed!
+
+
+Error: measure  release_ms  find(AT) : out of interval
+ meas tran release_ms find elapsed_ms when ratio=0.7 rise=1 td=111m failed!
+
+final_min           =  1.00000e+00 at=  1.34802e-01
+Missing assertion during the pulse at setting lo
+ngspice-47 done

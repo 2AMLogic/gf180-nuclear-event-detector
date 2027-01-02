@@ -233,6 +233,12 @@ def manifest(stage, spreads=None, accuracies=None, *, pin_pf=flag.CSET_PIN):
         for cap, (total, stop, step) in caps.items():
             if stage == "characterize":
                 stop = 120e-6
+            # As in row 4, the 10 nF transients need the tighter tolerance: at
+            # the default one accepted step can jump the latch's reset and
+            # leave it at its balance point (issue #118). The DC sweeps and
+            # the 10 pF transients keep the default.
+            if cap == "long":
+                analyses.append(f"option reltol={flag.LONG_RELTOL}")
             analyses += [
                 f"alter cext={flag.external_pf(total, pin_pf):.12g}p",
                 f"tran {step} {stop:g} 0 {step}",
@@ -246,6 +252,8 @@ def manifest(stage, spreads=None, accuracies=None, *, pin_pf=flag.CSET_PIN):
                 analyses += pulse_measurements(on, off, end, on - 2)
                 retain(PULSE_FIELDS, f"{setting}_{tag}")
             analyses.append("destroy $curplot")
+            if cap == "long":
+                analyses.append("option reltol=1e-3")
     return {
         "name": "tb_bit",
         "description": "Decision 0005 " + stage,

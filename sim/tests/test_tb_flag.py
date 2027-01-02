@@ -372,8 +372,11 @@ class RecordedResidualIntervals(unittest.TestCase):
 
 class ReleaseControlVerdict(unittest.TestCase):
     """What the release control requires, on its recorded traces (issue #154)."""
-    # Detector with the latch pull-down RQPD: the reltol 1e-3 run releases.
-    record_id = "20270102-024818-2eec447-release-control"
+    # Detector with the faster timer comparator (#141).
+    record_id = "20270102-112210-3bc726f-release-control"
+    # Detector with the latch pull-down RQPD (#100) and the slow comparator,
+    # which also misses the 10 pF residual allocation in every running case.
+    slow_timer_id = "20270102-024818-2eec447-release-control"
     # Detector before RQPD: the same run leaves the latch stuck.
     earlier_id = "20261230-release-control-first-high"
     faults = ("timer_clamped", "late_reassert")
@@ -389,22 +392,32 @@ class ReleaseControlVerdict(unittest.TestCase):
     def substituted(self, **replacements):
         return {**self.cases, **replacements}
 
-    def test_current_record_replays_from_its_raw_logs(self):
-        data = self.record(self.record_id)
+    def test_records_replay_from_their_raw_logs(self):
+        for record_id, detector, residual in (
+            (self.record_id,
+             "967746787c28a80afc72fb0cf726430d450022a325b0bdc3131d0420b576af38", []),
+            (self.slow_timer_id,
+             "521abb1ad3cab90efad8ff727d805e1bfc6fcd3dd92dcb687c3e7e5efbdcc7f5",
+             ["residual_short"]),
+        ):
+            with self.subTest(record=record_id):
+                self.check_record(record_id, detector, residual)
+
+    def check_record(self, record_id, detector, residual):
+        data = self.record(record_id)
+        cases = data["cases"]
         self.assertFalse(data["git"]["dirty"])
-        # The detector with RQPD (#100).
-        self.assertEqual(data["detector_sha256"],
-                         "521abb1ad3cab90efad8ff727d805e1bfc6fcd3dd92dcb687c3e7e5efbdcc7f5")
-        self.assertEqual(data["fixture_sha256"], self.cases["bench"]["fragment_sha256"])
-        self.assertEqual(list(self.cases), list(release_control.CASES))
+        self.assertEqual(data["detector_sha256"], detector)
+        self.assertEqual(data["fixture_sha256"], cases["bench"]["fragment_sha256"])
+        self.assertEqual(list(cases), list(release_control.CASES))
         checks = generate.manifest(release_control.RUNS)["checks"]
         point = PvtPoint(CORNERS["ff"], -40, 4.5)
         self.assertEqual(data["point"], point.as_dict())
         expected = {"bench": "released", "timer_clamped": "rejected",
                     "late_reassert": "rejected", "default_reltol": "released"}
-        for name, case in self.cases.items():
+        for name, case in cases.items():
             with self.subTest(case=name):
-                log = generate.HERE / "corners" / self.record_id / f"{name}.log.gz"
+                log = generate.HERE / "corners" / record_id / f"{name}.log.gz"
                 m = runner.parse_measurements(gzip.decompress(log.read_bytes()).decode())
                 self.assertEqual(m, case["measurements"])
                 # The current limits still grade the trace as recorded,
@@ -418,22 +431,22 @@ class ReleaseControlVerdict(unittest.TestCase):
                 self.assertEqual(m["lasttime_long"], 20e-3)
         # A release holds 0.7 VDD from its first qualifying high to 20 ms.
         for name in ("bench", "default_reltol"):
-            self.assertGreaterEqual(self.cases[name]["measurements"]["holdmargin_long"], 0)
+            self.assertGreaterEqual(cases[name]["measurements"]["holdmargin_long"], 0)
         failed = {name: [f["measurement"] for f in case["failures"]]
-                  for name, case in self.cases.items()}
+                  for name, case in cases.items()}
         self.assertEqual(failed, {
-            "bench": ["residual_short"],
+            "bench": residual,
             "timer_clamped": ["released_short", "wratio_short", "released_long", "wratio_long"],
-            "late_reassert": ["residual_short", "released_long"],
-            "default_reltol": ["residual_short"],
+            "late_reassert": [*residual, "released_long"],
+            "default_reltol": residual,
         })
         # One fault never releases; the other releases and then re-asserts.
-        self.assertEqual(self.cases["timer_clamped"]["measurements"]["holdmargin_long"], -1)
-        late = self.cases["late_reassert"]["measurements"]
+        self.assertEqual(cases["timer_clamped"]["measurements"]["holdmargin_long"], -1)
+        late = cases["late_reassert"]["measurements"]
         self.assertLess(late["holdmargin_long"], -1)
         self.assertGreater(late["wratio_long"], 0.7)
         self.assertTrue(data["negative_control_passed"])
-        self.assertTrue(release_control.control_passes(self.cases))
+        self.assertTrue(release_control.control_passes(cases))
 
     def test_the_solver_case_is_reported_and_never_required(self):
         self.assertIsNone(release_control.CASES["default_reltol"][2])
@@ -491,7 +504,8 @@ class ReleaseControlVerdict(unittest.TestCase):
                         self.substituted(**{name: variant})))
         for name in self.faults:
             # Its other failed checks remain; only the release check now passes.
-            case = self.cases[name]
+            # The slow timer's traces carry one (the 10 pF residual).
+            case = self.record(self.slow_timer_id)["cases"][name]
             unrelated = {**measuring(case, released_long=1),
                          "failures": without(case, "released_long")}
             with self.subTest(case=name, variant="fails only another check"):

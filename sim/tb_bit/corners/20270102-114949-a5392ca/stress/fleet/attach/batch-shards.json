@@ -1,0 +1,393 @@
+{
+  "blocking_run": true,
+  "bucket_sha256": "2c3f2b42dde66472b1f25cc985dd7e3db6dc5aabf0d8e9d2d30f44044e72fe6b",
+  "deck_slices": [
+    [
+      "tt_-40c_4.50v",
+      "tt_-40c_5.00v",
+      "tt_-40c_5.50v",
+      "tt_27c_4.50v",
+      "tt_27c_5.00v",
+      "tt_27c_5.50v",
+      "tt_125c_4.50v",
+      "tt_125c_5.00v"
+    ],
+    [
+      "tt_125c_5.50v",
+      "ff_-40c_4.50v",
+      "ff_-40c_5.00v",
+      "ff_-40c_5.50v",
+      "ff_27c_4.50v",
+      "ff_27c_5.00v",
+      "ff_27c_5.50v",
+      "ff_125c_4.50v"
+    ],
+    [
+      "ff_125c_5.00v",
+      "ff_125c_5.50v",
+      "ss_-40c_4.50v",
+      "ss_-40c_5.00v",
+      "ss_-40c_5.50v",
+      "ss_27c_4.50v",
+      "ss_27c_5.00v",
+      "ss_27c_5.50v"
+    ],
+    [
+      "ss_125c_4.50v",
+      "ss_125c_5.00v",
+      "ss_125c_5.50v",
+      "fs_-40c_4.50v",
+      "fs_-40c_5.00v",
+      "fs_-40c_5.50v",
+      "fs_27c_4.50v"
+    ],
+    [
+      "fs_27c_5.00v",
+      "fs_27c_5.50v",
+      "fs_125c_4.50v",
+      "fs_125c_5.00v",
+      "fs_125c_5.50v",
+      "sf_-40c_4.50v",
+      "sf_-40c_5.00v"
+    ],
+    [
+      "sf_-40c_5.50v",
+      "sf_27c_4.50v",
+      "sf_27c_5.00v",
+      "sf_27c_5.50v",
+      "sf_125c_4.50v",
+      "sf_125c_5.00v",
+      "sf_125c_5.50v"
+    ]
+  ],
+  "fingerprint": "974e67ea538163160e993fcacc90c99e847418653adda1db0ba2e9340b87f166",
+  "fingerprint_keys_ngspice_init": true,
+  "fingerprint_scheme": 1,
+  "hosts": 6,
+  "jobs_prefix": "jobs",
+  "mode": "decks",
+  "owner_record": "cf83a636f2b24894beed2e37700ad6e0",
+  "profile": "batch-runner-submit",
+  "region": "us-east-1",
+  "request_sections": {
+    "backend": "65329cc8b768",
+    "batch.job_timeout_s": "8b34042b7a96",
+    "batch.max_units_per_job": "2c624232cdd2",
+    "decks": "0e03e51b4006",
+    "models": "1bb059c426a1",
+    "options.max_workers": "2c624232cdd2"
+  },
+  "request_sha256": "974e67ea538163160e993fcacc90c99e847418653adda1db0ba2e9340b87f166",
+  "schema_version": 1,
+  "shards": [
+    {
+      "allocation_confirmed": true,
+      "capacity_wait": {
+        "attempts": 0,
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0
+      },
+      "collected_at": "2027-01-02T12:05:08.759051+00:00",
+      "deck_inputs": {
+        "tt_-40c_4.50v": "43ba63f51e187c0bfcf9e27c310f4fcd54fb46ceab6ff3d1ca88ef222cc39b38",
+        "tt_-40c_5.00v": "a5d33f0a4821a920c50c76b6e6002ac1523ac86f58e52963177c1e17c41e548f",
+        "tt_-40c_5.50v": "77a704e06f23abaa679cd98f78f705193f80a530d683b59b9b6e7321a08c7f03",
+        "tt_125c_4.50v": "5227c392b86152350c47e135d6c5e9705040f7a8dc571984a3a376aad9f27990",
+        "tt_125c_5.00v": "87d172bfb5d73cad01b46c6caea830c87d392d5c284bcea022cc33efa9068a67",
+        "tt_27c_4.50v": "edee8ce0d177926dd1f6e139bb74ce9c6ca43c7138b1eb95c8a7915cecb8c884",
+        "tt_27c_5.00v": "33bd9381d9008c9c2b3c4ee4a05787377702f1823bea5af0c9ec62fee70a2f0c",
+        "tt_27c_5.50v": "57d7c5bf76c223ce140d33a3be50f48206de2aed5b1cb82bc5e718ae235124e5"
+      },
+      "index": 0,
+      "inputs_sha256": "a23f1a33989974c142ec26dd0d0df01db5763551420e0df11b3b54d770ce0275",
+      "interrupted_at": null,
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "check": "warn",
+        "effective_hosts": 1,
+        "exceeds_ceiling": false,
+        "image_profile": "sim",
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "max_units_per_job": 8,
+        "overhead_s": 0.0,
+        "per_unit_timeout_s": 900.0,
+        "recommended_hosts": 1,
+        "split": false,
+        "unit_count": 8
+      },
+      "job_id": "klt-sim-075820e695e3",
+      "launch_outcome_unknown": null,
+      "launch_started_at": "2027-01-02T12:01:27.371544+00:00",
+      "launched_at": "2027-01-02T12:03:34.014605+00:00",
+      "location": {
+        "bucket_sha256": "2c3f2b42dde66472b1f25cc985dd7e3db6dc5aabf0d8e9d2d30f44044e72fe6b",
+        "jobs_prefix": "jobs",
+        "profile": "batch-runner-submit",
+        "region": "us-east-1"
+      },
+      "state": "collected",
+      "submitted_at": "2027-01-02T11:57:42.069024+00:00",
+      "units_sha256": "a46c81d703f26249fc7e3dc06837ac819138e97f9b13f35971b8e1f5a29d82b4"
+    },
+    {
+      "allocation_confirmed": true,
+      "capacity_wait": {
+        "attempts": 0,
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0
+      },
+      "collected_at": "2027-01-02T12:04:37.665733+00:00",
+      "deck_inputs": {
+        "ff_-40c_4.50v": "e0ae07fd1401d80dd1bf6c3aeb7e162acaafc1fabe0503c437b91da3665f11d0",
+        "ff_-40c_5.00v": "e63dabfd3c248f556c0875fd643f276630dbf7830559b1952881f6e39b57b724",
+        "ff_-40c_5.50v": "1e5b1bc4170b9fcafc5e9d32a1eb55843e08ecf9bfbb689b129252485209669f",
+        "ff_125c_4.50v": "92a4df8987c3a02cad0a39cbd4259ed170528a7dc32af1638cd7cabe00369c30",
+        "ff_27c_4.50v": "7b81328feb0202d8dec51e82855c98a01bf8ba507b0698a8b28813ab54772301",
+        "ff_27c_5.00v": "adea242377aa6cbbeb33acba6dabeecc050c3be92e5d8604822bc78c1d96d8ef",
+        "ff_27c_5.50v": "99bbb930bdf3ec312885c3de2150b58006530b4bf9826d3487232aaddcb4bf0a",
+        "tt_125c_5.50v": "0230107984bb9cf047386420f15843611cc743e0a1e4759ded5315c9af6423a7"
+      },
+      "index": 1,
+      "inputs_sha256": "f4ae4967ed8e8db0d557ed628ec9dc291c2465cb4192d46bec7f3830ab1a7fa5",
+      "interrupted_at": null,
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "check": "warn",
+        "effective_hosts": 1,
+        "exceeds_ceiling": false,
+        "image_profile": "sim",
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "max_units_per_job": 8,
+        "overhead_s": 0.0,
+        "per_unit_timeout_s": 900.0,
+        "recommended_hosts": 1,
+        "split": false,
+        "unit_count": 8
+      },
+      "job_id": "klt-sim-c99a1fad6d74",
+      "launch_outcome_unknown": null,
+      "launch_started_at": "2027-01-02T12:01:27.155982+00:00",
+      "launched_at": "2027-01-02T12:03:33.709547+00:00",
+      "location": {
+        "bucket_sha256": "2c3f2b42dde66472b1f25cc985dd7e3db6dc5aabf0d8e9d2d30f44044e72fe6b",
+        "jobs_prefix": "jobs",
+        "profile": "batch-runner-submit",
+        "region": "us-east-1"
+      },
+      "state": "collected",
+      "submitted_at": "2027-01-02T11:57:41.652648+00:00",
+      "units_sha256": "3183ce3be3e2245f379ef19d58722550bf86154a9bf3953012cf26e9bf167ef1"
+    },
+    {
+      "allocation_confirmed": true,
+      "capacity_wait": {
+        "attempts": 0,
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0
+      },
+      "collected_at": "2027-01-02T12:02:06.667172+00:00",
+      "deck_inputs": {
+        "ff_125c_5.00v": "1757fdb1a069d6a20754582fefe8a98bb1b3d48c35f9f7b00701127dba71ab1b",
+        "ff_125c_5.50v": "42ab8258baac51881649e1c40a5be079b97adc7abc3a6d45d8c61f570af8f281",
+        "ss_-40c_4.50v": "d4a787d89195475ecbea0277f6803afe1fec78ebe4c940b5808dd0fe7c13c2dc",
+        "ss_-40c_5.00v": "7431e1b95f4163088ca339bb12439458c1d89a18df9a985ffe8d145b37b1551d",
+        "ss_-40c_5.50v": "a50064dfffb3e10f9b566a752999327724f2b8eadd6e700acdcf45f048a71c69",
+        "ss_27c_4.50v": "1da6453d2c4fff1a768ec45309aeffb5a613e65c56a02f4d597ee06779e19e97",
+        "ss_27c_5.00v": "2f865c4aa59cad3bf1e85fc42cc4b9bc87b2ff721d4e76f3e21fb4a5f943ec17",
+        "ss_27c_5.50v": "40b56151635baad291f5b252fe11f63403127cc0f855062f9667a4934b234a6d"
+      },
+      "index": 2,
+      "inputs_sha256": "5edcf058f710f55b02f23f52b707bff760b7238c2bc0d1e20a868f79195c0b3e",
+      "interrupted_at": null,
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "check": "warn",
+        "effective_hosts": 1,
+        "exceeds_ceiling": false,
+        "image_profile": "sim",
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "max_units_per_job": 8,
+        "overhead_s": 0.0,
+        "per_unit_timeout_s": 900.0,
+        "recommended_hosts": 1,
+        "split": false,
+        "unit_count": 8
+      },
+      "job_id": "klt-sim-56a34f9caf9a",
+      "launch_outcome_unknown": null,
+      "launch_started_at": "2027-01-02T11:57:41.461842+00:00",
+      "launched_at": "2027-01-02T12:01:27.567124+00:00",
+      "location": {
+        "bucket_sha256": "2c3f2b42dde66472b1f25cc985dd7e3db6dc5aabf0d8e9d2d30f44044e72fe6b",
+        "jobs_prefix": "jobs",
+        "profile": "batch-runner-submit",
+        "region": "us-east-1"
+      },
+      "state": "collected",
+      "submitted_at": "2027-01-02T11:57:41.461205+00:00",
+      "units_sha256": "2bd80a53984eb412033316416a81f304a6b54438c965a3174eddf58d48b3e33f"
+    },
+    {
+      "allocation_confirmed": true,
+      "capacity_wait": {
+        "attempts": 0,
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0
+      },
+      "collected_at": "2027-01-02T12:02:06.626358+00:00",
+      "deck_inputs": {
+        "fs_-40c_4.50v": "d97233b84831fbc98f6e69ab169d47d8e9646677a3a311334862c9bc3336cfe2",
+        "fs_-40c_5.00v": "b162ca0f09bf10fee5f6cbc38f2d996558370750d9be7567940239a87493cf90",
+        "fs_-40c_5.50v": "d96b112eed5f9acac5d3a4c3bd6ead999e3a96ba5be42f88efed115e0fe625f1",
+        "fs_27c_4.50v": "164f9ee06a87f2c2c478879fafb2fc1576c22c8225d0d02741202b6334d88b03",
+        "ss_125c_4.50v": "835bd474cd5b9750f79f6da789df4bc1181633855034f921c6b71ce740ae6a6e",
+        "ss_125c_5.00v": "eca5914cf849f1dbc0c5086287b7cc042dd254b7c4c84e5dd08bdc24b6fad7e5",
+        "ss_125c_5.50v": "3aa1e0ed9963b41d7db7952fed9a5f9b86d56e8fe76594ab61a0ed82692e0481"
+      },
+      "index": 3,
+      "inputs_sha256": "be5976e7d065a6d356216535feb92122d0d4a16338c757a15a90388369bb3229",
+      "interrupted_at": null,
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "check": "warn",
+        "effective_hosts": 1,
+        "exceeds_ceiling": false,
+        "image_profile": "sim",
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "max_units_per_job": 7,
+        "overhead_s": 0.0,
+        "per_unit_timeout_s": 900.0,
+        "recommended_hosts": 1,
+        "split": false,
+        "unit_count": 7
+      },
+      "job_id": "klt-sim-581af00fbfe7",
+      "launch_outcome_unknown": null,
+      "launch_started_at": "2027-01-02T11:57:41.535898+00:00",
+      "launched_at": "2027-01-02T12:01:27.370494+00:00",
+      "location": {
+        "bucket_sha256": "2c3f2b42dde66472b1f25cc985dd7e3db6dc5aabf0d8e9d2d30f44044e72fe6b",
+        "jobs_prefix": "jobs",
+        "profile": "batch-runner-submit",
+        "region": "us-east-1"
+      },
+      "state": "collected",
+      "submitted_at": "2027-01-02T11:57:41.535213+00:00",
+      "units_sha256": "53d683e4d79207cb7771c683007708393951e8db3e69a826218b4f540cec8916"
+    },
+    {
+      "allocation_confirmed": true,
+      "capacity_wait": {
+        "attempts": 0,
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0
+      },
+      "collected_at": "2027-01-02T12:02:06.526839+00:00",
+      "deck_inputs": {
+        "fs_125c_4.50v": "3e3b74fc078544c14e7853c212af2ebf3f9898fe581675f3b0fc8ffa4fe7cae2",
+        "fs_125c_5.00v": "ae79eec4327870421bac2eeef9ac0d268506f2ea11a757ac1e4732fc25520e9c",
+        "fs_125c_5.50v": "5743de706a95fed65b6076cf1f67c7b5f10ee0bfbe5e9618fd1c8e224493d534",
+        "fs_27c_5.00v": "6bd90155c1500a3fbbe9cdbf0d1c3cdb5b54285c59b9ebf3be95d2016a9aabb3",
+        "fs_27c_5.50v": "0d34e2c1269a89d9c426aae139773b300add9c1b34aa7ec4f6e77f512b19e4d4",
+        "sf_-40c_4.50v": "4156070535bdc9f0c26d72b1b7f75ce9cdc1bd6bc32221d6fc670a60e8a80977",
+        "sf_-40c_5.00v": "585d9333b7017564b0b644ddb3d8a4004e9923e964133813b858938bb5f1f03e"
+      },
+      "index": 4,
+      "inputs_sha256": "97aacf19ca39dad2b9ac9b9daabe16eb1386f3d35b64431b7718a15845bf597f",
+      "interrupted_at": null,
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "check": "warn",
+        "effective_hosts": 1,
+        "exceeds_ceiling": false,
+        "image_profile": "sim",
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "max_units_per_job": 7,
+        "overhead_s": 0.0,
+        "per_unit_timeout_s": 900.0,
+        "recommended_hosts": 1,
+        "split": false,
+        "unit_count": 7
+      },
+      "job_id": "klt-sim-7e5655e0ddba",
+      "launch_outcome_unknown": null,
+      "launch_started_at": "2027-01-02T11:57:41.527592+00:00",
+      "launched_at": "2027-01-02T12:01:27.154775+00:00",
+      "location": {
+        "bucket_sha256": "2c3f2b42dde66472b1f25cc985dd7e3db6dc5aabf0d8e9d2d30f44044e72fe6b",
+        "jobs_prefix": "jobs",
+        "profile": "batch-runner-submit",
+        "region": "us-east-1"
+      },
+      "state": "collected",
+      "submitted_at": "2027-01-02T11:57:41.526818+00:00",
+      "units_sha256": "a68081ab93af971173518ea7b0e1dbe35003eb49e01d2ae468e28bd19138a54b"
+    },
+    {
+      "allocation_confirmed": true,
+      "capacity_wait": {
+        "attempts": 0,
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0
+      },
+      "collected_at": "2027-01-02T12:02:06.678215+00:00",
+      "deck_inputs": {
+        "sf_-40c_5.50v": "a21ac9ef2bbc03c17537f9bb6a499a6d8f393d9091f21b32007e8902eb65cc82",
+        "sf_125c_4.50v": "95ac93d8cff87436a4732408b01f03a071e61436d023481ce3b920d7c71e67cd",
+        "sf_125c_5.00v": "cc4a60f92bdb88e1bf2b625f75093fe9729bd20290334f85ebdfa338c1b25e30",
+        "sf_125c_5.50v": "301b932be02d081defe362f23b6c8db905d22eb956c392dc1c4f9fb1c8555b36",
+        "sf_27c_4.50v": "5442690730c0fc0b9ed3fce47e185b924244439bb2aa5a7b671ef2de3049e0f3",
+        "sf_27c_5.00v": "24667acd39a3515cc8c04892fe8bc14e1ada94a3f824562b69b9c2be85ecb4eb",
+        "sf_27c_5.50v": "086f5949b86d0005109d7dbb3cb1b20e92f44be4e077d3f376a275888ee1c4f1"
+      },
+      "index": 5,
+      "inputs_sha256": "5a489eaa3f67e0e98137eba88db81948a34730ec7e6398c6b2202d0737feb12d",
+      "interrupted_at": null,
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "check": "warn",
+        "effective_hosts": 1,
+        "exceeds_ceiling": false,
+        "image_profile": "sim",
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "max_units_per_job": 7,
+        "overhead_s": 0.0,
+        "per_unit_timeout_s": 900.0,
+        "recommended_hosts": 1,
+        "split": false,
+        "unit_count": 7
+      },
+      "job_id": "klt-sim-dac6e9cddc75",
+      "launch_outcome_unknown": null,
+      "launch_started_at": "2027-01-02T11:57:41.538146+00:00",
+      "launched_at": "2027-01-02T12:01:27.433374+00:00",
+      "location": {
+        "bucket_sha256": "2c3f2b42dde66472b1f25cc985dd7e3db6dc5aabf0d8e9d2d30f44044e72fe6b",
+        "jobs_prefix": "jobs",
+        "profile": "batch-runner-submit",
+        "region": "us-east-1"
+      },
+      "state": "collected",
+      "submitted_at": "2027-01-02T11:57:41.537417+00:00",
+      "units_sha256": "ee98b67a75c2fa8dd6378d8749402d6c50a83bad61361f2bb0d5230907996239"
+    }
+  ]
+}

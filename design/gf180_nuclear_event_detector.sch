@@ -976,7 +976,7 @@ C {devices/lab_pin.sym} 60 4840 0 0 {name=l68_B lab=GND}
 C {symbols/pfet_06v0.sym} 260 4840 0 0 {name=MOTM
 model=pfet_06v0
 W=20u
-L=40u
+L=2u
 }
 N 280 4870 280 4910 {lab=OTM}
 C {devices/lab_pin.sym} 280 4910 1 1 {name=l69_D lab=OTM}
@@ -990,7 +990,7 @@ C {devices/lab_pin.sym} 320 4840 0 0 {name=l69_B lab=VDD}
 C {symbols/pfet_06v0.sym} 520 4840 0 0 {name=MOTP
 model=pfet_06v0
 W=20u
-L=40u
+L=2u
 }
 N 540 4870 540 4910 {lab=OT1}
 C {devices/lab_pin.sym} 540 4910 1 1 {name=l70_D lab=OT1}
@@ -1004,7 +1004,7 @@ C {devices/lab_pin.sym} 580 4840 0 0 {name=l70_B lab=VDD}
 C {symbols/nfet_06v0.sym} 780 4840 0 0 {name=MOTNM
 model=nfet_06v0
 W=20u
-L=10u
+L=1u
 }
 N 800 4810 800 4770 {lab=OTM}
 C {devices/lab_pin.sym} 800 4770 1 0 {name=l71_D lab=OTM}
@@ -1018,7 +1018,7 @@ C {devices/lab_pin.sym} 840 4840 0 0 {name=l71_B lab=GND}
 C {symbols/nfet_06v0.sym} 1040 4840 0 0 {name=MOTNP
 model=nfet_06v0
 W=20u
-L=10u
+L=1u
 }
 N 1060 4810 1060 4770 {lab=OT1}
 C {devices/lab_pin.sym} 1060 4770 1 0 {name=l72_D lab=OT1}
@@ -1031,7 +1031,7 @@ C {devices/lab_pin.sym} 1100 4840 0 0 {name=l72_B lab=GND}
 
 C {symbols/pfet_06v0.sym} 1300 4840 0 0 {name=MOTT
 model=pfet_06v0
-W=3u
+W=96u
 L=4u
 }
 N 1320 4870 1320 4910 {lab=OTS}
@@ -1045,7 +1045,7 @@ C {devices/lab_pin.sym} 1360 4840 0 0 {name=l73_B lab=VDD}
 
 C {symbols/nfet_06v0.sym} 1560 4840 0 0 {name=MOT2N
 model=nfet_06v0
-W=20u
+W=4u
 L=1u
 }
 N 1580 4810 1580 4770 {lab=RCMP}
@@ -1059,7 +1059,7 @@ C {devices/lab_pin.sym} 1620 4840 0 0 {name=l74_B lab=GND}
 
 C {symbols/pfet_06v0.sym} 1820 4840 0 0 {name=MOT2P
 model=pfet_06v0
-W=10u
+W=40u
 L=4u
 }
 N 1840 4870 1840 4910 {lab=RCMP}
@@ -1223,3 +1223,45 @@ N 520 5310 520 5350 {lab=GND}
 C {devices/lab_pin.sym} 520 5350 1 1 {name=l86_M lab=GND}
 N 500 5280 460 5280 {lab=GND}
 C {devices/lab_pin.sym} 460 5280 0 1 {name=l86_B lab=GND}
+
+C {symbols/pfet_06v0.sym} 780 5280 0 0 {name=MPQH
+model=pfet_06v0
+W=0.3u
+L=50u
+}
+N 800 5310 800 5350 {lab=QHOLD}
+C {devices/lab_pin.sym} 800 5350 1 1 {name=l92_D lab=QHOLD}
+N 760 5280 720 5280 {lab=GND}
+C {devices/lab_pin.sym} 720 5280 0 1 {name=l92_G lab=GND}
+N 800 5250 800 5210 {lab=VDD}
+C {devices/lab_pin.sym} 800 5210 1 0 {name=l92_S lab=VDD}
+N 800 5280 840 5280 {lab=VDD}
+C {devices/lab_pin.sym} 840 5280 0 0 {name=l92_B lab=VDD}
+
+C {symbols/nfet_06v0.sym} 1040 5280 0 0 {name=MNQH
+model=nfet_06v0
+W=10u
+L=1u
+}
+N 1060 5250 1060 5210 {lab=QHOLD}
+C {devices/lab_pin.sym} 1060 5210 1 0 {name=l93_D lab=QHOLD}
+N 1020 5280 980 5280 {lab=VREF}
+C {devices/lab_pin.sym} 980 5280 0 1 {name=l93_G lab=VREF}
+N 1060 5310 1060 5350 {lab=GND}
+C {devices/lab_pin.sym} 1060 5350 1 1 {name=l93_S lab=GND}
+N 1060 5280 1100 5280 {lab=GND}
+C {devices/lab_pin.sym} 1100 5280 0 0 {name=l93_B lab=GND}
+
+C {symbols/nfet_06v0.sym} 1300 5280 0 0 {name=MQCL
+model=nfet_06v0
+W=5u
+L=1u
+}
+N 1320 5250 1320 5210 {lab=Q}
+C {devices/lab_pin.sym} 1320 5210 1 0 {name=l94_D lab=Q}
+N 1280 5280 1240 5280 {lab=QHOLD}
+C {devices/lab_pin.sym} 1240 5280 0 1 {name=l94_G lab=QHOLD}
+N 1320 5310 1320 5350 {lab=GND}
+C {devices/lab_pin.sym} 1320 5350 1 1 {name=l94_S lab=GND}
+N 1320 5280 1360 5280 {lab=GND}
+C {devices/lab_pin.sym} 1360 5280 0 0 {name=l94_B lab=GND}

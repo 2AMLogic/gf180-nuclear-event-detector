@@ -1,0 +1,22 @@
+{
+  "backend": "batch",
+  "models": {
+    "pdk": "gf180mcuD"
+  },
+  "decks": [
+    {
+      "id": "tt_27c_5.00v",
+      "deck": "tt_27c_5.00v.spice",
+      "outputs": [],
+      "timeout_s": 900
+    }
+  ],
+  "batch": {
+    "capacity_wait_s": 600,
+    "max_units_per_job": 8,
+    "job_timeout_s": 3600
+  },
+  "options": {
+    "max_workers": 8
+  }
+}
