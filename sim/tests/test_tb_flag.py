@@ -134,8 +134,10 @@ class ReleaseControl(unittest.TestCase):
         expected = {"bench": "1e-4", "timer_clamped": "1e-4", "late_reassert": "1e-4",
                     "default_reltol": "1e-3"}
         self.assertEqual([name for name, _, _ in runs], list(expected))
-        self.assertEqual(calls, [((release_control.RUNS,), {"long_reltol": reltol}, "1e-4")
-                                 for reltol in expected.values()])
+        # The first call is the check that the committed bench is current.
+        self.assertEqual(calls[0], ((), {}, "1e-4"))
+        self.assertEqual(calls[1:], [((release_control.RUNS,), {"long_reltol": reltol}, "1e-4")
+                                     for reltol in expected.values()])
         for name, bench, frozen in runs:
             with self.subTest(case=name):
                 reltol = expected[name]
@@ -189,7 +191,7 @@ class RecordedNominal(unittest.TestCase):
         archive = json.loads((generate.HERE / "records" / f"{self.record_id}.json").read_text())
         detector = generate.bc.detector_text()
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             experiment = root / "sim" / "tb_flag"
             source = root / "design" / generate.bc.DETECTOR.name
             source.parent.mkdir()
@@ -366,3 +368,219 @@ class RecordedResidualIntervals(unittest.TestCase):
                     self.assertAlmostEqual(
                         m[f"residual_us_{tag}"],
                         m[f"width_us_{tag}"] - m[f"ideal_us_{tag}"], places=5)
+
+
+class ReleaseControlVerdict(unittest.TestCase):
+    """What the release control requires, on its recorded traces (issue #154)."""
+    # Detector with the latch pull-down RQPD: the reltol 1e-3 run releases.
+    record_id = "20270102-024818-2eec447-release-control"
+    # Detector before RQPD: the same run leaves the latch stuck.
+    earlier_id = "20261230-release-control-first-high"
+    faults = ("timer_clamped", "late_reassert")
+
+    @staticmethod
+    def record(record_id):
+        return json.loads((generate.HERE / "records" / f"{record_id}.json").read_text())
+
+    def setUp(self):
+        self.cases = self.record(self.record_id)["cases"]
+        self.stuck = self.record(self.earlier_id)["cases"]["default_reltol"]
+
+    def substituted(self, **replacements):
+        return {**self.cases, **replacements}
+
+    def test_current_record_replays_from_its_raw_logs(self):
+        data = self.record(self.record_id)
+        self.assertFalse(data["git"]["dirty"])
+        # The detector with RQPD (#100).
+        self.assertEqual(data["detector_sha256"],
+                         "521abb1ad3cab90efad8ff727d805e1bfc6fcd3dd92dcb687c3e7e5efbdcc7f5")
+        self.assertEqual(data["fixture_sha256"], self.cases["bench"]["fragment_sha256"])
+        self.assertEqual(list(self.cases), list(release_control.CASES))
+        checks = generate.manifest(release_control.RUNS)["checks"]
+        point = PvtPoint(CORNERS["ff"], -40, 4.5)
+        self.assertEqual(data["point"], point.as_dict())
+        expected = {"bench": "released", "timer_clamped": "rejected",
+                    "late_reassert": "rejected", "default_reltol": "released"}
+        for name, case in self.cases.items():
+            with self.subTest(case=name):
+                log = generate.HERE / "corners" / self.record_id / f"{name}.log.gz"
+                m = runner.parse_measurements(gzip.decompress(log.read_bytes()).decode())
+                self.assertEqual(m, case["measurements"])
+                # The current limits still grade the trace as recorded,
+                # unrelated failures included.
+                result = runner.PointResult(point, "ok", measurements=m)
+                self.assertEqual(report.evaluate_checks(checks, [result], {}), case["failures"])
+                self.assertEqual(case["required_outcome"], release_control.CASES[name][2])
+                self.assertEqual(case["outcome"], expected[name])
+                self.assertEqual(release_control.outcome(case), expected[name])
+                self.assertGreaterEqual(m["asserted_long"], 0)
+                self.assertEqual(m["lasttime_long"], 20e-3)
+        # A release holds 0.7 VDD from its first qualifying high to 20 ms.
+        for name in ("bench", "default_reltol"):
+            self.assertGreaterEqual(self.cases[name]["measurements"]["holdmargin_long"], 0)
+        failed = {name: [f["measurement"] for f in case["failures"]]
+                  for name, case in self.cases.items()}
+        self.assertEqual(failed, {
+            "bench": ["residual_short"],
+            "timer_clamped": ["released_short", "wratio_short", "released_long", "wratio_long"],
+            "late_reassert": ["residual_short", "released_long"],
+            "default_reltol": ["residual_short"],
+        })
+        # One fault never releases; the other releases and then re-asserts.
+        self.assertEqual(self.cases["timer_clamped"]["measurements"]["holdmargin_long"], -1)
+        late = self.cases["late_reassert"]["measurements"]
+        self.assertLess(late["holdmargin_long"], -1)
+        self.assertGreater(late["wratio_long"], 0.7)
+        self.assertTrue(data["negative_control_passed"])
+        self.assertTrue(release_control.control_passes(self.cases))
+
+    def test_the_solver_case_is_reported_and_never_required(self):
+        self.assertIsNone(release_control.CASES["default_reltol"][2])
+        self.assertEqual(self.cases["default_reltol"]["long_reltol"], "1e-3")
+        # It stuck before RQPD and was rejected; that record still passes.
+        earlier = self.record(self.earlier_id)["cases"]
+        self.assertEqual(release_control.outcome(self.stuck), "rejected")
+        self.assertTrue(release_control.control_passes(earlier))
+        errored = {**self.stuck, "simulator_status": "error", "measurements": {}, "failures": []}
+        for label, case in (("released", self.cases["bench"]), ("stuck", self.stuck),
+                            ("errored", errored)):
+            with self.subTest(solver_case=label):
+                self.assertTrue(release_control.control_passes(
+                    self.substituted(default_reltol=case)))
+
+    def test_control_fails_when_the_bench_does_not_release(self):
+        for label, trace in (("never releases", self.cases["timer_clamped"]),
+                             ("re-asserts", self.cases["late_reassert"]),
+                             ("latch stuck", self.stuck)):
+            with self.subTest(bench=label):
+                self.assertEqual(release_control.outcome(trace), "rejected")
+                self.assertFalse(release_control.control_passes(self.substituted(bench=trace)))
+
+    def test_control_fails_when_an_injected_fault_escapes(self):
+        for name in self.faults:
+            with self.subTest(fault=name):
+                escaped = self.substituted(**{name: self.cases["bench"]})
+                self.assertFalse(release_control.control_passes(escaped))
+
+    def test_only_a_measured_release_failure_is_a_rejection(self):
+        def without(case, measurement):
+            return [f for f in case["failures"] if f["measurement"] != measurement]
+
+        def measuring(case, **values):
+            return {**case, "measurements": {**case["measurements"], **values}}
+
+        short_run = {"measurement": "lasttime_long", "kind": "min", "limit": 20e-3,
+                     "value": 5e-3, "at": "ff_-40c_4.50v"}
+        for name in (*self.faults, "bench"):
+            case = self.cases[name]
+            unmeasured = {key: value for key, value in case["measurements"].items()
+                          if key != "released_long"}
+            variants = {
+                "simulator failed": {**case, "simulator_status": "failed"},
+                "simulator error": {**case, "simulator_status": "error", "measurements": {}},
+                "never asserted": measuring(case, asserted_long=-1),
+                "stopped early": {**measuring(case, lasttime_long=5e-3),
+                                  "failures": [*case["failures"], short_run]},
+                "release not measured": {**case, "measurements": unmeasured},
+            }
+            for label, variant in variants.items():
+                with self.subTest(case=name, variant=label):
+                    self.assertEqual(release_control.outcome(variant), "ungraded")
+                    self.assertFalse(release_control.control_passes(
+                        self.substituted(**{name: variant})))
+        for name in self.faults:
+            # Its other failed checks remain; only the release check now passes.
+            case = self.cases[name]
+            unrelated = {**measuring(case, released_long=1),
+                         "failures": without(case, "released_long")}
+            with self.subTest(case=name, variant="fails only another check"):
+                self.assertTrue(unrelated["failures"])
+                self.assertEqual(release_control.outcome(unrelated), "released")
+                self.assertFalse(release_control.control_passes(
+                    self.substituted(**{name: unrelated})))
+
+    def run_control(self, traces, edit=lambda path, content: content, errors=None):
+        """Run the module with each case's simulation replaced by a recorded trace.
+
+        ``edit`` changes a bench file on disk before the module loads it, and
+        ``errors`` collects what the module prints to stderr.
+        """
+        def run_case(bench, pdk, point, run_dir, **kwargs):
+            case = traces[run_dir.name]
+            return runner.PointResult(point, case["simulator_status"],
+                                      measurements=case["measurements"],
+                                      message=case["diagnostic"])
+
+        data = self.record(self.record_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            experiment = Path(tmp).resolve() / "sim" / "tb_flag"
+            pdk = SimpleNamespace(version=data["pdk"], variant=data["variant"])
+            output = StringIO()
+            with patch.object(generate, "HERE", experiment):
+                for path, content in generate.files().items():
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(edit(path, content))
+                with (
+                    patch.object(release_control, "find_pdk", return_value=pdk),
+                    patch.object(runner, "ngspice_version", return_value=data["engine"]),
+                    patch.object(release_control.toolchain, "check", return_value=[]),
+                    patch.object(runner, "run_point", side_effect=run_case) as run,
+                    redirect_stdout(output),
+                    redirect_stderr(errors or StringIO()),
+                ):
+                    status = release_control.main([])
+        return status, json.loads(output.getvalue()), run.call_count
+
+    def test_module_exit_status_follows_the_verdict(self):
+        status, evidence, runs = self.run_control(self.cases)
+        self.assertEqual((status, runs), (0, 4))
+        self.assertTrue(evidence["negative_control_passed"])
+        for name, case in self.cases.items():
+            with self.subTest(case=name):
+                replayed = evidence["cases"][name]
+                for key in ("long_reltol", "measurements", "failures", "required_outcome", "outcome"):
+                    self.assertEqual(replayed[key], case[key], key)
+        bench = evidence["cases"]["bench"]
+        self.assertEqual(evidence["detector_sha256"], generate.bc.sha256(generate.bc.detector_text()))
+        self.assertEqual(evidence["fixture_sha256"], bench["fragment_sha256"])
+        self.assertEqual(evidence["fixture_sha256"], evidence["cases"]["default_reltol"]["fragment_sha256"])
+        self.assertNotEqual(bench["manifest_sha256"], evidence["cases"]["default_reltol"]["manifest_sha256"])
+        self.assertEqual(evidence["bench_long_reltol"], "1e-4")
+
+        timed_out = {**self.cases["late_reassert"], "simulator_status": "error",
+                     "measurements": {}, "diagnostic": "ngspice timed out after 3000s"}
+        for label, traces in (
+            ("bench stuck", self.substituted(bench=self.stuck)),
+            ("clamp escapes", self.substituted(timer_clamped=self.cases["bench"])),
+            ("re-assertion escapes", self.substituted(late_reassert=self.cases["bench"])),
+            ("fault run errors", self.substituted(late_reassert=timed_out)),
+        ):
+            with self.subTest(traces=label):
+                status, evidence, _ = self.run_control(traces)
+                self.assertEqual(status, 1)
+                self.assertFalse(evidence["negative_control_passed"])
+        # The errored case stays visible in the record it fails.
+        self.assertEqual(evidence["cases"]["late_reassert"]["outcome"], "ungraded")
+        self.assertEqual(evidence["cases"]["late_reassert"]["diagnostic"], timed_out["diagnostic"])
+
+    def test_module_refuses_a_stale_bench_file(self):
+        def edited_netlist(path, content):
+            return content + "* edited\n" if path.suffix == ".spice" else content
+
+        def relaxed_release_check(path, content):
+            # Grading uses the generated limit; the record would name this one.
+            if path.name != testbench.MANIFEST_NAME:
+                return content
+            manifest = json.loads(content)
+            manifest["checks"]["released_long"]["min"] = 0
+            return json.dumps(manifest, indent=2) + "\n"
+
+        for name, edit in (("tb_flag.spice", edited_netlist),
+                           (testbench.MANIFEST_NAME, relaxed_release_check)):
+            with self.subTest(stale=name):
+                errors = StringIO()
+                with self.assertRaises(SystemExit) as refused:
+                    self.run_control(self.cases, edit, errors)
+                self.assertEqual(refused.exception.code, 2)
+                self.assertRegex(errors.getvalue(), rf"stale input: \S*{name}")

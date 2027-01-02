@@ -147,11 +147,13 @@ records have not been retaken on the trimmed circuit.
 
 The latch pull-down `RQPD` (#100) changed the detector again, to netlist
 SHA-256 `521abb1a…dcc7f5`. Only the power-up `tb_immunity` record
-`20270101-190026-cc973a1` and the `tb_sense_bias` record
-`20270101-192207-ba10e25` were taken on it. Every other record named in this
-file predates it and has not been retaken, including those on the trimmed
-detector `17ba477f…e5dacc`. Where this file says "current detector" for one of
-them, it means the detector before `RQPD`.
+`20270101-190026-cc973a1`, the `tb_sense_bias` record
+`20270101-192207-ba10e25` and the one-point `tb_flag` release-checker control
+`20270102-024818-2eec447-release-control` (#154) were taken on it. Every other
+record named in this file predates it and has not been retaken, including the
+row 4 grid and those on the trimmed detector `17ba477f…e5dacc`. Where this
+file says "current detector" for one of them, it means the detector before
+`RQPD`.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -509,10 +511,40 @@ level once. It is still `fail`:
 - At 10 pF the residual allocation misses at all 45 points and the width at the
   nine `ss` points (#96, #114). All widths equal those of the superseded record.
 
-The [release-checker control](tb_flag/records/20261230-release-control-first-high.json)
-(`python3 -m sim.tb_flag.release_control`) shows `released_long` accepting the
-bench and rejecting a clamped timer, a late re-assertion and the retained
-`reltol=1e-3` condition.
+### Release-checker control (#154)
+
+`python3 -m sim.tb_flag.release_control` runs four cases at `ff_-40c_4.50v`,
+10 nF, 5 µs maximum step, on the local ngspice. It exits 0 when
+`released_long` accepts the bench and rejects two injected faults: a clamped
+timer, which never releases, and a late re-assertion, which releases and is
+pulled low at 15 ms. Each of the three must simulate, assert and run to 20 ms,
+and a fault counts as rejected only when `released_long` itself fails. The
+fourth case repeats the bench at ngspice's default `reltol=1e-3`. It is
+recorded with the others and is not required.
+
+| Record | Detector | Bench | Clamped timer | Late re-assertion | `reltol=1e-3` | Control |
+|---|---|---|---|---|---|---|
+| [`20270102-024818-2eec447-release-control`](tb_flag/records/20270102-024818-2eec447-release-control.json), [raw logs](tb_flag/corners/20270102-024818-2eec447-release-control/) | with `RQPD`, `521abb1a…dcc7f5` | released, +0.239 V | rejected, never released | rejected, -3.146 V | released, +0.263 V | pass |
+| [`20261230-release-control-first-high`](tb_flag/records/20261230-release-control-first-high.json) | before `RQPD`, `17ba477f…e5dacc` | released, +0.244 V | rejected, never released | rejected, -3.146 V | stuck, rejected | pass |
+
+The voltages are the hold margin: the minimum of FLAG minus 0.7 VDD from the
+first qualifying high to 20 ms.
+
+Until #154 the control also required the `reltol=1e-3` case to be rejected.
+That held on the detector before `RQPD`, where the run leaves the latch at its
+balance point. On the detector with `RQPD` the same run releases, so the
+control exited 1 while the checker still caught both faults. Whether that run
+sticks depends on the solver's step sequence, which a circuit change moves, so
+it is now an observation. The earlier record passes under either rule and
+stays the evidence for the earlier detector.
+
+The control covers one point and one step. It does not show that `reltol=1e-3`
+releases at other points or steps on this detector, and it is not a row 4
+result: the grid above has not been retaken with `RQPD`. Failures of other
+checks stay in each case's list and do not change its outcome. On the detector
+with `RQPD` the 10 pF residual misses its ±2-point allocation at +10.46 points
+in the bench, late re-assertion and `reltol=1e-3` cases (#96, #114), and the
+clamped timer also fails the 10 pF release and both widths.
 
 ### Timing resistor length
 
