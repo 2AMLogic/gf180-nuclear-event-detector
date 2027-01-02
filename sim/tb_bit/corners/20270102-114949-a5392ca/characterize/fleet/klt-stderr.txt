@@ -1,0 +1,2 @@
+klt: batch job klt-sim-be61f3a94c35 submitting to s3://<bucket>/jobs/klt-sim-be61f3a94c35
+klt: batch job klt-sim-be61f3a94c35 state=running elapsed=32s instance=i-093af024900f2f5b0

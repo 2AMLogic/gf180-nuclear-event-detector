@@ -49,4 +49,8 @@ The joint-population TEST exercise at both endpoints is tracked in #120. Each dr
 
 ## Recorded result
 
-The [45-point fleet record](records/20261231-004840-ee9ed41.md) on detector `17ba477f…5dacc` is **fail**: 332 cases pass, 36 fail and none is an error. The misses are all 10 pF widths above 13 µs at the nine `ss` points (#141). The [summary in the simulation README](../README.md) gives the limiting cases. The [two-point probe](records/20261229-185956-b9d520d.md) used the detector from before the timing-resistor trim.
+The [45-point fleet record](records/20270102-114949-a5392ca.md) on detector `96774678…76af38` is **pass**: all 360 normal and stressed cases, the six characterization cases and the two disconnected controls. The detector has the faster timer comparator and the power-up clamp (#141). The widest 10 pF pulse is 12.32 µs, at `ss` / 125 °C / 5.5 V. The [summary in the simulation README](../README.md#experiments) gives the limiting cases.
+
+It supersedes the [earlier fleet record](records/20261231-004840-ee9ed41.md) on detector `17ba477f…5dacc`, which failed 36 cases, all 10 pF widths above 13 µs at the nine `ss` points. The [two-point probe](records/20261229-185956-b9d520d.md) used the detector from before the timing-resistor trim.
+
+**Solver tolerance.** The first run on the current detector used ngspice's default `reltol=1e-3` for the 10 nF transients. In [its native stage](records/20270102-112051-3bc726f-native-default-reltol.json) 24 of 180 cases never released, all at 10 nF. The run was stopped there. The latch was left at its balance point by the solver, the artifact #118 found in row 4. With 2 ns breakpoints around the reset the same detector releases at all 45 points at either tolerance ([`tb_flag_reset`](../tb_flag_reset/README.md)). The 10 nF transients now use `reltol=1e-4`. No limit changed.

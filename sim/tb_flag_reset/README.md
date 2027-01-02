@@ -61,11 +61,37 @@ case, the bench at `reltol=1e-3`, is reported and not required (#154).
 is that control on the detector with the latch pull-down `RQPD`
 (`521abb1a…dcc7f5`), where the `reltol=1e-3` case releases. In
 [`20261230-release-control-first-high`](../tb_flag/records/20261230-release-control-first-high.json),
-taken before `RQPD`, it stays stuck. The result below also predates `RQPD`:
-this bench has not been re-run on that detector. See
+taken before `RQPD`, it stays stuck.
+[`20270102-112210-3bc726f-release-control`](../tb_flag/records/20270102-112210-3bc726f-release-control.json)
+passes on the detector with the faster timer comparator. See
 [Release-checker control](../README.md#release-checker-control-154).
 
-## Result: adequately driven in simulation
+## Result on the fast timer: adequately driven, with less margin (#141)
+
+[`20270102-112413-3bc726f`](records/20270102-112413-3bc726f.md) is `pass`, 45
+of 45 points, on detector `96774678…76af38`. It supersedes
+`20261230-062815-4745d83`. The faster comparator ends its own drive sooner, so
+the margin is about an eighth of what it was. The latch still settles more than
+ten times faster than the drive lasts.
+
+| Quantity, worst over 45 points | Slow timer, `20261230-062815-4745d83` | Fast timer |
+|---|---:|---:|
+| Margin, drive − requirement, 2 ns and 0.5 ns | 151 ns | 19.4 ns, `ff_-40c_5.50v` |
+| Slack, settled to end of drive | 150 ns | 18.8 ns, `ff_-40c_5.50v` |
+| Requirement, after crossover | at most 0 ns | at most 0 ns |
+| Settle, after crossover | 1.7 ns | 1.6 ns, `ss_125c_4.50v` |
+| Drive change, 2 ns to 0.5 ns | 0.20 % | 0.47 % |
+| `g5u` and `g1u` runs left stuck, of 90 | 1 | **29** |
+
+The last row is the solver artifact described below, at `reltol=1e-3` with no
+breakpoints around the reset. The shorter drive is easier for a long step to
+jump, so the artifact is much more common on this detector. All three resolved
+runs release at every point, including the one at `reltol=1e-3`, and so do all
+90 row 4 transients at `reltol=1e-4`. **A 10 nF transient on this detector must
+use `reltol=1e-4` or resolve the reset.** Mismatch and layout parasitics have
+not been applied to the 19 ns margin.
+
+## Result on the slow timer
 
 [`20261230-062815-4745d83`](records/20261230-062815-4745d83.md) is `pass`,
 45 of 45 points. It supersedes `20261230-054929-6b992f9`, whose post-drive

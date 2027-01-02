@@ -71,10 +71,9 @@ PDK needed). Under the hood the CLI is the generic harness:
   act, and the resistor has no local term. The tests grade that record,
   negative controls included.
 - [`tb_immunity/`](tb_immunity/README.md) grades the three supply disturbances
-  in row 6. Power-up record `20270101-190026-cc973a1` **passes** at 180 of 180
-  points, at both step limits, on the detector with the latch pull-down `RQPD`
-  (#100). It supersedes `20261229-034830-8d8bdad`, which failed at 173 of 180
-  points on the first capture. The step and sine-ripple fixtures start
+  in row 6. Power-up record `20270102-113550-3bc726f` **passes** at 180 of 180
+  points, at both step limits, on the current detector (#141). It supersedes
+  `20270101-190026-cc973a1`, which passed on the detector before #141. The step and sine-ripple fixtures start
   with the rail settled and TEST at 0 V. The trimmed detector's archive, taken
   before `RQPD`, reports 180 passing steps and 450 passing ripple points. **Grid
   verification is incomplete** because the archive lacks per-unit fleet provenance.
@@ -112,18 +111,15 @@ PDK needed). Under the hood the CLI is the generic harness:
   commands are under *Replaying `tb_flag`* below.
 - [`tb_bit/`](tb_bit/README.md) exercises the internal TEST injection at both
   threshold and timing endpoints. The
-  [45-point fleet record](tb_bit/records/20261231-004840-ee9ed41.md) on the
-  trimmed detector `17ba477f…5dacc` is **fail**: 332 cases pass, 36 fail and
-  none is an error. All 36 misses are 10 pF widths above the 13 µs limit, at
-  the nine `ss` points, both settings, native and stressed TEST (up to
-  13.96 µs; #141, following #96 and #114). All 10 nF cases pass (7.81 to
-  12.15 ms), as do the characterization and disconnected controls. The limiting
-  delay is 129.5 ns (`ss` / 125 °C / 5.5 V, 10 µA, 10 nF, stressed TEST)
-  against 200 ns. The smallest delivered/trip ratio is 1.68 under stress,
-  against 1.25. The worst current spread is 0.200 at 10 µA and 0.128 at 1 mA,
-  against 0.25. It supersedes, as the current TEST result, the
-  [two-point probe](tb_bit/records/20261229-185956-b9d520d.md) taken on the
-  pre-trim detector.
+  [45-point fleet record](tb_bit/records/20270102-114949-a5392ca.md) on the
+  current detector **passes** all 360 normal and stressed cases, with no case
+  missing or in error (#141). Widths are 7.92 to 12.32 µs at 10 pF and
+  7.79 to 12.11 ms at 10 nF. The limiting delay is 129.9 ns against
+  200 ns (`ss_125c_5.50v`, 10 µA, 10 pF, stress TEST). The smallest
+  delivered/trip ratio is 1.68 against 1.25. The characterization passes and the
+  disconnected control gives no assertion. It supersedes
+  [`20261231-004840-ee9ed41`](tb_bit/records/20261231-004840-ee9ed41.md), which
+  failed 36 cases on the 10 pF width at the nine `ss` points.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
 Record `20270101-192207-ba10e25` (`tb_sense_bias`, pass) grades the detector
@@ -134,9 +130,11 @@ supersedes ran, `20261229-024233-d866546` (pass, before the #94, #105 and #100
 changes). That one superseded
 `20261228-123012-631d066` (fail), which graded the previous input stage (issue
 #90; see `studies/input_stage/`). Record `20261228-133613-631d066`
-(`tb_standby`, fail) was taken on that previous circuit and has not been re-run
-on the current one; two points on the current detector are in the
-[power-up supersession note](tb_immunity/records/20270101-190026-cc973a1-supersedes.md).
+(`tb_standby`, fail) was taken on that previous circuit. Record
+`20270102-114438-3bc726f` supersedes it and **passes** at all 45 points on the
+current detector (#141). Every setting settles with `FLAG` released, and the
+smallest margin is 241.7 µA (`ff` / −40 °C / 5.5 V at 1 mA, limit 1490 µA). No
+selftest was run beside it.
 The December 16 record `20261216-014222-8d697b7` graded the
 archived versions of both benches. Earlier records stay as evidence.
 
@@ -146,14 +144,25 @@ Where they say "current detector" they mean the one before the trim. Those
 records have not been retaken on the trimmed circuit.
 
 The latch pull-down `RQPD` (#100) changed the detector again, to netlist
-SHA-256 `521abb1a…dcc7f5`. Only the power-up `tb_immunity` record
-`20270101-190026-cc973a1`, the `tb_sense_bias` record
-`20270101-192207-ba10e25` and the one-point `tb_flag` release-checker control
-`20270102-024818-2eec447-release-control` (#154) were taken on it. Every other
-record named in this file predates it and has not been retaken, including the
-row 4 grid and those on the trimmed detector `17ba477f…e5dacc`. Where this
-file says "current detector" for one of them, it means the detector before
-`RQPD`.
+SHA-256 `521abb1a…dcc7f5`. The faster timer comparator and the power-up clamp
+(#141) changed it to the **current** netlist,
+`967746787c28a80afc72fb0cf726430d450022a325b0bdc3131d0420b576af38`. These
+records were taken on it:
+
+| Bench | Record | Result |
+|---|---|---|
+| `tb_flag` grid (row 4) | [`20270102-112049-3bc726f`](tb_flag/records/20270102-112049-3bc726f.md) | pass, 45 of 45 points |
+| `tb_bit` grid (row 5) | [`20270102-114949-a5392ca`](tb_bit/records/20270102-114949-a5392ca.md) | pass, 360 of 360 cases |
+| `tb_immunity` power-up (row 6) | [`20270102-113550-3bc726f`](tb_immunity/records/20270102-113550-3bc726f.md) | pass, 180 of 180 points |
+| `tb_standby` grid (rows 7 and 8) | [`20270102-114438-3bc726f`](tb_standby/records/20270102-114438-3bc726f.md) | pass, 45 of 45 points |
+| `tb_flag_reset` | [`20270102-112413-3bc726f`](tb_flag_reset/records/20270102-112413-3bc726f.md) | pass, 45 of 45 points |
+| `tb_flag` nominal and width control | [`20270102-112113-3bc726f-nominal`](tb_flag/records/20270102-112113-3bc726f-nominal.json) | pass, control rejected as intended |
+| `tb_flag` release control | [`20270102-112210-3bc726f-release-control`](tb_flag/records/20270102-112210-3bc726f-release-control.json) | pass |
+
+Every other record named in this file predates it and has not been retaken,
+including `tb_threshold`, `tb_response`, `tb_sense_bias` and the supply-step and
+ripple grid. Where this file says "current detector" for one of them, it means
+the detector at that time.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -403,9 +412,12 @@ pull-up to VDD.
 
 | Node | Nominal total | Pad | Estimated DUT pin at nominal | Other fixture | External component |
 |---|---:|---:|---:|---:|---:|
-| CSET | 10 pF | 2.966 pF | 1.697 pF | 0.50 pF | 4.837 pF |
-| CSET | 10,000 pF | 2.966 pF | 1.697 pF | 0.50 pF | 9,994.837 pF |
+| CSET | 10 pF | 2.966 pF | 0.106 pF | 0.50 pF | 6.428 pF |
+| CSET | 10,000 pF | 2.966 pF | 0.106 pF | 0.50 pF | 9,996.428 pF |
 | FLAG | 10 pF | 2.79 pF | 0.076 pF | 2.134 pF | 5 pF receiver |
+
+The shorter timer input pair (#141) cut the CSET pin estimate from 1.697 pF.
+Records before #141 used 4.837 pF and 9,994.837 pF external parts.
 
 The external timing parts stay fixed on the grid. The CSET pad estimate is
 the midpoint of the 2.845–3.087 pF `in_s` PAD range in decision 0004.
@@ -433,9 +445,37 @@ spread in the cited Liberty data. The resistance voltage coefficient,
 instance-local spread and physical junction leakage at the VDD-tied well
 (decision 0007) also remain unverified.
 
-### Measured result
+### Current grid result: pass (#141)
 
-The current detector has both timing-resistor body lengths trimmed by 0.974
+[`20270102-112049-3bc726f`](tb_flag/records/20270102-112049-3bc726f.md) meets
+every row 4 check at all 45 points on detector `96774678…76af38`. It supersedes
+`20261230-054929-6b992f9` (fail). The limits, loads, receiver and solver
+settings are unchanged. Only the nominal pin estimate moved with the circuit.
+
+| Check | 10 pF, before (`20261230-054929-6b992f9`) | 10 pF, now | 10 nF, now (both steps) |
+|---|---:|---:|---:|
+| Width, 7–13 µs or 7–13 ms | 9.03 to 13.96 µs, 9 misses | **7.92 to 12.32 µs** | 7.79 to 12.11 ms |
+| Width at the nine `ss` points | 13.36 to 13.96 µs | **12.05 to 12.32 µs** | — |
+| Resistance share (±24 points) | -21.69 to +21.66 | -21.69 to +21.66 | -21.69 to +21.66 |
+| Capacitance share (±4 points) | -1.32 to +0.96 | -0.02 to +0.03 | within ±0.001 |
+| Residual (±2 points) | +10.46 to +19.25, 45 misses | **+0.90 to +1.58** | -0.65 to -0.34 |
+| Largest low, settled or pulse (≤1.0 V) | 0.066 V | 0.066 V | 0.066 V |
+| Released to 0.7 VDD | 45/45 | 45/45 | 90/90 |
+
+The limiting point is `ss` / 125 °C / 5.5 V for both the width (0.68 µs of
+margin) and the residual (0.42 points, 42 ns). The 5 µs minus 1 µs width is
+-0.040 to +0.012 µs. At tt / 5 V / 27 °C the
+[nominal run](tb_flag/records/20270102-112113-3bc726f-nominal.json) measures
+9.988 µs and 9.825 ms. Its two control fixtures measure 10.000 and 14.000 ms,
+and the second fails the width and resistance checks as intended.
+
+The comparator change is in the
+[timer study](studies/timer_comparator/README.md#adoption-with-a-power-up-clamp-141).
+The sections below describe earlier detectors.
+
+### Measured result on the trimmed detector (#105)
+
+This detector has both timing-resistor body lengths trimmed by 0.974
 (#105; netlist SHA-256
 `17ba477f8e32d89e129b9d4b3dbd1273f08e22909d8d81adbb42977317e5dacc`).
 At tt / 5 V / 27 °C the driver held on measured 0.03861 V, both pulses
@@ -446,7 +486,7 @@ the 10 nF checks passed. The two control widths were 9.99997 ms and
 intended. [Nominal measurements](tb_flag/records/20261229-195846-ed62732-nominal.json)
 and [raw logs](tb_flag/corners/20261229-195846-ed62732-nominal/).
 
-### Grid result: fail
+### Earlier grid results: fail
 
 Two 45-point fleet grids used the same fixture, PDK
 (`open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`) and engine
@@ -497,9 +537,9 @@ by at least 150 ns over the 45 points
 solver tolerance, so the circuit is unchanged and the row 4 10 nF runs now use
 `reltol=1e-4`.
 [`20261230-054929-6b992f9`](tb_flag/records/20261230-054929-6b992f9.md)
-is the current row 4 record. It supersedes `20261230-005836-ca44d63`, which
+is the row 4 record on the trimmed detector. It supersedes `20261230-005836-ca44d63`, which
 superseded the trimmed grid above but checked only that FLAG reached the high
-level once. It is still `fail`:
+level once. It is `fail`:
 
 - All 90 10 nF transients (45 points at 5 µs and 1 µs) release, with no 10 nF
   check missed. FLAG stays at or above 0.7 VDD from its first qualifying high
@@ -524,6 +564,7 @@ recorded with the others and is not required.
 
 | Record | Detector | Bench | Clamped timer | Late re-assertion | `reltol=1e-3` | Control |
 |---|---|---|---|---|---|---|
+| [`20270102-112210-3bc726f-release-control`](tb_flag/records/20270102-112210-3bc726f-release-control.json), [raw logs](tb_flag/corners/20270102-112210-3bc726f-release-control/) | fast timer and clamp, `96774678…76af38` | released, +0.039 V | rejected, never released | rejected, -3.146 V | released, +0.757 V | pass |
 | [`20270102-024818-2eec447-release-control`](tb_flag/records/20270102-024818-2eec447-release-control.json), [raw logs](tb_flag/corners/20270102-024818-2eec447-release-control/) | with `RQPD`, `521abb1a…dcc7f5` | released, +0.239 V | rejected, never released | rejected, -3.146 V | released, +0.263 V | pass |
 | [`20261230-release-control-first-high`](tb_flag/records/20261230-release-control-first-high.json) | before `RQPD`, `17ba477f…e5dacc` | released, +0.244 V | rejected, never released | rejected, -3.146 V | stuck, rejected | pass |
 
@@ -539,10 +580,11 @@ it is now an observation. The earlier record passes under either rule and
 stays the evidence for the earlier detector.
 
 The control covers one point and one step. It does not show that `reltol=1e-3`
-releases at other points or steps on this detector, and it is not a row 4
-result: the grid above has not been retaken with `RQPD`. Failures of other
+releases at other points or steps, and it is not a row 4 result. On the
+current detector it often does not release: see
+[`tb_flag_reset`](tb_flag_reset/README.md#result-on-the-fast-timer-adequately-driven-with-less-margin-141). Failures of other
 checks stay in each case's list and do not change its outcome. On the detector
-with `RQPD` the 10 pF residual misses its ±2-point allocation at +10.46 points
+with `RQPD` and the slow timer the 10 pF residual misses its ±2-point allocation at +10.46 points
 in the bench, late re-assertion and `reltol=1e-3` cases (#96, #114), and the
 clamped timer also fails the 10 pF release and both widths.
 
