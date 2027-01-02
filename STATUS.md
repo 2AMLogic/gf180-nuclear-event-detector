@@ -30,7 +30,7 @@ Design stage: schematic-sim
 grades 3 of 11 T1 items `met` — design sources (1), testbenches shipped (9)
 and repo hygiene (10). The schematic and derived SPICE netlist are committed
 and attested. The [simulation records](sim/README.md#experiments) under
-`sim/tb_*/records/` include passing deterministic runs for FLAG, built-in
-TEST, power-up and standby on this netlist. [Full corner and statistical
-verification remain incomplete](ROADMAP.md#where-it-stands). There is no
-layout or silicon yet.
+`sim/tb_*/records/` include passing deterministic runs for sensing
+bias, FLAG, built-in TEST, power-up and standby on this netlist. [Full corner
+and statistical verification remain incomplete](ROADMAP.md#where-it-stands).
+There is no layout or silicon yet.

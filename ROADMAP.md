@@ -34,20 +34,18 @@ Each pass below applies only to the cases measured on the indicated circuit.
 
 | Spec row and bench | On the current detector | Earlier evidence and limits |
 | --- | --- | --- |
-| 1 · `tb_sense_bias` | No grid yet. | The [sense-bias grid](sim/tb_sense_bias/records/20270101-192207-ba10e25.md) passed before PR #158. |
+| 1 · `tb_sense_bias` | The [sense-bias grid](sim/tb_sense_bias/records/20270102-161935-b1040b6.md) passed 45/45 points, with its [selftest](sim/tb_sense_bias/records/20270102-161935-b1040b6-selftest.md). | The junction area still needs its layout check. |
 | 2 · `tb_threshold` | No threshold grid or statistical result. | The [deterministic pass](sim/tb_threshold/records/20261229-092817-21146d8.md) predates the timing-resistor trim. The [latest statistical record](sim/tb_threshold/records/20261229-225951-4c75186.md) reports `error` and withdraws the sample selection. |
 | 3 · `tb_response` | No rerun yet. | The [pre-trim grid](sim/tb_response/records/20261230-035820-ec38a59/result.json) **failed**. [Worker provenance](sim/tb_response/records/20261230-043842-36e98b4-worker-provenance.json) covers only 66 of 722 units. |
 | 4 · `tb_flag` | The [deterministic grid](sim/tb_flag/records/20270102-112049-3bc726f.md) and the separate [`tb_flag_reset` check](sim/tb_flag_reset/records/20270102-112413-3bc726f.md) each passed 45/45 points. | Joint samples and timing-resistor characterization remain outstanding. |
 | 5 · `tb_bit` | [Built-in TEST](sim/tb_bit/records/20270102-114949-a5392ca.md) passed 360/360 normal and stressed cases. | TEST still needs row 2’s joint draws. |
 | 6 · `tb_immunity` | [Power-up](sim/tb_immunity/records/20270102-113550-3bc726f.md) passed 180/180 points. | The [earlier supply-step and ripple grid](sim/tb_immunity/records/20261230-062222-d7255c4-worker-provenance.md) lacks per-unit worker provenance. |
-| 7 and 8 · `tb_standby` | [Standby](sim/tb_standby/records/20270102-114438-3bc726f.md) passed 45/45 points at the sampled settings. | No companion selftest. Standby current between samples remains unverified. Row 8 also requires supply coverage across the other benches and `pplus_u` qualification. |
+| 7 and 8 · `tb_standby` | [Standby](sim/tb_standby/records/20270102-114438-3bc726f.md) passed 45/45 points at the sampled settings, with its [selftest](sim/tb_standby/records/20270102-114438-3bc726f-selftest.md). | Standby current between samples remains unverified. Row 8 also requires supply coverage across the other benches and `pplus_u` qualification. |
 | 9 · Area | No [layout](layout/), so no [area measurement](measurements/). | Measure the DRC-clean GDS. |
 | 10 · Claims | The [claims check](signoff/check.py) and human review apply to every change. | [Decision 0010](spec/decisions/0010-claims.md) covers tracked files, commit messages and PR text. |
 
 ## Now
 
-- **#160** covers the row 1 grid and selftest on the current detector,
-  plus the missing standby selftest.
 - **Rerun rows 2 and 3 in that order.** No open issue tracks either rerun.
   Measure rising and falling trips with `tb_threshold` at both endpoints over
   the 45-point grid. Then run [`tb_response`](sim/tb_response/README.md)

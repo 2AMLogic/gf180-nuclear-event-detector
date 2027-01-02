@@ -122,24 +122,33 @@ PDK needed). Under the hood the CLI is the generic harness:
   failed 36 cases on the 10 pF width at the nine `ss` points.
 
 The standby and sensing-bias benches use a generated manifest and SPICE fragment.
-Record `20270101-192207-ba10e25` (`tb_sense_bias`, pass) grades the detector
-with the latch pull-down `RQPD` (#100) over the full grid: 45 of 45 points,
-smallest net charge transfer 0.997 against 0.9. No selftest was run beside it;
-the bench manifest is the one the `-selftest.md` companion of the record it
-supersedes ran, `20261229-024233-d866546` (pass, before the #94, #105 and #100
-changes). That one superseded
+Record [`20270102-161935-b1040b6`](tb_sense_bias/records/20270102-161935-b1040b6.md)
+(`tb_sense_bias`, **pass**) grades row 1 on the current detector (#141) over
+the full grid: 45 of 45 points, smallest net charge transfer 0.997 against 0.9,
+lowest `V(SENSE)` 1.335 V (`ss` / 125 °C / 4.5 V). In its
+[selftest](tb_sense_bias/records/20270102-161935-b1040b6-selftest.md), 192 of
+192 measurements move across corners in the normal grid and none in the
+sabotaged one. It supersedes `20270101-192207-ba10e25` (pass, on the detector
+before #141, no selftest), which superseded `20261229-024233-d866546` (pass,
+before the #94, #105 and #100 changes). That one superseded
 `20261228-123012-631d066` (fail), which graded the previous input stage (issue
-#90; see `studies/input_stage/`). Record `20261228-133613-631d066`
-(`tb_standby`, fail) was taken on that previous circuit. Record
-`20270102-114438-3bc726f` supersedes it and **passes** at all 45 points on the
-current detector (#141). Every setting settles with `FLAG` released, and the
-smallest margin is 241.7 µA (`ff` / −40 °C / 5.5 V at 1 mA, limit 1490 µA). No
-selftest was run beside it.
+#90; see `studies/input_stage/`).
+
+Record `20261228-133613-631d066` (`tb_standby`, fail) was taken on that
+previous input stage. Record `20270102-114438-3bc726f` supersedes it and
+**passes** at all 45 points on the current detector (#141). Every setting
+settles with `FLAG` released, and the smallest margin is 241.7 µA (`ff` /
+−40 °C / 5.5 V at 1 mA, limit 1490 µA). In its
+[selftest](tb_standby/records/20270102-114438-3bc726f-selftest.md), 207 of 253
+measurements move in the normal grid and none in the sabotaged one. The other
+46 are the `settled` and `budgetmiss` flags, which hold their passing value at
+every point.
+
 The December 16 record `20261216-014222-8d697b7` graded the
 archived versions of both benches. Earlier records stay as evidence.
 
-The timing-resistor trim (#105) changed the detector after the `tb_threshold`,
-`tb_standby` and `tb_response` records named in this file.
+The timing-resistor trim (#105) changed the detector after the `tb_threshold`
+and `tb_response` records named in this file.
 Where they say "current detector" they mean the one before the trim. Those
 records have not been retaken on the trimmed circuit.
 
@@ -151,18 +160,21 @@ records were taken on it:
 
 | Bench | Record | Result |
 |---|---|---|
+| `tb_sense_bias` grid (row 1) | [`20270102-161935-b1040b6`](tb_sense_bias/records/20270102-161935-b1040b6.md) | pass, 45 of 45 points |
+| `tb_sense_bias` selftest | [`20270102-161935-b1040b6-selftest`](tb_sense_bias/records/20270102-161935-b1040b6-selftest.md) | pass, control rejected as intended |
 | `tb_flag` grid (row 4) | [`20270102-112049-3bc726f`](tb_flag/records/20270102-112049-3bc726f.md) | pass, 45 of 45 points |
 | `tb_bit` grid (row 5) | [`20270102-114949-a5392ca`](tb_bit/records/20270102-114949-a5392ca.md) | pass, 360 of 360 cases |
 | `tb_immunity` power-up (row 6) | [`20270102-113550-3bc726f`](tb_immunity/records/20270102-113550-3bc726f.md) | pass, 180 of 180 points |
 | `tb_standby` grid (rows 7 and 8) | [`20270102-114438-3bc726f`](tb_standby/records/20270102-114438-3bc726f.md) | pass, 45 of 45 points |
+| `tb_standby` selftest | [`20270102-114438-3bc726f-selftest`](tb_standby/records/20270102-114438-3bc726f-selftest.md) | pass, control rejected as intended |
 | `tb_flag_reset` | [`20270102-112413-3bc726f`](tb_flag_reset/records/20270102-112413-3bc726f.md) | pass, 45 of 45 points |
 | `tb_flag` nominal and width control | [`20270102-112113-3bc726f-nominal`](tb_flag/records/20270102-112113-3bc726f-nominal.json) | pass, control rejected as intended |
 | `tb_flag` release control | [`20270102-112210-3bc726f-release-control`](tb_flag/records/20270102-112210-3bc726f-release-control.json) | pass |
 
 Every other record named in this file predates it and has not been retaken,
-including `tb_threshold`, `tb_response`, `tb_sense_bias` and the supply-step and
-ripple grid. Where this file says "current detector" for one of them, it means
-the detector at that time.
+including `tb_threshold`, `tb_response` and the supply-step and ripple grid.
+Where this file says "current detector" for one of them, it means the detector
+at that time.
 
 - `tb_standby/` — rows 7 and 8 (records 0007, 0008): the inactive supply
   current at 23 `R_set` settings. The bench checks settling over its final
@@ -264,7 +276,7 @@ These are the options the two December 28 records ran with (submitted with
 `--submit-only` and collected with `--attach-from`, see below; the
 `tb_sense_bias` record `20261229-024233-d866546` used 16 units per job, a
 1,800 s unit timeout and `--capacity-wait 3600`, and the current one ran as a
-single 45-unit job with the same timeout): eight workers, two-corner
+single 45-unit job with a 1,200 s timeout): eight workers, two-corner
 negative controls, and `--max-units-per-job 8`, which splits a grid into
 concurrent fleet jobs of at most eight points under the fleet's 3,600 s job
 ceiling; the record then lists every job. The unit timeout is per bench.
@@ -312,8 +324,8 @@ command grades both its normal and sabotaged jobs and prints a **new**
 workspace containing the validated `selftest-result.md`.
 
 ```bash
-# the record being replaced; for tb_sense_bias: 20270101-192207-ba10e25
-prior_record=20261228-133613-631d066
+# the record being replaced; for tb_sense_bias: 20270102-161935-b1040b6
+prior_record=20270102-114438-3bc726f
 python3 -m sim.harness.cli run "$bench" "${batch[@]}" --attach-from "$grid_workspace" \
   --supersedes "$prior_record"
 python3 -m sim.harness.cli selftest "$bench" "${batch[@]}" --corners tt,ff \
