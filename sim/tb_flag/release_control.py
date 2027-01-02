@@ -37,7 +37,6 @@ import sys
 import tempfile
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
 
 from sim.harness import report, runner, testbench, toolchain
 from sim.harness.corners import CORNERS, PvtPoint
@@ -112,8 +111,7 @@ def main(argv=None):
     point = PvtPoint(CORNERS[POINT[0]], POINT[1], POINT[2])
     cases = {}
     for name, (extra, reltol, required) in CASES.items():
-        with patch.object(g, "LONG_RELTOL", reltol):
-            manifest = g.manifest(RUNS)
+        manifest = g.manifest(RUNS, long_reltol=reltol)
         text = fragment if extra is None else f"{fragment}{extra}\n"
         bench = replace(
             tb, netlist_bytes=text.encode("utf-8"),
