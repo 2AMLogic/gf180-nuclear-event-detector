@@ -12,7 +12,7 @@ import bench_common as bc
 HERE = Path(__file__).resolve().parent
 BENCH = "tb_flag"
 # pF. Centre the fixed external parts on the nominal pre-layout pin estimates.
-CSET_PIN = 0.108
+CSET_PIN = 0.106
 CSET_PAD = 2.966   # midpoint of the in_s PAD values in decision 0004
 CSET_FIXTURE = 0.50
 FLAG_PIN = 0.076

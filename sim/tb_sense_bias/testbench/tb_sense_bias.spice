@@ -1,7 +1,7 @@
 * tb_sense_bias.spice -- GENERATED FILE, do not edit.
 * Derived by python3 sim/tb_sense_bias/generate.py from
 *   design/gf180_nuclear_event_detector.spice
-*     sha256 622840da5358c1df9c3b42a7acf341d80fa643955350724cfb124b4b2c958008
+*     sha256 967746787c28a80afc72fb0cf726430d450022a325b0bdc3131d0420b576af38
 *     (gf180_nuclear_event_detector, embedded verbatim below) plus this bench's stimulus;
 * python3 sim/tb_sense_bias/generate.py --check fails when this file is stale.
 *
@@ -170,8 +170,6 @@ XMOTT OTS GBP VDD VDD pfet_06v0 w=96u l=4u nf=1 m=1
 + ad='int((1+1)/2) * 96u/1 * 0.18u' as='int((1+2)/2) * 96u/1 * 0.18u' pd='2*int((1+1)/2) * (96u/1 + 0.18u)' ps='2*int((1+2)/2) * (96u/1 + 0.18u)' nrd='0.18u / 96u' nrs='0.18u / 96u' sa=0 sb=0 sd=0
 XMOT2N RCMP OT1 GND GND nfet_06v0 w=4u l=1u nf=1 m=1
 + ad='int((1+1)/2) * 4u/1 * 0.18u' as='int((1+2)/2) * 4u/1 * 0.18u' pd='2*int((1+1)/2) * (4u/1 + 0.18u)' ps='2*int((1+2)/2) * (4u/1 + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0
-XMOTFB OT1 RCMP GND GND nfet_06v0 w=0.5u l=15u nf=1 m=1
-+ ad='int((1+1)/2) * 0.5u/1 * 0.18u' as='int((1+2)/2) * 0.5u/1 * 0.18u' pd='2*int((1+1)/2) * (0.5u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.5u/1 + 0.18u)' nrd='0.18u / 0.5u' nrs='0.18u / 0.5u' sa=0 sb=0 sd=0
 XMOT2P RCMP GBP VDD VDD pfet_06v0 w=40u l=4u nf=1 m=1
 + ad='int((1+1)/2) * 40u/1 * 0.18u' as='int((1+2)/2) * 40u/1 * 0.18u' pd='2*int((1+1)/2) * (40u/1 + 0.18u)' ps='2*int((1+2)/2) * (40u/1 + 0.18u)' nrd='0.18u / 40u' nrs='0.18u / 40u' sa=0 sb=0 sd=0
 XMTPU RCMP VREF VDD VDD pfet_06v0 w=0.5u l=50u nf=1 m=1
@@ -195,6 +193,12 @@ XMPBQ2 QB Q NQBM VDD pfet_06v0 w=6u l=1u nf=1 m=1
 XMFLAG FLAG Q GND GND nfet_06v0 w=20u l=1u nf=1 m=2
 + ad='int((1+1)/2) * 20u/1 * 0.18u' as='int((1+2)/2) * 20u/1 * 0.18u' pd='2*int((1+1)/2) * (20u/1 + 0.18u)' ps='2*int((1+2)/2) * (20u/1 + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0
 XRQPD GND Q GND ppolyf_u_1k_6p0 r_width=1u r_length=500u m=1
+XMPQH QHOLD GND VDD VDD pfet_06v0 w=0.3u l=50u nf=1 m=1
++ ad='int((1+1)/2) * 0.3u/1 * 0.18u' as='int((1+2)/2) * 0.3u/1 * 0.18u' pd='2*int((1+1)/2) * (0.3u/1 + 0.18u)' ps='2*int((1+2)/2) * (0.3u/1 + 0.18u)' nrd='0.18u / 0.3u' nrs='0.18u / 0.3u' sa=0 sb=0 sd=0
+XMNQH QHOLD VREF GND GND nfet_06v0 w=10u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 10u/1 * 0.18u' as='int((1+2)/2) * 10u/1 * 0.18u' pd='2*int((1+1)/2) * (10u/1 + 0.18u)' ps='2*int((1+2)/2) * (10u/1 + 0.18u)' nrd='0.18u / 10u' nrs='0.18u / 10u' sa=0 sb=0 sd=0
+XMQCL Q QHOLD GND GND nfet_06v0 w=5u l=1u nf=1 m=1
++ ad='int((1+1)/2) * 5u/1 * 0.18u' as='int((1+2)/2) * 5u/1 * 0.18u' pd='2*int((1+1)/2) * (5u/1 + 0.18u)' ps='2*int((1+2)/2) * (5u/1 + 0.18u)' nrd='0.18u / 5u' nrs='0.18u / 5u' sa=0 sb=0 sd=0
 .ends gf180_nuclear_event_detector
 
 .param t0=300n

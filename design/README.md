@@ -130,20 +130,30 @@ For nonstandard installs, set `XSCHEM_BINARY`, `XSCHEM_SHAREDIR`, or
 | Reference current servo | `MR`, `MR2`, `MNR`, `MPRU`, `OTA_R` | 0002 | `OTA_R` holds the `R_SET` pin at `V_ref`, so the pin current is `V_ref / R_set`. `MR2`/`MNR` feed a 1/20 copy to the NMOS mirror that ratios the hysteresis and test currents. |
 | 1.0 V reference | `MB1`-`MB3`, `DB1`, `DB2`, `RBA`, `RBB`, `RPTAT`, `RREF`, `OTA_BG`, `MPSU`, `MNSUD`, `MNSU` | 0002, 0004 | Current-mode bandgap: `OTA_BG` equalises the two `P+/Nwell` diode branches (1 and 16 units), giving a CTAT current in `RBA`/`RBB` and a PTAT current in `RPTAT`; their sum in `RREF` is `V_ref`. `MPSU`/`MNSUD`/`MNSU` start it and are cut off by `V_ref` once it runs. `MBB`/`MNB` and `MBP`/`MNBP` provide the NMOS (`NB`) and PMOS (`GBP`) bias copies the other blocks use. |
 | Timing current | `RPINT`, `RNINT`, `MPI`, `MTC`, `MTIU`, `OTA_I` | 0004, 0007 | `OTA_I` holds the top of `R_int` at `V_ref`, so `MPI` carries `V_ref / R_int` = 1 µA; `MTC` mirrors it into `CSET`. `R_int` is the record's compensated series pair, `ppolyf_u_1k_6p0` (1139.58 µm) + `pplus_u` (4295.34 µm), both 2 µm wide and trimmed by 0.974 from the record's estimate (issue #105); the p+ well is at VDD (record 0007's conditional exception). |
-| Stretcher | `MRST`, `OTA_T`, `MTPU`, `MNQ1`-`MPBQ2`, `RQPD`, `MFLAG` | 0004 | One-shot: `TRIG` sets a NOR latch (`Q`), which turns on the open-drain `MFLAG` and releases `CSET`; the 1 µA charges `CSET` from ground until `OTA_T` sees `V_ref`, which resets the latch and closes `MRST`. Width is `R_int · C_total`. |
+| Stretcher | `MRST`, `OTA_T`, `MTPU`, `MNQ1`-`MPBQ2`, `RQPD`, `MPQH`, `MNQH`, `MQCL`, `MFLAG` | 0004 | One-shot: `TRIG` sets a NOR latch (`Q`), which turns on the open-drain `MFLAG` and releases `CSET`; the 1 µA charges `CSET` from ground until `OTA_T` sees `V_ref`, which resets the latch and closes `MRST`. Width is `R_int · C_total`. |
 
-The four `OTA_*` groups are the same two-stage amplifier: a long-channel
-PMOS-input pair with an NMOS mirror load, then an NMOS common-source output
+The four `OTA_*` groups share one two-stage topology: a PMOS-input pair
+with an NMOS mirror load, then an NMOS common-source output
 with a PMOS load from `GBP` (rail-to-rail output, output-side input
 non-inverting). `COR`, `COB` and `COI` are its MIM Miller capacitors; the
 bandgap's copy has a resistor tail because it cannot depend on the bias it
-starts. `MPRU` and `MTIU` hold the two servo pass devices off until their
+starts. `OTA_R`, `OTA_B` and `OTA_I` use long channels (40 µm input pair).
+`OTA_T` runs open loop as the timer comparator and is sized for speed (issue
+#141): 2 µm input and 1 µm mirror lengths, a 96 µm wide tail (32 times the
+others' tail width), a 4 µm wide second-stage pull-down and a 40 µm wide
+pull-up. `MPRU` and `MTIU` hold the two servo pass devices off until their
 amplifiers are biased, and `MTPU` pulls up the timer comparator's
 reset output during startup. Before either NOR gate can drive strongly,
 `RQPD` gives `Q` a DC path to ground. This biases the latch toward the
 released state even before the comparator can reset it. The 500-square
 high-resistance poly strip (nominally 500 kΩ) loads the high state by about
 10 µA at 5 V. Its terminals are at ground potential when `Q` is low.
+The faster timer comparator can drop its reset output while the supply is
+still too low for the NOR gates to hold `Q`, which `RQPD` alone does not
+prevent. `MQCL` therefore clamps `Q` to ground until the reference is up
+(issue #141). `MPQH` pulls its gate, `QHOLD`, to the full supply and `MNQH`
+pulls it low once `V_ref` exceeds an NMOS threshold. In normal operation
+`QHOLD` rests within a few millivolts of ground and the clamp is off.
 
 ## Status of this capture
 
@@ -195,7 +205,7 @@ qualification record 0007 requires has not been done; the MIM capacitors are
 about 0.02 mm² of the record 0009 area budget before layout; and the
 `TEST` pin has no internal pull-down.
 
-The native xschem 3.4.7 regression compares all 72 MOS instances, including
+The native xschem 3.4.7 regression compares all 75 MOS instances, including
 the model, pin order, nets and every effective MOS parameter. It also
 exports a fixture with instance overrides, rotation and mirroring.
 

@@ -96,7 +96,7 @@
     "alter rhold = 1e16",
     "alter rholdb = 1e16",
     "save v(flag) v(vdd) v(xdut.trig) v(xdut.q) v(xdut.qb)",
-    "alter cext = 9996.426p",
+    "alter cext = 9996.428p",
     "save v(flag) v(vdd) v(pin_c) v(xdut.trig) v(xdut.q) v(xdut.qb) v(xdut.rcmp)",
     "option reltol=1e-3",
     "tran 5u 0.02 0 5u",

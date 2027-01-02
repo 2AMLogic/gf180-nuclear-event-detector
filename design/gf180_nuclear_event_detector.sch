@@ -1057,20 +1057,6 @@ C {devices/lab_pin.sym} 1580 4910 1 1 {name=l74_S lab=GND}
 N 1580 4840 1620 4840 {lab=GND}
 C {devices/lab_pin.sym} 1620 4840 0 0 {name=l74_B lab=GND}
 
-C {symbols/nfet_06v0.sym} 2080 4840 0 0 {name=MOTFB
-model=nfet_06v0
-W=0.5u
-L=15u
-}
-N 2100 4810 2100 4770 {lab=OT1}
-C {devices/lab_pin.sym} 2100 4770 1 0 {name=l86_D lab=OT1}
-N 2060 4840 2020 4840 {lab=RCMP}
-C {devices/lab_pin.sym} 2020 4840 0 1 {name=l86_G lab=RCMP}
-N 2100 4870 2100 4910 {lab=GND}
-C {devices/lab_pin.sym} 2100 4910 1 1 {name=l86_S lab=GND}
-N 2100 4840 2140 4840 {lab=GND}
-C {devices/lab_pin.sym} 2140 4840 0 0 {name=l86_B lab=GND}
-
 C {symbols/pfet_06v0.sym} 1820 4840 0 0 {name=MOT2P
 model=pfet_06v0
 W=40u
@@ -1237,3 +1223,45 @@ N 520 5310 520 5350 {lab=GND}
 C {devices/lab_pin.sym} 520 5350 1 1 {name=l86_M lab=GND}
 N 500 5280 460 5280 {lab=GND}
 C {devices/lab_pin.sym} 460 5280 0 1 {name=l86_B lab=GND}
+
+C {symbols/pfet_06v0.sym} 780 5280 0 0 {name=MPQH
+model=pfet_06v0
+W=0.3u
+L=50u
+}
+N 800 5310 800 5350 {lab=QHOLD}
+C {devices/lab_pin.sym} 800 5350 1 1 {name=l92_D lab=QHOLD}
+N 760 5280 720 5280 {lab=GND}
+C {devices/lab_pin.sym} 720 5280 0 1 {name=l92_G lab=GND}
+N 800 5250 800 5210 {lab=VDD}
+C {devices/lab_pin.sym} 800 5210 1 0 {name=l92_S lab=VDD}
+N 800 5280 840 5280 {lab=VDD}
+C {devices/lab_pin.sym} 840 5280 0 0 {name=l92_B lab=VDD}
+
+C {symbols/nfet_06v0.sym} 1040 5280 0 0 {name=MNQH
+model=nfet_06v0
+W=10u
+L=1u
+}
+N 1060 5250 1060 5210 {lab=QHOLD}
+C {devices/lab_pin.sym} 1060 5210 1 0 {name=l93_D lab=QHOLD}
+N 1020 5280 980 5280 {lab=VREF}
+C {devices/lab_pin.sym} 980 5280 0 1 {name=l93_G lab=VREF}
+N 1060 5310 1060 5350 {lab=GND}
+C {devices/lab_pin.sym} 1060 5350 1 1 {name=l93_S lab=GND}
+N 1060 5280 1100 5280 {lab=GND}
+C {devices/lab_pin.sym} 1100 5280 0 0 {name=l93_B lab=GND}
+
+C {symbols/nfet_06v0.sym} 1300 5280 0 0 {name=MQCL
+model=nfet_06v0
+W=5u
+L=1u
+}
+N 1320 5250 1320 5210 {lab=Q}
+C {devices/lab_pin.sym} 1320 5210 1 0 {name=l94_D lab=Q}
+N 1280 5280 1240 5280 {lab=QHOLD}
+C {devices/lab_pin.sym} 1240 5280 0 1 {name=l94_G lab=QHOLD}
+N 1320 5310 1320 5350 {lab=GND}
+C {devices/lab_pin.sym} 1320 5350 1 1 {name=l94_S lab=GND}
+N 1320 5280 1360 5280 {lab=GND}
+C {devices/lab_pin.sym} 1360 5280 0 0 {name=l94_B lab=GND}
