@@ -53,6 +53,18 @@ python3 -m sim.harness.cli run sim/tb_flag_reset --backend batch --max-workers 8
 python3 -m sim.tb_flag.release_control   # release-checker negative control
 ```
 
+The last command is `tb_flag`'s release-checker control: four cases at
+`ff_-40c_4.50v` on the local ngspice. It exits 0 when `released_long` accepts
+the bench and rejects a clamped timer and a late re-assertion. Its fourth
+case, the bench at `reltol=1e-3`, is reported and not required (#154).
+[`20270102-024818-2eec447-release-control`](../tb_flag/records/20270102-024818-2eec447-release-control.json)
+is that control on the detector with the latch pull-down `RQPD`
+(`521abb1a…dcc7f5`), where the `reltol=1e-3` case releases. In
+[`20261230-release-control-first-high`](../tb_flag/records/20261230-release-control-first-high.json),
+taken before `RQPD`, it stays stuck. The result below also predates `RQPD`:
+this bench has not been re-run on that detector. See
+[Release-checker control](../README.md#release-checker-control-154).
+
 ## Result: adequately driven in simulation
 
 [`20261230-062815-4745d83`](records/20261230-062815-4745d83.md) is `pass`,
