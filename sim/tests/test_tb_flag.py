@@ -20,7 +20,7 @@ from sim.harness.corners import (
     resolve_corners,
     supply_points,
 )
-from sim.tb_flag import generate, nominal, summarize
+from sim.tb_flag import generate, nominal, release_control, summarize
 
 
 class FlagBench(unittest.TestCase):
@@ -43,6 +43,118 @@ class FlagBench(unittest.TestCase):
         changed = [a.split()[0] for a, b in zip(source.splitlines(), trimmed) if a != b]
         self.assertEqual(len(trimmed), len(source.splitlines()))
         self.assertEqual(changed, ["XRPINT", "XRNINT"])
+
+
+def long_reltol_lines(manifest):
+    """The solver commands and the evidence notes that name the tolerance."""
+    return ([line for line in manifest["analyses"] if "reltol" in line],
+            [note for note in manifest["evidence"]["notes"] if "reltol" in note])
+
+
+class LongReltol(unittest.TestCase):
+    """The 10 nF tolerance is an argument of one manifest (issue #148)."""
+
+    def test_command_and_note_agree_at_both_tolerances(self):
+        for reltol in ("1e-4", "1e-3"):
+            with self.subTest(reltol=reltol):
+                manifest = generate.manifest(long_reltol=reltol)
+                commands, notes = long_reltol_lines(manifest)
+                self.assertEqual(commands, [f"option reltol={reltol}"] * 2)
+                self.assertEqual(notes, [
+                    f"The 10 nF transients run at reltol {reltol}; the 10 pF run and the "
+                    "operating points keep ngspice's default (issue #118)."])
+                lines = generate.analyses(long_reltol=reltol)
+                self.assertEqual(manifest["analyses"], generate.bc.declare_constants(lines))
+                # As the note says: the pin ramp and the 10 pF run precede the
+                # first command, and each 10 nF transient follows its own.
+                self.assertEqual(
+                    [line for line in lines if line.startswith(("tran ", "option reltol"))],
+                    ["tran 100n 445u 0 100n", "tran 10n 2.5e-05 0 10n",
+                     f"option reltol={reltol}", "tran 5u 0.02 0 5u",
+                     f"option reltol={reltol}", "tran 1u 0.02 0 1u"])
+
+    def test_an_override_changes_one_manifest_and_not_the_default(self):
+        committed = json.loads((generate.HERE / "testbench" / "tb.json").read_text())
+        files = generate.files()
+        loose = generate.manifest(long_reltol="1e-3")
+        self.assertEqual(generate.LONG_RELTOL, "1e-4")
+        self.assertEqual(generate.manifest(), committed)
+        self.assertEqual(generate.manifest(long_reltol=generate.LONG_RELTOL), committed)
+        self.assertEqual(generate.files(), files)
+        self.assertEqual(long_reltol_lines(committed)[0], ["option reltol=1e-4"] * 2)
+        # The two commands and the note differ, and nothing else.
+        default_text = json.dumps(committed, indent=2).splitlines()
+        loose_text = json.dumps(loose, indent=2).splitlines()
+        self.assertEqual(len(loose_text), len(default_text))
+        changed = [(a, b) for a, b in zip(default_text, loose_text) if a != b]
+        self.assertEqual(len(changed), 3)
+        self.assertEqual([a.replace("1e-4", "1e-3") for a, _ in changed], [b for _, b in changed])
+
+
+class ReleaseControl(unittest.TestCase):
+    """Replay the archived control: each case's tolerance reaches only its own manifest."""
+    record_id = "20261230-release-control-first-high"
+
+    def test_each_case_passes_its_tolerance_to_its_own_manifest(self):
+        archive = json.loads((generate.HERE / "records" / f"{self.record_id}.json").read_text())
+        make_manifest = generate.manifest
+        calls, runs = [], []
+
+        def manifest(*args, **kwargs):
+            # The module default must be untouched while any case is generated.
+            calls.append((args, kwargs, generate.LONG_RELTOL))
+            return make_manifest(*args, **kwargs)
+
+        def run_case(bench, pdk, point, run_dir, **kwargs):
+            frozen = (run_dir / "frozen" / testbench.MANIFEST_NAME).read_bytes()
+            runs.append((run_dir.name, bench, frozen))
+            case = archive["cases"][run_dir.name]
+            return runner.PointResult(point, "ok", measurements=case["measurements"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            experiment = Path(tmp).resolve() / "sim" / "tb_flag"
+            pdk = SimpleNamespace(version=archive["pdk"], variant=archive["variant"])
+            output = StringIO()
+            with patch.object(generate, "HERE", experiment):
+                for path, content in generate.files().items():
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(content)
+                with (
+                    patch.object(generate, "manifest", side_effect=manifest),
+                    patch.object(release_control, "find_pdk", return_value=pdk),
+                    patch.object(runner, "ngspice_version", return_value=archive["engine"]),
+                    patch.object(release_control.toolchain, "check", return_value=[]),
+                    patch.object(runner, "run_point", side_effect=run_case),
+                    redirect_stdout(output),
+                    redirect_stderr(StringIO()),
+                ):
+                    status = release_control.main([])
+        evidence = json.loads(output.getvalue())
+
+        expected = {"bench": "1e-4", "timer_clamped": "1e-4", "late_reassert": "1e-4",
+                    "default_reltol": "1e-3"}
+        self.assertEqual([name for name, _, _ in runs], list(expected))
+        self.assertEqual(calls, [((release_control.RUNS,), {"long_reltol": reltol}, "1e-4")
+                                 for reltol in expected.values()])
+        for name, bench, frozen in runs:
+            with self.subTest(case=name):
+                reltol = expected[name]
+                manifest = json.loads(bench.manifest_bytes)
+                self.assertEqual(manifest, make_manifest(release_control.RUNS, long_reltol=reltol))
+                self.assertEqual(frozen, bench.manifest_bytes)
+                commands, notes = long_reltol_lines(manifest)
+                # One 10 nF run here, after the 10 pF one.
+                self.assertEqual(commands, [f"option reltol={reltol}"])
+                self.assertEqual([line for line in bench.analyses if "reltol" in line], commands)
+                self.assertEqual(len(notes), 1)
+                self.assertIn(f"run at reltol {reltol};", notes[0])
+                recorded = evidence["cases"][name]
+                self.assertEqual(recorded["long_reltol"], reltol)
+                # The current checks still grade the archived measurements as recorded.
+                self.assertEqual(recorded["failures"], archive["cases"][name]["failures"])
+        self.assertEqual(generate.LONG_RELTOL, "1e-4")
+        self.assertTrue(evidence["negative_control_passed"])
+        self.assertEqual(status, 0)
 
 
 class RecordedNominal(unittest.TestCase):

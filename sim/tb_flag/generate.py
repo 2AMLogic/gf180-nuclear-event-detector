@@ -32,7 +32,8 @@ TEST_END = "3.002u"
 # Solver tolerance for the 10 nF transients. At ngspice's default 1e-3 one
 # accepted step can jump the latch's regenerative reset and leave it at its
 # unstable balance point; see sim/tb_flag_reset (issue #118). No ratified
-# threshold or width limit depends on this setting.
+# threshold or width limit depends on this setting. It is the default of
+# ``long_reltol``; a caller that needs another value passes its own.
 LONG_RELTOL = "1e-4"
 WIDTH_LIMIT = {"min": 0.70, "max": 1.30}
 ALLOCATIONS = {"resistive": 24, "capacitive": 4, "residual": 2}
@@ -162,7 +163,7 @@ def sustained_release():
     ]
 
 
-def analyses(runs=RUNS, *, pin_pf=CSET_PIN):
+def analyses(runs=RUNS, *, pin_pf=CSET_PIN, long_reltol=LONG_RELTOL):
     lines = [
         "op",
         "let const.dc_vol_v = v(flag)",
@@ -194,7 +195,7 @@ def analyses(runs=RUNS, *, pin_pf=CSET_PIN):
     ]
     for tag, total, step, stop in runs:
         if total == 10000:
-            lines.append(f"option reltol={LONG_RELTOL}")
+            lines.append(f"option reltol={long_reltol}")
         lines += [
             f"alter cext = {external_pf(total, pin_pf):.10g}p",
             "let const.lumped_pf = (@cext[capacitance]+@ccpad[capacitance]+@ccfix[capacitance])*1e12",
@@ -220,7 +221,7 @@ def analyses(runs=RUNS, *, pin_pf=CSET_PIN):
     return lines
 
 
-def manifest(runs=RUNS, *, pin_pf=CSET_PIN):
+def manifest(runs=RUNS, *, pin_pf=CSET_PIN, long_reltol=LONG_RELTOL):
     measures = {name: f"const.{name}" for name in (
         "dc_vol_v", "dc_gate_ratio", "rint_mohm", "cset_pin_pf", "flag_pin_pf", "flag_total_pf", "fixture_pf",
     )}
@@ -254,12 +255,12 @@ def manifest(runs=RUNS, *, pin_pf=CSET_PIN):
         "netlist": "tb_flag.spice", "netlist_provenance": "schematic (embedded derived detector)",
         "nominal_supply_v": 5, "supply_tolerance": 0.1, "temperatures_c": [-40, 27, 125],
         "corners": ["mos"], "options": ["method=gear"],
-        "analyses": bc.declare_constants(analyses(runs, pin_pf=pin_pf)),
+        "analyses": bc.declare_constants(analyses(runs, pin_pf=pin_pf, long_reltol=long_reltol)),
         "measure": measures, "checks": checks,
         "evidence": {"notes": [
             "Receiver margins use instantaneous VDD. A missing V_IL crossing pair fails width. In that case width and the unavailable residual are encoded as zero; the allocation table marks the missing measurement.",
             "CSET totals include a fixed 2.966 pF pad, 0.50 pF fixture, the external part and the pin capacitance estimated from matched 200 us ramps over the timing swing. FLAG includes a 2.79 pF pad, 5 pF receiver, fixture and measured asserted-state pin capacitance.",
-            f"The 10 nF transients run at reltol {LONG_RELTOL}; the 10 pF run and the operating points keep ngspice's default (issue #118).",
+            f"The 10 nF transients run at reltol {long_reltol}; the 10 pF run and the operating points keep ngspice's default (issue #118).",
             "Pre-layout estimates. Pad, package and part tolerances, frequency-dependent pin loading, R_int voltage coefficient, local resistor spread and physical junction leakage at the VDD-tied well (0007) remain unverified.",
         ]},
     }
