@@ -755,7 +755,7 @@
         "role": "source",
         "path": "sim/tb_bit/generate.py",
         "passed": true,
-        "content_hash": "sha256:c7b7e7a3ec5f0f74e2d762f2e0ee4f3e47c170e5034faddc6dadceee3895d5ee",
+        "content_hash": "sha256:8385c3647d6505dc1f3c88217f1404f192c4f6036b64a2347d3391bf8bc0d1e4",
         "testbenches": [
           "sim/tb_bit/testbench/tb_bit.spice"
         ]

@@ -177,8 +177,8 @@ programmed values (`1.0 V / R_set`). At those same points, `FLAG` crossed
 Full record 0005 grading remains open. At 1 mA, the
 uninitialized DC operating point can leave the latch in an asserted state.
 A power-up from 0 V is a transient, graded by `sim/tb_immunity`: with `RQPD`
-the flag stays released at all 180 points of record
-`20270101-190026-cc973a1` (issue #100), and a pulse after the ramp still
+and `MQCL` the flag stays released at all 180 points of record
+`20270102-113550-3bc726f` (issue #141), and a pulse after the ramp still
 asserts and releases it (`sim/tb_immunity/post_ramp/`).
 
 The first capture regulated `SENSE` with an auxiliary amplifier driving the

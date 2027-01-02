@@ -1,5 +1,11 @@
 # Timer comparator sizing
 
+**Outcome (#141).** The detector now carries the `resized` comparator with a
+power-up clamp on the latch, and no feedback device. See
+[Adoption with a power-up clamp](#adoption-with-a-power-up-clamp-141). The
+sections before it are the #114 study, taken on the detector before the latch
+pull-down `RQPD`.
+
 The 15 µm feedback trial brings the residual inside ±2 percentage points
 at both endpoints across all 45 PVT points. On two 1 ms power-up ramps,
 the same circuit asserts FLAG where the baseline keeps it released.
@@ -124,6 +130,52 @@ driver off and FLAG released, including at the two cold regression points.
 The opposing step verdicts make startup convergence part of that decision
 in #100. Choosing the narrower 100 µs–1 ms fallback instead would require
 a separate decision record and new endpoint evidence. [Decision 0004](../../../spec/decisions/0004-flag-output.md)
+
+## Adoption with a power-up clamp (#141)
+
+Issue #100 added `RQPD`, a 500 kΩ pull-down on the latch output `Q`. On that
+detector the 15 µm feedback trial meets every row 4 limit at all 45 points
+([record](../../tb_flag/records/20270102-105206-b0df333.md)) and both cold
+ramps above pass. The full power-up grid still fails at one other point
+([record](../../tb_immunity/records/20270102-105856-b0df333.md)): `ff`, −40 °C,
+5.0 V, 1 mA, where `FLAG` asserts at the 1 µs step and not at 0.5 µs.
+
+The [startup screen](records/20270102-startup-screen.json) ran the 1 ms ramp at
+45 PVT points and both settings for each trial. The table counts failures out
+of 90. [Simulator logs](records/20270102-startup-screen-logs.tar.gz)
+
+| Variant, all with `RQPD` | 1 µs | 0.5 µs | 0.25 µs |
+|---|---:|---:|---:|
+| `resized`, no feedback | 30 | 30 | 30 |
+| `resized`, `RQPD` halved to 250 µm | 24 | 24 | — |
+| 15 µm feedback | 1 | 0 | 0 |
+| 15 µm feedback, `RQPD` halved | 1 (another point) | 0 | — |
+| 25 µm feedback | 6 | 7 | — |
+
+Two mechanisms are at work.
+
+- **Without feedback the failure is converged.** The larger tail lets `OT1`
+  rise while VDD is still near 1.3 V, so `RCMP` drops before the NOR gates can
+  hold `Q` low.
+- **With 15 µm feedback it depends on the step.** At the failing
+  point `RCMP` stays high until VDD is 1.5 V, then falls within one 1 µs step,
+  and `Q` rises in that same step although `QB` was high before it. A solver
+  step that spans the edge can land the bistable latch in its other state.
+
+The adopted circuit drops the feedback and clamps `Q` instead. `MQCL` holds `Q`
+at ground while `QHOLD` is high. `MPQH` holds `QHOLD` at the supply until
+`MNQH` sees `V_ref`. The comparator output settles under the clamp, so nothing
+else in the latch switches when the clamp releases. All 180 power-up points
+pass and the two steps agree within 3.3 mV
+([record](../../tb_immunity/records/20270102-113550-3bc726f.md)).
+
+| Measurement and limit, 45 points | 15 µm feedback (rejected) | Adopted |
+|---|---:|---:|
+| 10 pF width, 7–13 µs | 7.924–12.322 µs | 7.923–12.322 µs |
+| 10 pF residual, largest magnitude, ±2 pp | +1.822 | +1.579 |
+| Power-up points passed | 179 of 180 | 180 of 180 |
+
+Replay the screen with the commands in `startup_screen.py`.
 
 ## Reproduction
 
