@@ -134,8 +134,10 @@ class ReleaseControl(unittest.TestCase):
         expected = {"bench": "1e-4", "timer_clamped": "1e-4", "late_reassert": "1e-4",
                     "default_reltol": "1e-3"}
         self.assertEqual([name for name, _, _ in runs], list(expected))
-        self.assertEqual(calls, [((release_control.RUNS,), {"long_reltol": reltol}, "1e-4")
-                                 for reltol in expected.values()])
+        # The first call is the check that the committed bench is current.
+        self.assertEqual(calls[0], ((), {}, "1e-4"))
+        self.assertEqual(calls[1:], [((release_control.RUNS,), {"long_reltol": reltol}, "1e-4")
+                                     for reltol in expected.values()])
         for name, bench, frozen in runs:
             with self.subTest(case=name):
                 reltol = expected[name]
@@ -498,8 +500,12 @@ class ReleaseControlVerdict(unittest.TestCase):
                 self.assertFalse(release_control.control_passes(
                     self.substituted(**{name: unrelated})))
 
-    def run_control(self, traces, stale=False):
-        """Run the module with each case's simulation replaced by a recorded trace."""
+    def run_control(self, traces, edit=lambda path, content: content, errors=None):
+        """Run the module with each case's simulation replaced by a recorded trace.
+
+        ``edit`` changes a bench file on disk before the module loads it, and
+        ``errors`` collects what the module prints to stderr.
+        """
         def run_case(bench, pdk, point, run_dir, **kwargs):
             case = traces[run_dir.name]
             return runner.PointResult(point, case["simulator_status"],
@@ -514,14 +520,14 @@ class ReleaseControlVerdict(unittest.TestCase):
             with patch.object(generate, "HERE", experiment):
                 for path, content in generate.files().items():
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(content + ("* edited\n" if stale and path.suffix == ".spice" else ""))
+                    path.write_text(edit(path, content))
                 with (
                     patch.object(release_control, "find_pdk", return_value=pdk),
                     patch.object(runner, "ngspice_version", return_value=data["engine"]),
                     patch.object(release_control.toolchain, "check", return_value=[]),
                     patch.object(runner, "run_point", side_effect=run_case) as run,
                     redirect_stdout(output),
-                    redirect_stderr(StringIO()),
+                    redirect_stderr(errors or StringIO()),
                 ):
                     status = release_control.main([])
         return status, json.loads(output.getvalue()), run.call_count
@@ -558,7 +564,23 @@ class ReleaseControlVerdict(unittest.TestCase):
         self.assertEqual(evidence["cases"]["late_reassert"]["outcome"], "ungraded")
         self.assertEqual(evidence["cases"]["late_reassert"]["diagnostic"], timed_out["diagnostic"])
 
-    def test_module_refuses_a_stale_fixture(self):
-        with self.assertRaises(SystemExit) as refused:
-            self.run_control(self.cases, stale=True)
-        self.assertEqual(refused.exception.code, 2)
+    def test_module_refuses_a_stale_bench_file(self):
+        def edited_netlist(path, content):
+            return content + "* edited\n" if path.suffix == ".spice" else content
+
+        def relaxed_release_check(path, content):
+            # Grading uses the generated limit; the record would name this one.
+            if path.name != testbench.MANIFEST_NAME:
+                return content
+            manifest = json.loads(content)
+            manifest["checks"]["released_long"]["min"] = 0
+            return json.dumps(manifest, indent=2) + "\n"
+
+        for name, edit in (("tb_flag.spice", edited_netlist),
+                           (testbench.MANIFEST_NAME, relaxed_release_check)):
+            with self.subTest(stale=name):
+                errors = StringIO()
+                with self.assertRaises(SystemExit) as refused:
+                    self.run_control(self.cases, edit, errors)
+                self.assertEqual(refused.exception.code, 2)
+                self.assertRegex(errors.getvalue(), rf"stale input: \S*{name}")

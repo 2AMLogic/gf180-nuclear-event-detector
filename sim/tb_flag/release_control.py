@@ -95,10 +95,16 @@ def main(argv=None):
         detector = g.bc.detector_text()
     except (OSError, ValueError, g.bc.DetectorError) as exc:
         parser.error(str(exc))
+    # The record names the detector, the bench manifest and its release check, so
+    # both captured files must be the ones derived from the committed detector.
+    expected = g.files(detector)
+    for path, captured in (
+        (tb.directory / testbench.MANIFEST_NAME, tb.captured_manifest()),
+        (tb.netlist, tb.captured_netlist()),
+    ):
+        if captured != expected[path].encode("utf-8"):
+            parser.error(f"stale input: {path}")
     fragment = tb.captured_netlist().decode("utf-8")
-    # The record names the detector, so the fixture must be the one derived from it.
-    if fragment != g.fragment(detector):
-        parser.error(f"stale input: {tb.netlist}")
     pdk = find_pdk()
     engine = runner.ngspice_version()
     python = platform.python_version()
