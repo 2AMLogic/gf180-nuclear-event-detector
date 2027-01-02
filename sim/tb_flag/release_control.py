@@ -1,20 +1,30 @@
-"""Negative control for the row 4 release checker (issue #118).
+"""Negative control for the row 4 release checker (issues #118, #154).
 
 python3 -m sim.tb_flag.release_control [--record NEW.json]
 
-Three cases at one PVT point, one ngspice process each, all graded by the
+Four cases at one PVT point, one ngspice process each, all graded by the
 manifest's own checks (receiver thresholds and width limits unchanged):
 
-- ``bench``: the committed fixture. FLAG must release at 10 nF.
+- ``bench``: the committed fixture. FLAG must release at 10 nF and stay at or
+  above 0.7 VDD to the 20 ms observation end.
 - ``timer_clamped``: 500 kOhm from CSET to ground holds the 1 uA timing ramp
   below the 1 V reference, so FLAG asserts and can never release. Independent
   of any solver setting.
 - ``late_reassert``: a switch pulls FLAG low at 15 ms, after a good release,
   and holds it there. Independent of any solver setting.
-- ``default_reltol``: the 10 nF run at ngspice's default reltol 1e-3, the
-  retained failing condition at this point.
+- ``default_reltol``: the 10 nF run at ngspice's default reltol 1e-3. Reported,
+  not required.
 
-The last three must assert and be rejected by ``released_long``.
+The verdict is the first three: the bench is accepted by ``released_long`` and
+each injected fault asserts and is rejected by it. A case that did not
+simulate, did not assert or stopped before 20 ms is ungraded and meets neither
+requirement. A failure of another check is not a rejection.
+
+``default_reltol`` takes no part in the verdict. Whether that run leaves the
+latch at its balance point depends on the solver's step sequence, which any
+change to the circuit moves: it stuck on the detector before the latch
+pull-down RQPD and releases on the one with it (issue #154). Its outcome,
+measurements and failures are recorded beside the others.
 """
 
 from __future__ import annotations
@@ -41,45 +51,67 @@ REASSERT = ("vlate late 0 PWL(0 0 15m 0 15.001m 1)\n"
             ".model swlate sw vt=0.5 vh=0 ron=10 roff=1e15")
 # The 10 pF run precedes the 10 nF one, as in the grid.
 RUNS = tuple(run for run in g.RUNS if run[0] in ("short", "long"))
-# name: (extra netlist line, reltol of the 10 nF run)
-CASES = {"bench": (None, g.LONG_RELTOL), "timer_clamped": (CLAMP, g.LONG_RELTOL),
-         "late_reassert": (REASSERT, g.LONG_RELTOL),
-         "default_reltol": (None, "1e-3")}
+RELEASED, REJECTED, UNGRADED = "released", "rejected", "ungraded"
+# name: (extra netlist line, reltol of the 10 nF run, outcome the verdict
+# requires; None for a reported observation)
+CASES = {"bench": (None, g.LONG_RELTOL, RELEASED),
+         "timer_clamped": (CLAMP, g.LONG_RELTOL, REJECTED),
+         "late_reassert": (REASSERT, g.LONG_RELTOL, REJECTED),
+         "default_reltol": (None, "1e-3", None)}
 
 
-def rejected(case):
-    """True when the trace asserted and the release check refused it."""
+def outcome(case):
+    """How ``released_long`` graded one case's 10 nF trace.
+
+    ``released``: it simulated, FLAG asserted, the run reached its 20 ms end
+    and the check passed. ``rejected``: the same, and the check's own limit
+    refused the measured value. ``ungraded``: anything else, such as a
+    simulator error, a missing measurement, no assertion or a short run.
+    Failures of the remaining checks (``residual_short`` among them) do not
+    change the outcome and stay in the case's failure list.
+    """
+    measured = case["measurements"]
+    if (case["simulator_status"] != "ok"
+            or any(f"{name}_long" not in measured for name in ("asserted", "released", "lasttime"))
+            or measured["asserted_long"] < 0):
+        return UNGRADED
     failed = {failure["measurement"] for failure in case["failures"]}
-    return (case["simulator_status"] == "ok" and case["measurements"]["asserted_long"] >= 0
-            and "released_long" in failed)
+    if "lasttime_long" in failed:
+        return UNGRADED
+    return REJECTED if "released_long" in failed else RELEASED
 
 
 def control_passes(cases):
-    bench = cases["bench"]
-    failed = {failure["measurement"] for failure in bench["failures"]}
-    return (bench["simulator_status"] == "ok" and bench["measurements"]["asserted_long"] >= 0
-            and "released_long" not in failed
-            and rejected(cases["timer_clamped"]) and rejected(cases["late_reassert"])
-            and rejected(cases["default_reltol"]))
+    """The bench is accepted and every injected fault is rejected."""
+    return all(outcome(cases[name]) == required
+               for name, (_, _, required) in CASES.items() if required is not None)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--record", type=Path, help="create a new JSON evidence file")
     args = parser.parse_args(argv)
-    tb = testbench.load(g.HERE)
+    try:
+        tb = testbench.load(g.HERE)
+        detector = g.bc.detector_text()
+    except (OSError, ValueError, g.bc.DetectorError) as exc:
+        parser.error(str(exc))
+    fragment = tb.captured_netlist().decode("utf-8")
+    # The record names the detector, so the fixture must be the one derived from it.
+    if fragment != g.fragment(detector):
+        parser.error(f"stale input: {tb.netlist}")
     pdk = find_pdk()
     engine = runner.ngspice_version()
-    drifts = toolchain.check(pdk.version, engine, platform.python_version())
+    python = platform.python_version()
+    drifts = toolchain.check(pdk.version, engine, python)
     if drifts:
         parser.error(toolchain.format_drifts(drifts))
     (g.HERE / "_build").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="release-", dir=g.HERE / "_build"))
     print(f"Decks and raw logs: {work}", file=sys.stderr)
     point = PvtPoint(CORNERS[POINT[0]], POINT[1], POINT[2])
-    fragment = tb.captured_netlist().decode("utf-8")
     cases = {}
-    for name, (extra, reltol) in CASES.items():
+    for name, (extra, reltol, required) in CASES.items():
         with patch.object(g, "LONG_RELTOL", reltol):
             manifest = g.manifest(RUNS)
         text = fragment if extra is None else f"{fragment}{extra}\n"
@@ -91,22 +123,34 @@ def main(argv=None):
         )
         testbench.freeze(bench, work / name / "frozen")
         result = runner.run_point(bench, pdk, point, work / name, num_threads=1, timeout_s=3000)
-        cases[name] = {
+        case = {
             "extra_netlist_line": extra,
             "long_reltol": reltol,
             "fragment_sha256": bench.netlist_sha256,
+            "manifest_sha256": bench.manifest_sha256,
             "simulator_status": result.status,
             "diagnostic": result.message,
             "measurements": result.measurements,
             "failures": report.evaluate_checks(bench.checks, [result], {}),
         }
+        cases[name] = {**case, "required_outcome": required, "outcome": outcome(case)}
+        print(f"{name}: {cases[name]['outcome']} "
+              f"({'required ' + required if required else 'reported, not required'})",
+              file=sys.stderr)
     passed = control_passes(cases)
     evidence = {
         "scope": "Release-checker negative control at one PVT point.",
         "git": report.git_provenance(g.HERE.parents[1]),
         "recorded_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "point": point.as_dict(),
-        "pdk": pdk.version, "variant": pdk.variant, "engine": engine,
+        "pdk": pdk.version, "variant": pdk.variant, "engine": engine, "python": python,
+        "detector_sha256": g.bc.sha256(detector),
+        "fixture_sha256": tb.netlist_sha256,
+        "bench_manifest_sha256": tb.manifest_sha256,
+        "runs": [{"tag": tag, "total_pf": total, "max_step": step, "stop_s": stop}
+                 for tag, total, step, stop in RUNS],
+        "solver_options": list(tb.options),
+        "bench_long_reltol": g.LONG_RELTOL,
         "release_checker": tb.checks["released_long"],
         "cases": cases,
         "negative_control_passed": passed,
